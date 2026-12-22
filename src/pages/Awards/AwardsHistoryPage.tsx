@@ -1,19 +1,22 @@
 import React, { useState } from 'react';
-import { Award, BookOpen, Newspaper, Trophy } from 'lucide-react';
+import { Award, BookOpen, Clock, Newspaper, Trophy } from 'lucide-react';
 import { evaluateLegacyAndHallOfFame } from '../../engine/awards/awardsEngine';
+import { ensureCareerLife } from '../../engine/career/careerLifeEngine';
 import { CareerState, NewsItem } from '../../types/basketball';
 
 interface AwardsHistoryPageProps {
   state: CareerState;
   onSelectPlayer: (playerId: string) => void;
+  onSelectBoxScore?: (boxScoreId: string) => void;
   onRetire: () => void;
 }
 
-type SubTab = 'awards' | 'records' | 'news' | 'history';
+type SubTab = 'awards' | 'records' | 'news' | 'timeline' | 'history';
 
 export const AwardsHistoryPage: React.FC<AwardsHistoryPageProps> = ({
   state,
   onSelectPlayer,
+  onSelectBoxScore,
   onRetire,
 }) => {
   const [subTab, setSubTab] = useState<SubTab>('awards');
@@ -22,6 +25,7 @@ export const AwardsHistoryPage: React.FC<AwardsHistoryPageProps> = ({
 
   const user = state.players[state.myPlayer.playerId];
   const legacy = evaluateLegacyAndHallOfFame(state);
+  const life = ensureCareerLife(state);
 
   const filteredNews = state.news.filter((n) => newsCat === 'ALL' || n.category === newsCat);
   const filteredRecords = state.records.filter(
@@ -45,6 +49,7 @@ export const AwardsHistoryPage: React.FC<AwardsHistoryPageProps> = ({
               ['awards', 'Season Awards', Award],
               ['records', 'Records Book', BookOpen],
               ['news', `League Wire (${state.news.length})`, Newspaper],
+              ['timeline', `Career Timeline (${life.timeline.length})`, Clock],
               ['history', 'History & Hall of Fame', Trophy],
             ] as const
           ).map(([id, lbl, Icon]) => (
@@ -224,7 +229,51 @@ export const AwardsHistoryPage: React.FC<AwardsHistoryPageProps> = ({
         </div>
       )}
 
-      {/* TAB 4: HISTORY & HALL OF FAME */}
+      {/* TAB 4: VISUAL CAREER TIMELINE */}
+      {subTab === 'timeline' && (
+        <div className="bg-[#11151E] border border-white/10 rounded-lg p-6 space-y-4">
+          <div>
+            <h2 className="font-display text-2xl font-bold text-white">
+              MyPLAYER Career Timeline
+            </h2>
+            <p className="text-xs text-slate-400">
+              Chronological story of your recruiting, debuts, breakout games, storylines, awards, and championships.
+            </p>
+          </div>
+          {life.timeline.length === 0 ? (
+            <p className="text-xs text-slate-400">
+              Your career timeline events will build automatically as you play games and reach milestones.
+            </p>
+          ) : (
+            <div className="relative pl-5 border-l border-amber-500/30 space-y-4">
+              {life.timeline.map((ev) => (
+                <div key={ev.id} className="relative bg-[#0D1017] border border-white/10 rounded-lg p-4">
+                  <span className="absolute -left-[25px] top-5 w-2.5 h-2.5 rounded-full bg-amber-500 border-2 border-[#11151E]" />
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <span className="font-semibold text-amber-400 uppercase tracking-wider">
+                      {ev.category} · {ev.league} · {ev.seasonLabel}
+                    </span>
+                    <span className="font-mono text-slate-400">{ev.date}</span>
+                  </div>
+                  <div className="font-display text-lg font-bold text-white mt-0.5">{ev.title}</div>
+                  <p className="text-xs text-slate-300 mt-1">{ev.description}</p>
+                  {ev.boxScoreId && state.boxScores[ev.boxScoreId] && onSelectBoxScore && (
+                    <button
+                      type="button"
+                      onClick={() => onSelectBoxScore(ev.boxScoreId!)}
+                      className="mt-2 text-xs text-amber-400 hover:underline font-semibold"
+                    >
+                      Inspect Game Box Score →
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 5: HISTORY & HALL OF FAME */}
       {subTab === 'history' && (
         <div className="space-y-5">
           <div className="bg-[#11151E] border border-white/10 rounded-lg p-6 space-y-4">

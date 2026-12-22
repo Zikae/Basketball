@@ -495,6 +495,7 @@ export interface TeamBoxScore {
 
 export interface GameBoxScore {
   gameId: string;
+  seed?: number;
   date: string;
   seasonLabel: string;
   league: LeagueType;
@@ -516,7 +517,266 @@ export interface GameBoxScore {
   mvpPlayerId: string;
   mvpPlayerName: string;
   summary: string;
+  playByPlay?: PlayByPlayEvent[];
+  shots?: ShotEvent[];
+  highlights?: GameHighlight[];
+  filmRoomNotes?: string[];
+  homeScheme?: DefensiveScheme;
+  awayScheme?: DefensiveScheme;
+  largestLeadHome?: number;
+  largestLeadAway?: number;
+  leadChanges?: number;
 }
+
+export type OffensiveActionType =
+  | 'High Pick-and-Roll'
+  | 'Side Pick-and-Roll'
+  | 'Pick-and-Pop'
+  | 'Pick-and-Slip'
+  | 'Isolation'
+  | 'Post-Up'
+  | 'Dribble Handoff'
+  | 'Off-Ball Screen'
+  | 'Flare Screen'
+  | 'Pin-Down'
+  | 'Backdoor Cut'
+  | 'Basket Cut'
+  | 'Spot-Up'
+  | 'Transition Attack'
+  | 'Early Offense'
+  | 'Drive-and-Kick'
+  | 'Swing-Swing Motion'
+  | 'Offensive Putback'
+  | 'Mismatch Hunt'
+  | 'Late-Clock Bailout';
+
+export type DefensiveScheme =
+  | 'Man-to-Man'
+  | 'Switch-Heavy'
+  | 'Drop Coverage'
+  | 'Blitz Ball Handler'
+  | 'Zone 2-3'
+  | 'Pack the Paint'
+  | 'Perimeter Denial'
+  | 'Full-Court Press';
+
+export type ShotZone =
+  | 'Restricted Area'
+  | 'In The Paint'
+  | 'Short Midrange'
+  | 'Long Midrange'
+  | 'Left Corner 3'
+  | 'Right Corner 3'
+  | 'Left Wing 3'
+  | 'Right Wing 3'
+  | 'Top of Key 3'
+  | 'Deep 3';
+
+export interface ShotEvent {
+  id: string;
+  period: number;
+  clock: string;
+  teamId: string;
+  playerId: string;
+  playerName: string;
+  defenderName: string;
+  zone: ShotZone;
+  action: OffensiveActionType;
+  x: number; // 0..100 court width
+  y: number; // 0..94 half-court depth (0 = baseline, 50 = halfcourt)
+  made: boolean;
+  points: 0 | 2 | 3;
+  shotQuality: number; // 0..100 expected quality
+  assistedBy?: string;
+}
+
+export interface PlayByPlayEvent {
+  id: string;
+  possessionIndex: number;
+  period: number;
+  clock: string;
+  teamId: string;
+  teamAbbr: string;
+  type: 'score' | 'miss' | 'turnover' | 'foul' | 'block' | 'timeout' | 'sub' | 'period' | 'highlight';
+  action?: OffensiveActionType;
+  text: string;
+  homeScore: number;
+  awayScore: number;
+  actorId?: string;
+  isKeyMoment?: boolean;
+  pointsScored?: number;
+}
+
+export interface GameHighlight {
+  id: string;
+  period: number;
+  clock: string;
+  label: string;
+  description: string;
+  playerId?: string;
+}
+
+export interface PregamePlan {
+  offensiveRole:
+    | 'Balanced'
+    | 'Run the Offense'
+    | 'Prioritize Scoring'
+    | 'Create for Teammates'
+    | 'Attack Mismatches'
+    | 'Space the Floor'
+    | 'Establish the Post';
+  gameApproach: 'Balanced' | 'Aggressive' | 'Patient' | 'Push Tempo' | 'Protect Possessions';
+  defensiveAssignment:
+    | 'Team Defense'
+    | 'Guard Primary Creator'
+    | 'Deny Best Shooter'
+    | 'Protect the Paint'
+    | 'Switch Everything';
+  personalFocus:
+    | 'Balanced'
+    | 'Attack the Basket'
+    | 'Catch-and-Shoot'
+    | 'Limit Turnovers'
+    | 'Crash the Glass'
+    | 'Set Defensive Tone';
+  defensiveScheme?: DefensiveScheme;
+}
+
+export type PersonalityArchetype =
+  | 'Humble & Team-First'
+  | 'Confident & Outspoken'
+  | 'Quiet Professional'
+  | 'Competitive Leader'
+  | 'Media-Friendly';
+
+export type TrainingFocus =
+  | 'Balanced'
+  | 'Shooting Specialist'
+  | 'Finishing Craft'
+  | 'Playmaking IQ'
+  | 'Defensive Lockdown'
+  | 'Physical Conditioning'
+  | 'Recovery First';
+
+export interface PlayerTendencies {
+  rimRate: number;
+  midRate: number;
+  threeRate: number;
+  catchAndShootBias: number;
+  passFirst: number;
+  dunkBias: number;
+  postBias: number;
+  defensiveGamble: number;
+  reboundCrash: number;
+  clutchWillingness: number;
+  isEstimated: boolean;
+}
+
+export interface RelationshipEntry {
+  personId: string;
+  name: string;
+  roleLabel: string; // e.g. "Head Coach", "Team Captain", "Veteran Mentor", "Backcourt Partner"
+  teamId: string;
+  trust: number; // 0..100
+  chemistry: number; // 0..100
+  isMentor?: boolean;
+  lastInteractionDate?: string;
+}
+
+export interface CareerGoal {
+  id: string;
+  scope: 'Short-Term' | 'Season';
+  title: string;
+  description: string;
+  metric: 'ppg' | 'apg' | 'rpg' | 'fgPct' | 'wins' | 'coachTrust' | 'starter' | 'cleanGames' | 'training';
+  targetValue: number;
+  currentValue: number;
+  completed: boolean;
+  rewardText: string;
+}
+
+export interface StorylineEntry {
+  id: string;
+  title: string;
+  category: 'Role' | 'Rivalry' | 'Media' | 'Locker Room' | 'Draft' | 'Legacy' | 'College Life';
+  status: 'Active' | 'Resolved';
+  summary: string;
+  startedDate: string;
+  resolvedDate?: string;
+  outcomeNote?: string;
+  pendingPrompt?: {
+    question: string;
+    choices: {
+      id: string;
+      label: string;
+      tone: string;
+      trustDelta: number;
+      chemistryDelta: number;
+      popularityDelta: number;
+      confidenceDelta: number;
+      resultSummary: string;
+    }[];
+  };
+}
+
+export interface BrandDeal {
+  id: string;
+  type: 'NIL' | 'Endorsement';
+  brandName: string;
+  category: string;
+  annualValueK: number; // thousands USD (fictionalized in-game value)
+  seasonsRemaining: number;
+  active: boolean;
+  requirement: string;
+  pitch: string;
+}
+
+export interface AgentProfile {
+  name: string;
+  negotiation: number; // 1..99
+  brandNetwork: number;
+  marketInsight: number;
+  style: string;
+}
+
+export interface AcademicStatus {
+  gpa: number; // 2.0..4.0
+  standing: 'Honor Roll' | 'Good Standing' | 'Academic Watch';
+  studySessionsCompleted: number;
+  nextMilestone: string;
+}
+
+export interface WeeklyCalendarActivity {
+  id: string;
+  dayOffset: number;
+  date: string;
+  type: 'Game' | 'Practice' | 'Training' | 'Recovery' | 'Film Study' | 'Coach Meeting' | 'Media' | 'Academics' | 'NIL / Brand';
+  title: string;
+  completed: boolean;
+  fatigueDelta: number;
+  summary: string;
+}
+
+export interface CareerTimelineEvent {
+  id: string;
+  date: string;
+  seasonLabel: string;
+  league: LeagueType;
+  category: 'Recruiting' | 'Debut' | 'Breakout' | 'Award' | 'Draft' | 'Transaction' | 'Championship' | 'Milestone' | 'Storyline';
+  title: string;
+  description: string;
+  boxScoreId?: string;
+}
+
+export interface TeamLineupOverride {
+  starterIds: string[]; // up to 5
+  minutesTargets: Record<string, number>;
+  paceOverride?: number;
+  coachingStyleOverride?: CoachingStyle;
+  defensiveScheme?: DefensiveScheme;
+}
+
+export type FrontOfficeStrategy = 'Contending' | 'Win-Now' | 'Retooling' | 'Rebuilding';
 
 export interface ScheduledGame {
   id: string;
@@ -802,6 +1062,35 @@ export interface GameSettings {
   simDetailLevel: 'Standard' | 'Detailed';
   autoSave: boolean;
   darkMode: boolean;
+  careerPreset?: 'Sandbox' | 'Balanced Career' | 'Authentic Simulation';
+  fatigueImpact?: 'Low' | 'Normal' | 'High';
+  tradeFrequency?: 'Low' | 'Normal' | 'High';
+  coachStrictness?: 'Relaxed' | 'Balanced' | 'Demanding';
+  storylineFrequency?: 'Low' | 'Normal' | 'High';
+  audioEnabled?: boolean;
+}
+
+export interface CareerLifeState {
+  confidence: number; // 0..100
+  composure: number; // 0..100
+  teamChemistry: number; // 0..100
+  readiness: number; // 0..100 (boosted by practice/film/recovery)
+  personality: PersonalityArchetype;
+  trainingFocus: TrainingFocus;
+  weeklyActionsRemaining: number; // e.g. 3 actions before next game
+  lastActivityDay: number;
+  defaultGamePlan: PregamePlan;
+  academics: AcademicStatus;
+  agent: AgentProfile | null;
+  brandDeals: BrandDeal[];
+  relationships: RelationshipEntry[];
+  goals: CareerGoal[];
+  storylines: StorylineEntry[];
+  timeline: CareerTimelineEvent[];
+  weeklyLog: WeeklyCalendarActivity[];
+  userShotHistory: ShotEvent[];
+  trainingSessionsTotal: number;
+  coachPromise: { description: string; targetDate: string; fulfilled: boolean | null } | null;
 }
 
 export interface CareerState {
@@ -815,6 +1104,9 @@ export interface CareerState {
   currentDate: string;
   stage: CareerStage;
   myPlayer: MyPlayerCareerMeta;
+  careerLife?: CareerLifeState;
+  lineupOverrides?: Record<string, TeamLineupOverride>;
+  nbaStrategies?: Record<string, FrontOfficeStrategy>;
   players: Record<string, Player>;
   collegeConferences: CollegeConference[];
   collegeTeams: Record<string, CollegeTeam>;

@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Award,
+  BarChart3,
   Calendar,
   Database,
+  Flame,
   GraduationCap,
   Home,
   LayoutDashboard,
@@ -13,16 +15,29 @@ import {
   Trophy,
   UserCheck,
   X,
+  Zap,
 } from 'lucide-react';
 import { BoxScoreModal } from './components/common/BoxScoreModal';
 import { TeamLogo } from './components/common/TeamLogo';
 import { PlayerProfileModal } from './components/players/PlayerProfileModal';
 import { TeamProfileModal } from './components/teams/TeamProfileModal';
 import {
+  applyPostgameInterviewChoice,
+  interactWithTeammate,
+  performWeeklyActivity,
+  resolveStorylineChoice,
+  runCoachConversation,
+  setTrainingFocusAction,
+  signBrandDeal,
+} from './engine/career/careerLifeEngine';
+import {
+  addCustomFictionalPlayer,
   advanceMarchMadnessAction,
   advanceNBAPlayoffsAction,
+  applyCustomPackageAction,
   beginCollegeSeasonFromCommitment,
   CharacterCreationInput,
+  commitPlayedUserGame,
   commitToCollege,
   commitTransferAndStartNextCollegeSeason,
   createCareerFromCharacter,
@@ -31,12 +46,14 @@ import {
   enterDraftRoomAction,
   enterTransferPortalAction,
   finishDraftAndBeginNBASeason,
+  prepareNextUserGame,
   recomputeMyPlayerDerived,
   requestTradeAction,
   retireMyPlayerAction,
   returnToCollegeAction,
   runConferenceTournamentsAction,
   setAllMyPlayerAttributes,
+  setTeamLineupOverride,
   signFreeAgentOfferAction,
   simDraftPicksAction,
   simulateDays,
@@ -47,11 +64,14 @@ import {
   updateDraftPrepAction,
   upgradeMyPlayerAttribute,
 } from './engine/season-management/careerManager';
+import { AnalyticsAndSandboxPage } from './pages/Analytics/AnalyticsAndSandboxPage';
 import { AwardsHistoryPage } from './pages/Awards/AwardsHistoryPage';
+import { CareerLifePage } from './pages/CareerLife/CareerLifePage';
 import { CharacterCreationPage } from './pages/CharacterCreation/CharacterCreationPage';
 import { CollegeHubPage } from './pages/College/CollegeHubPage';
 import { CareerDashboardPage } from './pages/Dashboard/CareerDashboardPage';
 import { DraftPage } from './pages/Draft/DraftPage';
+import { GameDayPage } from './pages/GameDay/GameDayPage';
 import { MainMenuPage } from './pages/MainMenu/MainMenuPage';
 import { MyPlayerPage } from './pages/MyPlayer/MyPlayerPage';
 import { NBAHubPage } from './pages/NBA/NBAHubPage';
@@ -64,15 +84,26 @@ import {
   loadCareerFromSlot,
   loadLocalSettings,
   parseImportedCareerJson,
+  restoreBackupSlot,
   saveCareerToSlot,
   saveLocalSettings,
 } from './services/saves/saveManager';
-import { AttributeKey, CareerState, GameSettings, PlayerAttributes, SaveSlotMeta } from './types/basketball';
+import {
+  AttributeKey,
+  CareerState,
+  GameSettings,
+  PlayerAttributes,
+  SaveSlotMeta,
+  ScheduledGame,
+} from './types/basketball';
 
 type AppView = 'menu' | 'creation' | 'career' | 'datasources_standalone';
 type CareerTab =
   | 'dashboard'
+  | 'gameday'
+  | 'careerlife'
   | 'myplayer'
+  | 'analytics'
   | 'recruiting'
   | 'draft'
   | 'college'
@@ -94,6 +125,7 @@ export function App() {
   const [career, setCareer] = useState<CareerState | null>(null);
   const [tab, setTab] = useState<CareerTab>('dashboard');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [queuedGame, setQueuedGame] = useState<ScheduledGame | null>(null);
 
   // Global inspection modals
   const [activeBoxScoreId, setActiveBoxScoreId] = useState<string | null>(null);
@@ -204,6 +236,13 @@ export function App() {
     commitCareerUpdate(next);
   };
 
+  const handleOpenGameDay = () => {
+    if (!career) return;
+    const { state: prepared, game } = prepareNextUserGame(career);
+    setQueuedGame(game);
+    commitCareerUpdate(prepared, 'gameday');
+  };
+
   // MAIN MENU
   if (view === 'menu') {
     return (
@@ -268,7 +307,10 @@ export function App() {
     ...(showRecruitingNav ? [{ id: 'recruiting' as const, label: career.stage === 'TRANSFER_PORTAL' ? 'Transfer Portal' : 'Recruiting', icon: Sparkles }] : []),
     ...(showDraftNav ? [{ id: 'draft' as const, label: 'NBA Draft Room', icon: UserCheck }] : []),
     { id: 'dashboard', label: 'Career Home', icon: LayoutDashboard },
+    { id: 'gameday', label: 'Game Day Hub', icon: Zap },
+    { id: 'careerlife', label: 'Career Life', icon: Flame },
     { id: 'myplayer', label: 'MyPlayer (∞)', icon: Sliders },
+    { id: 'analytics', label: 'Analytics & Roster', icon: BarChart3 },
     { id: 'college', label: 'NCAA Division I', icon: GraduationCap },
     { id: 'nba', label: 'NBA League', icon: Trophy },
     { id: 'stats', label: 'Schedule & Leaders', icon: Calendar },
@@ -343,7 +385,11 @@ export function App() {
               key={item.id}
               type="button"
               onClick={() => {
-                setTab(item.id);
+                if (item.id === 'gameday') {
+                  handleOpenGameDay();
+                } else {
+                  setTab(item.id);
+                }
                 setMobileNavOpen(false);
               }}
               className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-md text-xs font-semibold transition-colors ${
@@ -420,14 +466,33 @@ export function App() {
 
           <div className="flex items-center gap-2 shrink-0">
             {(career.stage === 'COLLEGE_SEASON' || career.stage === 'NBA_SEASON') && (
-              <button
-                type="button"
-                onClick={() => commitCareerUpdate(simulateUntilNextUserGame(career, true))}
-                className="whitespace-nowrap inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs transition-colors"
-              >
-                <Play className="w-3.5 h-3.5 fill-slate-950" />
-                Sim Next Game
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={handleOpenGameDay}
+                  className="whitespace-nowrap inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition-colors"
+                >
+                  <Zap className="w-3.5 h-3.5 fill-slate-950" />
+                  Game Day
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const updated = simulateUntilNextUserGame(career, true);
+                    if (tab === 'gameday') {
+                      const nextPrep = prepareNextUserGame(updated);
+                      setQueuedGame(nextPrep.game);
+                      commitCareerUpdate(nextPrep.state);
+                    } else {
+                      commitCareerUpdate(updated);
+                    }
+                  }}
+                  className="hidden sm:inline-flex whitespace-nowrap items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#11151E] border border-white/15 hover:border-amber-500/50 text-slate-200 font-semibold text-xs transition-colors"
+                >
+                  <Play className="w-3 h-3" />
+                  Quick Sim
+                </button>
+              </>
             )}
           </div>
         </header>
@@ -465,6 +530,7 @@ export function App() {
           {tab === 'dashboard' && (
             <CareerDashboardPage
               state={career}
+              onEnterGameDay={handleOpenGameDay}
               onSimNextGame={() => commitCareerUpdate(simulateUntilNextUserGame(career, true))}
               onSimDay={() => commitCareerUpdate(simulateDays(career, 1))}
               onSimWeek={() => commitCareerUpdate(simulateDays(career, 7))}
@@ -477,10 +543,67 @@ export function App() {
               onAdvanceNBAPlayoffs={(full) => commitCareerUpdate(advanceNBAPlayoffsAction(career, full))}
               onStartNextNBASeason={() => commitCareerUpdate(startNextSeason(career, 'NBA'), 'dashboard')}
               onRetire={() => commitCareerUpdate(retireMyPlayerAction(career))}
-              onNavigate={(nextTab) => setTab(nextTab as CareerTab)}
+              onNavigate={(nextTab) => {
+                if (nextTab === 'gameday') {
+                  handleOpenGameDay();
+                } else {
+                  setTab(nextTab as CareerTab);
+                }
+              }}
               onSelectBoxScore={(id) => setActiveBoxScoreId(id)}
               onSelectPlayer={(pid) => setActivePlayerId(pid)}
               onSelectTeam={(teamId, league) => setActiveTeamModal({ teamId, league })}
+            />
+          )}
+
+          {tab === 'gameday' && (
+            <GameDayPage
+              state={career}
+              activeGame={queuedGame}
+              onPrepareNextGame={handleOpenGameDay}
+              onCommitGame={(gameId, box, plan) => {
+                const updated = commitPlayedUserGame(career, gameId, box, plan);
+                commitCareerUpdate(updated);
+              }}
+              onInterviewChoice={(tone) =>
+                commitCareerUpdate(applyPostgameInterviewChoice(career, tone))
+              }
+              onReturnHome={() => setTab('dashboard')}
+              onOpenBoxScore={(box) => setActiveBoxScoreId(box.gameId)}
+            />
+          )}
+
+          {tab === 'careerlife' && (
+            <CareerLifePage
+              state={career}
+              onWeeklyActivity={(activity) => {
+                const res = performWeeklyActivity(career, activity);
+                commitCareerUpdate(res.state);
+                return res.message;
+              }}
+              onSetTrainingFocus={(focus) =>
+                commitCareerUpdate(setTrainingFocusAction(career, focus))
+              }
+              onCoachTalk={(topic) => {
+                const res = runCoachConversation(career, topic);
+                commitCareerUpdate(res.state);
+                return res.coachResponse;
+              }}
+              onTeammateInteract={(personId, action) => {
+                const res = interactWithTeammate(career, personId, action);
+                commitCareerUpdate(res.state);
+                return res.message;
+              }}
+              onResolveStoryline={(storyId, choiceId) => {
+                const res = resolveStorylineChoice(career, storyId, choiceId);
+                commitCareerUpdate(res.state);
+                return res.summary;
+              }}
+              onSignBrandDeal={(dealId) => {
+                const res = signBrandDeal(career, dealId);
+                if (res.signed) commitCareerUpdate(res.state);
+                return { message: res.message, signed: res.signed };
+              }}
             />
           )}
 
@@ -499,6 +622,21 @@ export function App() {
               onSetManualRole={handleSetManualRole}
               onSelectBoxScore={(id) => setActiveBoxScoreId(id)}
               onSelectPlayer={(pid) => setActivePlayerId(pid)}
+            />
+          )}
+
+          {tab === 'analytics' && (
+            <AnalyticsAndSandboxPage
+              state={career}
+              onSaveLineupOverride={(teamId, override) =>
+                commitCareerUpdate(setTeamLineupOverride(career, teamId, override))
+              }
+              onAddCustomPlayer={(player) =>
+                commitCareerUpdate(addCustomFictionalPlayer(career, player))
+              }
+              onApplyCustomPackage={(pkg) =>
+                commitCareerUpdate(applyCustomPackageAction(career, pkg))
+              }
             />
           )}
 
@@ -539,6 +677,7 @@ export function App() {
             <AwardsHistoryPage
               state={career}
               onSelectPlayer={(pid) => setActivePlayerId(pid)}
+              onSelectBoxScore={(id) => setActiveBoxScoreId(id)}
               onRetire={() => commitCareerUpdate(retireMyPlayerAction(career))}
             />
           )}
@@ -550,6 +689,12 @@ export function App() {
               defaultTab="settings"
               onUpdateSettings={handleUpdateSettings}
               onManualSave={() => void saveCareerToSlot(career)}
+              onRestoreBackup={async () => {
+                const restored = await restoreBackupSlot(career.slotId);
+                if (!restored) return false;
+                setCareer(restored);
+                return true;
+              }}
               onImportSave={(json) => handleImportSaveToSlot(json, career.slotId)}
               onReturnToMenu={() => void handleReturnToMenu()}
             />

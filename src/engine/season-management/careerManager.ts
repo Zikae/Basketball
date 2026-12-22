@@ -13,7 +13,9 @@ import {
   Player,
   PlayerAttributes,
   Position,
+  PregamePlan,
   ScheduledGame,
+  TeamLineupOverride,
 } from '../../types/basketball';
 import { applyArchetype, clampAttributes, classifyDynamicArchetype } from '../../data/archetypes';
 import { evaluateBadges } from '../../data/badges';
@@ -22,7 +24,16 @@ import { buildInitialCollegePlayers } from '../../data/college/rosters';
 import { buildInitialCollegeTeams } from '../../data/college/schools';
 import { buildInitialNBAPlayers, createEmptyStats } from '../../data/nba/rosters';
 import { buildInitialNBATeams, createEmptyTeamRecord } from '../../data/nba/teams';
-import { DEFAULT_SETTINGS } from '../../services/saves/saveManager';
+import {
+  CURRENT_SAVE_VERSION,
+  CustomRosterPackage,
+  DEFAULT_SETTINGS,
+} from '../../services/saves/saveManager';
+import {
+  assignNBAFrontOfficeStrategies,
+  evaluateTradeFairness,
+} from '../analytics/scoutingEngine';
+import { addTimelineEvent, ensureCareerLife } from '../career/careerLifeEngine';
 import {
   computeCollegeSeasonAwards,
   computeNBASeasonAwards,
@@ -221,13 +232,15 @@ export function createCareerFromCharacter(
   const nbaSchedule = generateNBASchedule(seasonYear, nbaTeams);
 
   const state: CareerState = {
-    version: 1,
+    version: CURRENT_SAVE_VERSION,
     slotId,
     saveName: `${userPlayer.firstName} ${userPlayer.lastName} Career`,
     lastSavedAt: new Date().toISOString(),
     seasonYear,
     seasonLabel,
     currentDay: 0,
+    lineupOverrides: {},
+    nbaStrategies: {},
     currentDate: `${seasonYear - 1}-11-01`,
     stage: 'RECRUITING',
     myPlayer: {
@@ -294,6 +307,14 @@ export function createCareerFromCharacter(
     headline: `${recruitingProfile.stars}-Star ${input.position} ${userPlayer.firstName} ${userPlayer.lastName} Opens College Recruitment`,
     summary: `Ranked #${recruitingProfile.nationalRank} nationally by the Court Legacy Scouting Model out of ${input.highSchool} (${input.hometown}, ${input.stateOrRegion}), ${userPlayer.lastName} holds ${recruitingProfile.offers.length} Division I scholarship offers.`,
     relatedPlayerId: userId,
+  });
+
+  ensureCareerLife(state);
+  assignNBAFrontOfficeStrategies(state);
+  addTimelineEvent(state, {
+    category: 'Recruiting',
+    title: `${recruitingProfile.stars}-Star National Prospect Ranked #${recruitingProfile.nationalRank}`,
+    description: `Opened Division I recruiting with ${recruitingProfile.offers.length} scholarship offers out of ${input.highSchool}.`,
   });
 
   return state;
@@ -417,6 +438,13 @@ export function commitToCollege(state: CareerState, schoolId: string): CareerSta
     relatedPlayerId: user.id,
   });
 
+  ensureCareerLife(next);
+  addTimelineEvent(next, {
+    category: 'Recruiting',
+    title: `Committed to ${school.commonName} ${school.mascot}`,
+    description: `Signed with ${school.officialName} projected as a ${role} entering ${next.seasonLabel}.`,
+  });
+
   return next;
 }
 
@@ -481,13 +509,13 @@ function buildRosterIndex(players: Record<string, Player>): Record<string, Playe
   return byTeam;
 }
 
-function runScheduledGame(
+function buildSimInputForGame(
   state: CareerState,
   game: ScheduledGame,
-  storeBox: boolean,
   rosterIndex?: Record<string, Player[]>,
-): GameBoxScore | null {
-  if (game.played) return null;
+  planOverride?: PregamePlan,
+  seedOverride?: number,
+) {
   const isNBA = game.league === 'NBA';
   const homeTeam = isNBA ? state.nbaTeams[game.homeTeamId] : state.collegeTeams[game.homeTeamId];
   const awayTeam = isNBA ? state.nbaTeams[game.awayTeamId] : state.collegeTeams[game.awayTeamId];
@@ -496,6 +524,8 @@ function runScheduledGame(
   const user = state.players[state.myPlayer.playerId];
   const userTeamId = user?.teamId;
   const involvesUser = homeTeam.id === userTeamId || awayTeam.id === userTeamId;
+  const life = involvesUser ? ensureCareerLife(state) : state.careerLife;
+  const activePlan = planOverride ?? life?.defaultGamePlan;
 
   const homeRoster = rosterIndex
     ? rosterIndex[homeTeam.id] ?? []
@@ -504,43 +534,74 @@ function runScheduledGame(
     ? rosterIndex[awayTeam.id] ?? []
     : Object.values(state.players).filter((p) => p.teamId === awayTeam.id);
 
-  // Decrement injury timers & recover fatigue before tipoff
-  for (const p of [...homeRoster, ...awayRoster]) {
-    if (p.injury) {
-      p.injury.gamesRemaining--;
-      if (p.injury.gamesRemaining <= 0) p.injury = null;
-    }
-    p.fatigue = Math.max(0, p.fatigue - 10);
-  }
+  return {
+    homeTeam,
+    awayTeam,
+    homeRoster,
+    awayRoster,
+    involvesUser,
+    options: {
+      gameId: game.id,
+      date: game.date,
+      seasonLabel: state.seasonLabel,
+      league: game.league,
+      competitionType: game.competitionType,
+      neutralSite: game.neutralSite,
+      detailed: involvesUser,
+      seed: seedOverride,
+      home: {
+        id: homeTeam.id,
+        name: isNBA
+          ? (homeTeam as typeof state.nbaTeams[string]).fullName
+          : (homeTeam as typeof state.collegeTeams[string]).commonName,
+        abbr: homeTeam.abbr,
+        pace: homeTeam.pace,
+        coachingStyle: homeTeam.coachingStyle,
+        roster: homeRoster,
+        userRoleOverride: homeTeam.id === userTeamId ? state.myPlayer.manualRoleOverride : null,
+        coachTrust: state.myPlayer.coachTrust,
+        pregamePlan: homeTeam.id === userTeamId ? activePlan : undefined,
+        lineupOverride: state.lineupOverrides?.[homeTeam.id],
+        confidence: homeTeam.id === userTeamId ? life?.confidence : undefined,
+        readiness: homeTeam.id === userTeamId ? life?.readiness : undefined,
+        teamChemistry: homeTeam.id === userTeamId ? life?.teamChemistry : undefined,
+      },
+      away: {
+        id: awayTeam.id,
+        name: isNBA
+          ? (awayTeam as typeof state.nbaTeams[string]).fullName
+          : (awayTeam as typeof state.collegeTeams[string]).commonName,
+        abbr: awayTeam.abbr,
+        pace: awayTeam.pace,
+        coachingStyle: awayTeam.coachingStyle,
+        roster: awayRoster,
+        userRoleOverride: awayTeam.id === userTeamId ? state.myPlayer.manualRoleOverride : null,
+        coachTrust: state.myPlayer.coachTrust,
+        pregamePlan: awayTeam.id === userTeamId ? activePlan : undefined,
+        lineupOverride: state.lineupOverrides?.[awayTeam.id],
+        confidence: awayTeam.id === userTeamId ? life?.confidence : undefined,
+        readiness: awayTeam.id === userTeamId ? life?.readiness : undefined,
+        teamChemistry: awayTeam.id === userTeamId ? life?.teamChemistry : undefined,
+      },
+    },
+  };
+}
 
-  const box = simulateBasketballGame({
-    gameId: game.id,
-    date: game.date,
-    seasonLabel: state.seasonLabel,
-    league: game.league,
-    competitionType: game.competitionType,
-    neutralSite: game.neutralSite,
-    home: {
-      id: homeTeam.id,
-      name: isNBA ? (homeTeam as typeof state.nbaTeams[string]).fullName : (homeTeam as typeof state.collegeTeams[string]).commonName,
-      abbr: homeTeam.abbr,
-      pace: homeTeam.pace,
-      coachingStyle: homeTeam.coachingStyle,
-      roster: homeRoster,
-      userRoleOverride: homeTeam.id === userTeamId ? state.myPlayer.manualRoleOverride : null,
-      coachTrust: state.myPlayer.coachTrust,
-    },
-    away: {
-      id: awayTeam.id,
-      name: isNBA ? (awayTeam as typeof state.nbaTeams[string]).fullName : (awayTeam as typeof state.collegeTeams[string]).commonName,
-      abbr: awayTeam.abbr,
-      pace: awayTeam.pace,
-      coachingStyle: awayTeam.coachingStyle,
-      roster: awayRoster,
-      userRoleOverride: awayTeam.id === userTeamId ? state.myPlayer.manualRoleOverride : null,
-      coachTrust: state.myPlayer.coachTrust,
-    },
-  });
+function applySimulatedGameBoxScore(
+  state: CareerState,
+  game: ScheduledGame,
+  box: GameBoxScore,
+  storeBox: boolean,
+  rosterIndex?: Record<string, Player[]>,
+): void {
+  const isNBA = game.league === 'NBA';
+  const homeTeam = isNBA ? state.nbaTeams[game.homeTeamId] : state.collegeTeams[game.homeTeamId];
+  const awayTeam = isNBA ? state.nbaTeams[game.awayTeamId] : state.collegeTeams[game.awayTeamId];
+  if (!homeTeam || !awayTeam) return;
+
+  const user = state.players[state.myPlayer.playerId];
+  const userTeamId = user?.teamId;
+  const involvesUser = homeTeam.id === userTeamId || awayTeam.id === userTeamId;
 
   game.played = true;
   game.homeScore = box.home.points;
@@ -585,6 +646,9 @@ function runScheduledGame(
     aNBA.cupPointDiff -= diff;
   }
 
+  const fatigueScale =
+    state.settings.fatigueImpact === 'Low' ? 0.65 : state.settings.fatigueImpact === 'High' ? 1.35 : 1.0;
+
   // Apply player stats, controlled recent form, fatigue, and injury checks
   for (const line of [...box.home.players, ...box.away.players]) {
     const p = state.players[line.playerId];
@@ -593,13 +657,13 @@ function runScheduledGame(
     applyBoxScoreToStats(p.careerStats, line);
     const formDelta = line.gameScore > 16 ? 0.6 : line.gameScore < 6 ? -0.5 : 0;
     p.recentForm = Math.max(-4, Math.min(4, Number((p.recentForm * 0.75 + formDelta).toFixed(2))));
-    p.fatigue = Math.min(45, p.fatigue + Math.round(line.minutes * 0.45));
+    p.fatigue = Math.min(55, p.fatigue + Math.round(line.minutes * 0.45 * fatigueScale));
     maybeTriggerInjury(p, state.settings, game.date);
   }
 
   updateLeagueRecordsFromBoxScore(state, box);
 
-  // Track MyPlayer Game Log, Coach Trust, Milestones, & News
+  // Track MyPlayer Game Log, Coach Trust, Milestones, Shot History, Career Life, & News
   if (involvesUser && user) {
     const isHome = homeTeam.id === userTeamId;
     const myBox = isHome ? box.home : box.away;
@@ -627,22 +691,49 @@ function runScheduledGame(
         grade,
       });
 
+      const strictFactor =
+        state.settings.coachStrictness === 'Demanding'
+          ? 0.85
+          : state.settings.coachStrictness === 'Relaxed'
+          ? 1.2
+          : 1.0;
+
       // Coach trust, XP, Reputation & Popularity progression
-      const trustChange =
+      const rawTrustChange =
         (myLine.gameScore >= 18 ? 3 : myLine.gameScore >= 11 ? 1.5 : myLine.gameScore < 5 ? -1.5 : 0.4) +
         (result === 'W' ? 0.8 : -0.4);
+      const trustChange = rawTrustChange > 0 ? rawTrustChange * strictFactor : rawTrustChange / strictFactor;
+
       state.myPlayer.coachTrust = Math.max(
         10,
         Math.min(100, Number((state.myPlayer.coachTrust + trustChange).toFixed(1))),
       );
       state.myPlayer.experienceXp += Math.max(25, Math.round(myLine.gameScore * 12 + myLine.minutes * 3));
       if (myLine.points >= 25 || myLine.gameScore >= 22) {
-        state.myPlayer.fanPopularity = Math.min(100, state.myPlayer.fanPopularity + 1.5);
-        state.myPlayer.reputation = Math.min(100, state.myPlayer.reputation + 1);
+        state.myPlayer.fanPopularity = Math.min(100, Number((state.myPlayer.fanPopularity + 1.5).toFixed(1)));
+        state.myPlayer.reputation = Math.min(100, Number((state.myPlayer.reputation + 1).toFixed(1)));
       }
 
+      // Career Life updates: shot chart history, confidence, readiness reset, weekly actions replenished
+      const life = ensureCareerLife(state);
+      if (box.shots?.length) {
+        const userShots = box.shots.filter((s) => s.playerId === user.id);
+        life.userShotHistory.push(...userShots);
+        if (life.userShotHistory.length > 600) {
+          life.userShotHistory = life.userShotHistory.slice(-600);
+        }
+      }
+      life.confidence = Math.max(
+        25,
+        Math.min(100, Math.round(life.confidence + (myLine.gameScore >= 15 ? 3 : myLine.gameScore < 6 ? -3 : 0) + (result === 'W' ? 2 : -1))),
+      );
+      life.readiness = Math.max(55, Math.round(life.readiness - 6));
+      life.weeklyActionsRemaining = 3;
+
       // Dynamic role update
-      const teammates = rosterIndex ? rosterIndex[user.teamId] ?? [] : Object.values(state.players).filter((p) => p.teamId === user.teamId);
+      const teammates = rosterIndex
+        ? rosterIndex[user.teamId] ?? []
+        : Object.values(state.players).filter((p) => p.teamId === user.teamId);
       if (game.league === 'NCAA') {
         state.myPlayer.collegeRole = determineCollegeRole(
           user,
@@ -659,8 +750,16 @@ function runScheduledGame(
         );
       }
 
-      // Authentic career milestones
+      // Authentic career milestones + timeline entries
       if (game.league === 'NCAA') {
+        if (state.myPlayer.gameLog.length === 1) {
+          addTimelineEvent(state, {
+            category: 'Debut',
+            title: `NCAA Debut vs ${oppBox.teamName}`,
+            description: `Logged ${myLine.points} PTS, ${myLine.rebounds} REB, ${myLine.assists} AST in ${myBox.teamName}'s ${myBox.points}-${oppBox.points} ${result === 'W' ? 'win' : 'loss'}.`,
+            boxScoreId: box.gameId,
+          });
+        }
         if (myLine.started) {
           recordMilestone(state, 'first_ncaa_start', 'First College Start', `Started for ${myBox.teamName} vs ${oppBox.teamName}.`, 'NCAA');
         }
@@ -669,11 +768,23 @@ function runScheduledGame(
         }
       } else {
         recordMilestone(state, 'first_nba_game', 'NBA Debut', `Made NBA debut with ${myBox.teamName} against ${oppBox.teamName}.`, 'NBA');
+        addTimelineEvent(state, {
+          category: 'Debut',
+          title: `NBA Debut vs ${oppBox.teamName}`,
+          description: `Posted ${myLine.points} PTS, ${myLine.rebounds} REB, ${myLine.assists} AST for ${myBox.teamName}.`,
+          boxScoreId: box.gameId,
+        });
         if (myLine.started) {
           recordMilestone(state, 'first_nba_start', 'First NBA Start', `Entered the starting lineup for ${myBox.teamName}.`, 'NBA');
         }
         if (myLine.points >= 30) {
           recordMilestone(state, 'first_nba_30', 'First 30-Point NBA Game', `Exploded for ${myLine.points} points vs ${oppBox.teamName}.`, 'NBA');
+          addTimelineEvent(state, {
+            category: 'Breakout',
+            title: `${myLine.points}-Point NBA Explosion vs ${oppBox.teamAbbr}`,
+            description: `Shot ${myLine.fgm}-${myLine.fga} FG (${myLine.tpm}-${myLine.tpa} 3PT) with ${myLine.assists} AST.`,
+            boxScoreId: box.gameId,
+          });
         }
         if (myLine.points >= 40) {
           recordMilestone(state, 'first_nba_40', 'First 40-Point NBA Game', `Torched ${oppBox.teamName} for ${myLine.points} points!`, 'NBA');
@@ -685,6 +796,12 @@ function runScheduledGame(
       }
       if (dCats >= 3) {
         recordMilestone(state, 'first_td', 'First Career Triple-Double', `Logged a triple-double (${myLine.points}/${myLine.rebounds}/${myLine.assists}) against ${oppBox.teamName}!`, game.league);
+        addTimelineEvent(state, {
+          category: 'Breakout',
+          title: `Triple-Double vs ${oppBox.teamName}`,
+          description: `Recorded ${myLine.points} PTS / ${myLine.rebounds} REB / ${myLine.assists} AST.`,
+          boxScoreId: box.gameId,
+        });
       }
 
       // Notable performance news
@@ -697,10 +814,176 @@ function runScheduledGame(
           relatedPlayerId: user.id,
         });
       }
+
+      ensureCareerLife(state);
     }
   }
+}
 
+function runScheduledGame(
+  state: CareerState,
+  game: ScheduledGame,
+  storeBox: boolean,
+  rosterIndex?: Record<string, Player[]>,
+): GameBoxScore | null {
+  if (game.played) return null;
+  const built = buildSimInputForGame(state, game, rosterIndex);
+  if (!built) return null;
+
+  // Decrement injury timers & recover fatigue before tipoff
+  for (const p of [...built.homeRoster, ...built.awayRoster]) {
+    if (p.injury) {
+      p.injury.gamesRemaining--;
+      if (p.injury.gamesRemaining <= 0) p.injury = null;
+    }
+    p.fatigue = Math.max(0, p.fatigue - 10);
+  }
+
+  const box = simulateBasketballGame(built.options);
+  applySimulatedGameBoxScore(state, game, box, storeBox, rosterIndex);
   return box;
+}
+
+/**
+ * Advances background league games up to (but NOT playing) the user's next scheduled game,
+ * returning the updated CareerState and the ScheduledGame ready for Pregame Hub / Live Game Center.
+ */
+export function prepareNextUserGame(state: CareerState): {
+  state: CareerState;
+  game: ScheduledGame | null;
+} {
+  const user = state.players[state.myPlayer.playerId];
+  if (!user) return { state, game: null };
+  const isNBA = state.stage === 'NBA_SEASON';
+  const isCollege = state.stage === 'COLLEGE_SEASON';
+  if (!isNBA && !isCollege) return { state, game: null };
+
+  const sched = isNBA ? state.nbaSchedule : state.collegeSchedule;
+  const nextGame = sched.find(
+    (g) => !g.played && (g.homeTeamId === user.teamId || g.awayTeamId === user.teamId),
+  );
+  if (!nextGame) return { state, game: null };
+
+  let updated = state;
+  if (nextGame.day > state.currentDay + 1) {
+    updated = simulateDays(state, nextGame.day - state.currentDay - 1);
+  }
+  const updatedSched = isNBA ? updated.nbaSchedule : updated.collegeSchedule;
+  const freshGame = updatedSched.find((g) => g.id === nextGame.id) ?? null;
+  return { state: updated, game: freshGame };
+}
+
+/**
+ * Deterministically simulates a user game with full PlayByPlayEvent[], ShotEvent[],
+ * Highlights, and Film Room notes without committing it to CareerState yet (for Live Game Center playback).
+ */
+export function simulateLiveUserGameBox(
+  state: CareerState,
+  gameId: string,
+  plan: PregamePlan,
+  seedOverride?: number,
+): GameBoxScore | null {
+  const sched = state.stage === 'NBA_SEASON' ? state.nbaSchedule : state.collegeSchedule;
+  const game = sched.find((g) => g.id === gameId);
+  if (!game) return null;
+  const built = buildSimInputForGame(state, game, undefined, plan, seedOverride);
+  if (!built) return null;
+  return simulateBasketballGame({ ...built.options, detailed: true });
+}
+
+/**
+ * Commits a played/watched Live Game Center GameBoxScore cleanly into CareerState,
+ * simulating all other league games on that same day and checking season/event milestones.
+ */
+export function commitPlayedUserGame(
+  state: CareerState,
+  gameId: string,
+  box: GameBoxScore,
+  plan: PregamePlan,
+): CareerState {
+  const next = cloneState(state);
+  const life = ensureCareerLife(next);
+  life.defaultGamePlan = { ...plan };
+
+  const isNBA = next.stage === 'NBA_SEASON';
+  const sched = isNBA ? next.nbaSchedule : next.collegeSchedule;
+  const game = sched.find((g) => g.id === gameId);
+  if (!game || game.played) return next;
+
+  const rosterIndex = buildRosterIndex(next.players);
+  applySimulatedGameBoxScore(next, game, box, true, rosterIndex);
+  if (game.date > next.currentDate) next.currentDate = game.date;
+
+  // Sync all other games on or before game.day
+  const targetDay = Math.max(next.currentDay, game.day);
+  const daysToSync = Math.max(0, targetDay - next.currentDay);
+  return simulateDays(next, daysToSync);
+}
+
+/**
+ * Sandbox / Coach Lineup & Rotation Override (passing null restores AI-recommended lineup).
+ */
+export function setTeamLineupOverride(
+  state: CareerState,
+  teamId: string,
+  override: TeamLineupOverride | null,
+): CareerState {
+  const next = cloneState(state);
+  if (!next.lineupOverrides) next.lineupOverrides = {};
+  if (!override) {
+    delete next.lineupOverrides[teamId];
+  } else {
+    next.lineupOverrides[teamId] = { ...override };
+  }
+  return next;
+}
+
+/**
+ * Adds a clearly badged custom fictional player into the career universe without altering base real datasets.
+ */
+export function addCustomFictionalPlayer(state: CareerState, player: Player): CareerState {
+  const next = cloneState(state);
+  const cleanId = player.id.startsWith('custom_')
+    ? player.id
+    : `custom_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const created: Player = {
+    ...player,
+    id: cleanId,
+    dataProvenance: 'generated_fictional',
+    attributesProvenance: 'generated_fictional',
+    isUser: false,
+  };
+  next.players[cleanId] = created;
+  refreshAllTeamRatings(next.players, next.collegeTeams, next.nbaTeams);
+  pushNews(next, {
+    category: created.league === 'NBA' ? 'NBA' : 'NCAA',
+    headline: `Custom Prospect ${created.firstName} ${created.lastName} (${created.overall} OVR) Joins Roster`,
+    summary: `Added to the ${created.league} universe as a custom fictional ${created.position} (${created.archetype}).`,
+    relatedTeamId: created.teamId,
+    relatedPlayerId: cleanId,
+  });
+  return next;
+}
+
+export function applyCustomPackageAction(
+  state: CareerState,
+  pkg: CustomRosterPackage,
+): CareerState {
+  const next = cloneState(state);
+  for (const p of pkg.customPlayers) {
+    next.players[p.id] = {
+      ...p,
+      dataProvenance: 'generated_fictional',
+      attributesProvenance: 'generated_fictional',
+      isUser: false,
+    };
+  }
+  next.lineupOverrides = {
+    ...(next.lineupOverrides ?? {}),
+    ...(pkg.lineupOverrides ?? {}),
+  };
+  refreshAllTeamRatings(next.players, next.collegeTeams, next.nbaTeams);
+  return next;
 }
 
 /**
@@ -1360,24 +1643,42 @@ export function requestTradeAction(state: CareerState, targetTeamId?: string): C
 }
 
 function runAITradeDeadline(state: CareerState): void {
+  const strategies = assignNBAFrontOfficeStrategies(state);
   const teams = Object.values(state.nbaTeams);
-  for (let i = 0; i < 3; i++) {
+  const freq = state.settings.tradeFrequency ?? 'Normal';
+  const targetTrades = freq === 'Low' ? 2 : freq === 'High' ? 6 : 4;
+
+  let completed = 0;
+  let attempts = 0;
+  while (completed < targetTrades && attempts < 24) {
+    attempts++;
     const tA = teams[Math.floor(Math.random() * teams.length)];
     const tB = teams[Math.floor(Math.random() * teams.length)];
     if (!tA || !tB || tA.id === tB.id) continue;
-    const pA = Object.values(state.players).filter((p) => p.teamId === tA.id && !p.isUser && p.overall < 86);
-    const pB = Object.values(state.players).filter((p) => p.teamId === tB.id && !p.isUser && p.overall < 86);
+
+    const stratA = strategies[tA.id] ?? 'Retooling';
+    const stratB = strategies[tB.id] ?? 'Retooling';
+    const pA = Object.values(state.players).filter(
+      (p) => p.teamId === tA.id && !p.isUser && p.overall < 87 && (stratA === 'Rebuilding' ? p.age >= 25 : p.age <= 26),
+    );
+    const pB = Object.values(state.players).filter(
+      (p) => p.teamId === tB.id && !p.isUser && p.overall < 87 && (stratB === 'Rebuilding' ? p.age >= 25 : p.age <= 26),
+    );
     if (!pA.length || !pB.length) continue;
+
     const sA = pA[Math.floor(Math.random() * pA.length)];
     const sB = pB[Math.floor(Math.random() * pB.length)];
+    const check = evaluateTradeFairness(state, tA.id, tB.id, [sA.id], [sB.id]);
+    if (!check.accepted) continue;
+
     sA.teamId = tB.id;
     sB.teamId = tA.id;
     if (sA.contract) sA.contract.teamId = tB.id;
     if (sB.contract) sB.contract.teamId = tA.id;
 
-    const summary = `${tA.abbr} sends ${sA.firstName} ${sA.lastName} (${sA.overall} OVR) to ${tB.abbr} for ${sB.firstName} ${sB.lastName} (${sB.overall} OVR).`;
+    const summary = `${tA.abbr} (${stratA}) sends ${sA.firstName} ${sA.lastName} (${sA.overall} OVR) to ${tB.abbr} (${stratB}) for ${sB.firstName} ${sB.lastName} (${sB.overall} OVR).`;
     state.trades.unshift({
-      id: `tr_ai_${state.seasonYear}_${i}`,
+      id: `tr_ai_${state.seasonYear}_${completed}`,
       date: state.currentDate,
       seasonLabel: state.seasonLabel,
       teamAId: tA.id,
@@ -1393,6 +1694,7 @@ function runAITradeDeadline(state: CareerState): void {
       summary,
       relatedTeamId: tA.id,
     });
+    completed++;
   }
   refreshAllTeamRatings(state.players, state.collegeTeams, state.nbaTeams);
 }
@@ -1509,11 +1811,16 @@ export function startNextSeason(state: CareerState, mode: 'COLLEGE' | 'NBA'): Ca
   next.stage = mode === 'NBA' ? 'NBA_SEASON' : 'COLLEGE_SEASON';
 
   recomputeMyPlayerDerived(next);
+  assignNBAFrontOfficeStrategies(next);
+  const life = ensureCareerLife(next);
+  life.weeklyActionsRemaining = 3;
+  life.readiness = 85;
+  life.userShotHistory = [];
 
   pushNews(next, {
     category: mode === 'NBA' ? 'NBA' : 'NCAA',
     headline: `Welcome to the ${next.seasonLabel} ${mode === 'NBA' ? 'NBA' : 'NCAA Division I'} Basketball Season`,
-    summary: `Training camps are complete and opening night schedules are live across the basketball world.`,
+    summary: `Training camps are complete, offseason roster turnover and recruiting classes are locked in, and opening night schedules are live.`,
   });
 
   return next;

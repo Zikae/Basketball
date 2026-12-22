@@ -1,0 +1,2276 @@
+# PART 2 — MYPLAYER GAMEPLAY, IMMERSION, SIMULATION DEPTH & LIVING BASKETBALL WORLD
+
+## MASTER EXPANSION PROMPT FOR THE EXISTING NCAA-TO-NBA CAREER SIMULATOR
+
+---
+
+# 0. THE PURPOSE OF PART 2
+
+You have already implemented the original **Full NCAA & NBA MyPLAYER Basketball Career Simulator**. This is the second development pass. Your job is to make the existing game substantially deeper, more immersive, more intelligent, more interactive, more polished, and more believable.
+
+This is an **expansion and improvement task**, not a request to start over.
+
+The original project already defines the core foundation: character creation, unlimited attribute upgrade points, real NCAA Division I schools and conferences, college recruiting and seasons, conference tournaments, March Madness, real NBA franchises and rosters, NBA 2K overall ratings, the NBA Draft, NBA seasons, awards, records, statistics, trades, free agency, player progression, and a simulation-based match engine.
+
+Preserve that vision and build on it. Do not remove, downgrade, replace, or silently simplify systems that already work.
+
+The game remains a browser-based basketball career simulator. **Games continue to be simulated rather than becoming real-time, directly controllable basketball gameplay.** Improve the game-day experience, user decisions, tactical interaction, play-by-play, and statistical simulation without turning this into a real-time action game.
+
+The target is a career experience where the user feels like they are actually living through a basketball career: preparing for games, earning a role, managing relationships, dealing with pressure, developing a reputation, making difficult decisions, building a legacy, and watching the rest of college basketball and the NBA evolve around them.
+
+The finished result should feel like a combination of:
+
+- A deeply immersive MyPLAYER career mode.
+- A college basketball life and recruiting simulator.
+- A detailed basketball match and season simulator.
+- A professional sports career and management simulator.
+- A living league sandbox with historical continuity.
+
+**Do not interpret “more gameplay” as adding random buttons or more menus. Add meaningful systems, consequences, and decisions that interact with one another.**
+
+---
+
+# 1. FIRST: AUDIT THE EXISTING PROJECT BEFORE CHANGING IT
+
+Before implementing anything, inspect the entire current project and understand how it works.
+
+Review:
+
+- The existing folder structure and technology stack.
+- The current application architecture and state management.
+- The game database and data schemas.
+- The player, team, roster, and season data.
+- The existing match simulation engine.
+- College and NBA season advancement.
+- Player progression and attribute calculations.
+- Awards, records, and statistical aggregation.
+- Recruiting, transfer, draft, trade, and free-agency systems.
+- Save/load behavior and data migrations.
+- Every existing screen, navigation route, form, button, modal, table, and action.
+- Existing automated tests and known errors.
+
+## 1.1 Produce a private implementation map
+
+Identify which systems are:
+
+1. Fully implemented and working.
+2. Implemented but shallow or incomplete.
+3. Present visually but not connected to actual game logic.
+4. Broken or inconsistent.
+5. Missing entirely.
+
+Do not assume a feature works because a screen exists. Follow the full data flow from user input to stored game state to simulation result to displayed output.
+
+## 1.2 Preserve the existing project
+
+- Keep the current technology stack unless a specific technical limitation makes a change necessary.
+- Do not rewrite the project into a different framework just because you prefer it.
+- Do not discard working code to create a cleaner-looking but less complete implementation.
+- Do not replace existing real data with smaller placeholder datasets.
+- Do not reset or invalidate existing career saves.
+- Do not rename important data fields without a migration plan.
+- Do not delete functional screens just to simplify navigation.
+- Do not rebuild the entire app as a static mockup.
+
+Create a backup or a version-control checkpoint before major structural changes.
+
+## 1.3 Fix the foundation before stacking features on top
+
+When an existing feature is visibly broken, repair it rather than building a second competing implementation. Consolidate duplicated logic where it is safe to do so. Keep one authoritative source of truth for player identities, team identities, season state, and statistics.
+
+At the end of this audit, begin implementing the improvements below. Do not stop after producing an audit report or development plan.
+
+---
+
+# 2. THE CAREER SHOULD HAVE A REAL GAMEPLAY LOOP
+
+The current game should evolve from a series of screens and simulation buttons into a connected career loop.
+
+Create a repeating structure that changes according to the user's career stage and season calendar.
+
+## 2.1 Weekly career loop
+
+A normal week should include a combination of:
+
+- Reviewing the previous game.
+- Checking the next opponent.
+- Team practice.
+- Individual training.
+- Recovery and rest.
+- Coach conversations.
+- Teammate interactions.
+- Media obligations.
+- Team meetings.
+- Game-day preparation.
+- Simulated games.
+- Postgame reviews.
+- Career news and league updates.
+
+Do not force every activity to happen every week. Use the schedule, season phase, fatigue, injuries, and career stage to determine what is available.
+
+## 2.2 Calendar and activity scheduling
+
+Create a calendar that displays:
+
+- Practice days.
+- Game days.
+- Travel days.
+- Recovery days.
+- Team meetings.
+- Media appearances.
+- Recruiting visits, for college prospects.
+- Exams and academic milestones, where applicable.
+- Conference tournaments.
+- NBA events.
+- Offseason training blocks.
+- Draft workouts and interviews.
+- Contract and free-agency dates.
+
+Allow the user to inspect the next seven days and the full season calendar.
+
+Activities must consume time or have a meaningful opportunity cost. Do not let the player attend every optional activity without affecting fatigue, recovery, or schedule availability.
+
+## 2.3 Daily hub
+
+Create a career hub that functions as the player's personal command center.
+
+It should show:
+
+- Current date and season phase.
+- Current team and role.
+- Overall and key attributes.
+- Current coach trust.
+- Current fatigue and availability.
+- Recent performance.
+- Upcoming opponent.
+- Next scheduled activity.
+- Team record and standing.
+- Relevant news.
+- Current objectives.
+- Pending decisions and messages.
+
+Prioritize information that is immediately useful. Do not turn the dashboard into a wall of unrelated statistics.
+
+---
+
+# 3. A MUCH MORE IMMERSIVE GAME-DAY EXPERIENCE
+
+Game day should feel like an event rather than clicking “simulate game” and instantly receiving a score.
+
+Create a multi-stage game-day flow.
+
+## 3.1 Pregame hub
+
+Before each user game, show:
+
+- Opponent name and logo.
+- Home, away, or neutral-site designation.
+- Arena or venue.
+- Game date and competition.
+- Team records and standings.
+- Recent form.
+- Expected starting lineups.
+- Key opposing players.
+- Important matchup advantages and disadvantages.
+- Injury report and player availability.
+- Coach expectations.
+- Current season series record, when applicable.
+- Rivalry or tournament importance.
+
+Provide a scouting report that identifies real tactical tendencies in the simulation data. Examples include an opponent that attacks the paint, relies heavily on transition offense, struggles defending stretch bigs, or gives up offensive rebounds.
+
+Avoid generic scouting text that says the same thing for every opponent.
+
+## 3.2 Pregame decisions
+
+Let the user make a limited number of meaningful decisions before tipoff. Available choices should depend on position, coach trust, experience, role, and career stage.
+
+Examples:
+
+**Offensive role**
+- Run the offense.
+- Prioritize scoring.
+- Create for teammates.
+- Attack mismatches.
+- Space the floor.
+- Focus on off-ball movement.
+- Establish the post.
+
+**Game approach**
+- Balanced.
+- Aggressive.
+- Patient.
+- Take what the defense gives.
+- Push tempo.
+- Protect possessions.
+
+**Defensive assignment**
+- Guard the primary creator.
+- Deny the best shooter.
+- Protect the paint.
+- Switch when appropriate.
+- Focus on team defense.
+
+**Personal focus**
+- Get teammates involved early.
+- Attack the basket.
+- Look for open catch-and-shoot opportunities.
+- Limit turnovers.
+- Crash the glass.
+- Set the defensive tone.
+
+These choices must actually affect the simulation through usage, shot distribution, matchup assignments, team tendencies, and player behavior. They must not guarantee a particular statistical outcome.
+
+Allow the user to use a default game plan so pregame decisions do not become tedious before every game.
+
+## 3.3 Starting lineup and role context
+
+Show the actual starting lineup and rotation for both teams. Explain why the user is starting, coming off the bench, or receiving limited minutes.
+
+Display:
+
+- Starter, sixth man, rotation, or bench role.
+- Expected minutes range.
+- Players competing for the same role.
+- Coach's current confidence.
+- Current matchup advantage.
+- Whether the user is on a minutes restriction.
+
+Never promise a starting role unless the lineup data actually reflects it.
+
+## 3.4 Pregame presentation
+
+Add a polished broadcast-style presentation:
+
+- Team-versus-team matchup screen.
+- Logos and team colors.
+- Starting lineup reveal.
+- Player matchup cards.
+- Recent-form indicators.
+- Game importance label.
+- Rivalry or postseason presentation when relevant.
+
+Use restrained transitions and meaningful visual hierarchy. Avoid excessive animations that slow down the experience.
+
+---
+
+# 4. TRANSFORM THE MATCH ENGINE INTO A RICH BASKETBALL SIMULATION
+
+The original prompt already requires possession-based statistical simulation. This part deepens it into a coherent basketball model with more tactical and situational intelligence.
+
+Do not merely generate a final score and backfill a box score. Simulate the actual flow of a basketball game using logical possessions, rotations, player roles, tactical actions, and game state.
+
+## 4.1 Possession-level game state
+
+Every possession should have enough internal context to determine a plausible outcome.
+
+Track:
+
+- Quarter or half and remaining game clock.
+- Shot clock, where applicable.
+- Score differential.
+- Team in possession.
+- Current five-player lineup.
+- Offensive and defensive matchups.
+- Team strategy.
+- Player fatigue.
+- Foul trouble.
+- Team foul count and bonus state.
+- Momentum or recent run context, used carefully.
+- Timeout availability.
+- Home-court context.
+- Game importance.
+
+Use the correct game format and rules for the relevant college or NBA season. Do not apply NBA timing rules to college games or vice versa.
+
+## 4.2 Offensive action system
+
+Implement a varied library of offensive actions. Each action should have player and team requirements, matchup interactions, and possible outcomes.
+
+Include:
+
+- High pick-and-roll.
+- Side pick-and-roll.
+- Pick-and-pop.
+- Pick-and-slip.
+- Isolation.
+- Post-up.
+- Handoff.
+- Off-ball screen.
+- Flare screen.
+- Pin-down.
+- Backdoor cut.
+- Basket cut.
+- Spot-up possession.
+- Transition attack.
+- Early offense.
+- Drive-and-kick.
+- Swing-swing ball movement.
+- Offensive rebound putback.
+- Mismatch hunting.
+- Late-clock bailout possession.
+
+The engine should select actions based on team play style, coach philosophy, player tendencies, lineup composition, matchup advantages, and game situation.
+
+Do not make every possession an isolation or pick-and-roll.
+
+## 4.3 Player tendencies
+
+Separate a player's attributes from their tendencies.
+
+Attributes describe ability. Tendencies describe behavior.
+
+Create tendencies such as:
+
+- Shot frequency by zone.
+- Three-point attempt preference.
+- Pull-up frequency.
+- Catch-and-shoot frequency.
+- Rim attack frequency.
+- Dunk tendency.
+- Midrange preference.
+- Post-up frequency.
+- Drive frequency.
+- Pass-first tendency.
+- Aggressive passing.
+- Turnover risk.
+- Transition preference.
+- Offensive rebounding aggression.
+- Defensive gamble frequency.
+- Help-defense preference.
+- Foul avoidance or physicality.
+- Clutch shot willingness.
+
+Use real statistical evidence where available. Where tendencies must be estimated, label them as simulation estimates. Generated players should receive coherent tendencies based on their archetype and attributes.
+
+## 4.4 Defensive scheme system
+
+Implement functional defensive schemes:
+
+- Man-to-man.
+- Switch-heavy defense.
+- Drop coverage.
+- Show and recover.
+- Hedge coverage.
+- Blitz the ball handler.
+- Ice side pick-and-roll.
+- Zone defense, including common zone variations.
+- Press defense.
+- Half-court trap.
+- Pack-the-paint approach.
+- Perimeter denial.
+- Conservative defensive coverage.
+
+The scheme should affect open-shot quality, driving lanes, turnovers, defensive rebounds, mismatches, and fatigue.
+
+Defenses must adapt to the opponent. Do not use one static scheme for every team and every matchup.
+
+## 4.5 Matchup intelligence
+
+Every possession should use the relevant matchup rather than treating defense as a single team-wide number.
+
+Consider:
+
+- Primary defender.
+- Defender size and wingspan.
+- Lateral quickness.
+- Strength.
+- Interior defense.
+- Help-defense availability.
+- Switch mismatches.
+- Offensive player skill set.
+- Player tendencies.
+- Fatigue and foul trouble.
+
+Allow defensive matchups to change when substitutions occur or when the coach makes an adjustment.
+
+## 4.6 Shot locations and shot quality
+
+Track shot locations on a simplified court map.
+
+Shot zones should include:
+
+- Restricted area.
+- Other paint.
+- Short midrange.
+- Long midrange.
+- Left corner three.
+- Right corner three.
+- Left wing three.
+- Right wing three.
+- Top-of-key three.
+- Deep three, when relevant.
+
+Store attempts, makes, and expected shot quality by zone.
+
+Build shot charts for:
+
+- The created player.
+- Teammates.
+- Opponents.
+- Teams.
+- Entire seasons.
+
+A shot chart must be based on the recorded shot events, not illustrative decorations.
+
+## 4.7 Situational basketball
+
+The engine must understand important game situations:
+
+- Fast breaks.
+- Defensive rebounds leading to transition.
+- Offensive rebounds and second chances.
+- End-of-quarter possessions.
+- End-of-half possessions.
+- Late-game possessions.
+- Close-game clutch situations.
+- Foul trouble.
+- Intentional fouling.
+- Clock management.
+- Timeout usage.
+- Inbound plays.
+- Jump-ball or possession-arrow situations where applicable.
+- Overtime.
+- Elimination games.
+- Tournament pressure.
+
+Late-game decisions should respond to the score, time remaining, timeouts, team foul state, free-throw shooting, and personnel on the floor.
+
+## 4.8 Foul and free-throw logic
+
+Implement:
+
+- Shooting fouls.
+- Non-shooting fouls.
+- And-one opportunities.
+- Three-point shooting fouls.
+- Offensive fouls.
+- Charge/block outcomes where modeled.
+- Technical fouls where appropriate.
+- Team foul limits and bonus situations.
+- Player foul trouble.
+- Fouling out.
+
+A player who fouls out must leave the game and cannot return. A team with a key player in foul trouble should adjust its rotations and defensive aggression.
+
+## 4.9 Substitutions and rotation logic
+
+Create a true substitution manager.
+
+Substitutions should consider:
+
+- Planned rotation pattern.
+- Fatigue.
+- Player foul count.
+- Injury and availability.
+- Matchups.
+- Offensive or defensive needs.
+- Score and clock.
+- Coach preferences.
+- Player role.
+
+Avoid unrealistic situations such as a starter playing every minute despite being exhausted, or a healthy superstar receiving only a few minutes without a logical reason.
+
+## 4.10 Team timeouts and coaching adjustments
+
+Allow simulated coaches to call timeouts when appropriate.
+
+Timeouts should be more likely during opponent scoring runs, late-game situations, or when a tactical adjustment is needed.
+
+At halftime and selected stoppages, the coach may:
+
+- Change defensive scheme.
+- Adjust offensive emphasis.
+- Change a matchup.
+- Alter rotation priorities.
+- Slow down or speed up the pace.
+- Emphasize ball security.
+- Attack a foul-troubled defender.
+
+These adjustments must affect subsequent possessions.
+
+---
+
+# 5. MAKE THE SIMULATED GAME WATCHABLE
+
+A simulation can be statistically sound and still be boring. Improve how the user experiences it.
+
+## 5.1 Multiple simulation speeds
+
+Provide:
+
+- Possession-by-possession.
+- Play-by-play speed.
+- Key moments only.
+- Quarter-by-quarter.
+- Fast simulation.
+- Instant simulation.
+
+Allow users to pause, resume, and change simulation speed without duplicating or losing events.
+
+The same game simulation should produce the same final result regardless of how quickly the user watches it. Simulation speed must only affect presentation, not probability or outcomes.
+
+## 5.2 Live game center
+
+Build a live game center with:
+
+- Scoreboard.
+- Game clock.
+- Period indicator.
+- Team timeouts.
+- Team fouls.
+- Player foul counts.
+- Current lineups.
+- Player box score.
+- Team comparison.
+- Recent plays.
+- Momentum/run indicator.
+- Shot chart as the game progresses.
+
+Make this interface readable at a glance.
+
+## 5.3 Play-by-play event feed
+
+Every meaningful possession should create a structured event.
+
+Examples:
+
+- Player brings the ball up.
+- Screen action begins.
+- Defender switches.
+- Player drives into the paint.
+- Help defender rotates.
+- Shooter gets open in the corner.
+- Pass finds the shooter.
+- Three-point attempt is made or missed.
+- Rebound is secured.
+- Turnover occurs.
+- Defensive stop forces a shot-clock violation.
+- Player draws a foul.
+- Substitution occurs.
+- Timeout is called.
+
+Generate concise, varied text from structured event data. Play-by-play must describe what the simulation actually calculated.
+
+Never write a made-shot narrative when the event was a miss. Never name a player who was not on the court. Never describe an action inconsistent with the possession record.
+
+Avoid repeating the same sentence template every possession. Use context-sensitive phrasing while keeping the text concise.
+
+## 5.4 Key moments and highlights
+
+Automatically identify meaningful events:
+
+- First basket.
+- First three-pointer.
+- Big scoring run.
+- Dunk or high-impact finish, if supported by the modeled action.
+- Block or steal.
+- Major momentum swing.
+- Career high pace.
+- Double-double or triple-double watch.
+- Foul trouble.
+- Injury stoppage.
+- Clutch shot.
+- Game-tying possession.
+- Game-winning possession.
+- Overtime.
+- Milestone performance.
+
+Create a highlights panel after the game using only real events from that game.
+
+## 5.5 In-game user influence without real-time control
+
+The user should be able to influence the game through limited basketball decisions at appropriate stoppages.
+
+Examples:
+
+- Ask the coach for more touches.
+- Request a switch in defensive assignment.
+- Change personal offensive focus.
+- Ask to attack a particular mismatch.
+- Ask to be moved off a difficult defensive matchup.
+- Encourage a teammate.
+- Take a more conservative approach due to foul trouble.
+- Ask the coach to slow the tempo.
+
+The coach may accept, reject, or partially implement a request depending on trust, team role, situation, and strategy.
+
+These actions must not become guaranteed stat boosts. They should influence simulation tendencies and may have trade-offs.
+
+The game must remain a simulation-first experience, not a live-control basketball game.
+
+---
+
+# 6. POSTGAME ANALYSIS SHOULD MATTER
+
+Do not end a user game with only a score and box score.
+
+Create a full postgame report.
+
+## 6.1 Performance grade
+
+Calculate a context-aware game grade using:
+
+- Production.
+- Efficiency.
+- Turnovers.
+- Defense.
+- Rebounding.
+- Playmaking.
+- Role expectations.
+- Minutes.
+- Opponent quality.
+- Game importance.
+- Clutch contribution.
+
+A 12-point game with excellent defense and efficient play may deserve a stronger grade than an inefficient 25-point game with many turnovers.
+
+Do not use points alone.
+
+## 6.2 Game report
+
+Display:
+
+- Final score.
+- Quarter/half scoring breakdown.
+- Team statistical comparison.
+- Full player box score.
+- Starting lineup comparison.
+- Bench production.
+- Shooting charts.
+- Team shot chart.
+- Biggest runs.
+- Key turning points.
+- Top performers.
+- Biggest matchup advantages.
+- Coach comments.
+- Media headline.
+- Updated standings.
+- Updated season statistics.
+
+## 6.3 Film-room style breakdown
+
+Create an analytical summary from the possession log.
+
+Examples:
+
+- The opponent repeatedly attacked the user's defensive matchup.
+- The user generated open looks through drive-and-kick possessions.
+- The team struggled to secure defensive rebounds.
+- Pick-and-roll coverage gave up too many pull-up attempts.
+- The user had an unusually high turnover rate under pressure.
+- The team was more effective when a particular lineup was on the floor.
+
+The analysis must be evidence-based. Do not invent a tactical explanation that the recorded data cannot support.
+
+## 6.4 Coach evaluation
+
+The coach should assess:
+
+- Execution of game plan.
+- Defensive effort.
+- Shot selection.
+- Ball movement.
+- Decision-making.
+- Communication and leadership.
+- Whether expectations were met.
+
+Coach trust should change gradually based on repeated behavior, not one random event.
+
+## 6.5 Teammate and media reactions
+
+Generate a small number of contextual reactions based on the result and player performance.
+
+A great game may improve recognition or chemistry. A poor game may create criticism, but avoid making every bad game a dramatic controversy.
+
+Keep fictional generated commentary clearly part of the game's simulated world.
+
+---
+
+# 7. EXPAND PLAYER DEVELOPMENT BEYOND ATTRIBUTE POINTS
+
+The original game gives the created player unlimited attribute upgrade points. **Preserve that exact sandbox feature.** Do not introduce an upgrade currency cost, grind requirement, or forced attribute cap beyond the defined sandbox settings.
+
+Part 2 adds depth to player development without taking away free attribute allocation.
+
+## 7.1 Training system
+
+Create a proper training hub with focused training categories:
+
+**Shooting**
+- Catch-and-shoot.
+- Off-the-dribble shooting.
+- Midrange footwork.
+- Corner shooting.
+- Deep shooting.
+- Free throws.
+
+**Finishing**
+- Contact finishing.
+- Layup package work.
+- Finishing through traffic.
+- Off-hand finishing.
+- Dunk control.
+
+**Playmaking**
+- Ball handling.
+- Pick-and-roll reads.
+- Passing accuracy.
+- Passing under pressure.
+- Decision-making.
+
+**Defense**
+- On-ball containment.
+- Screen navigation.
+- Help rotations.
+- Closeouts.
+- Rim protection.
+- Defensive positioning.
+
+**Physical preparation**
+- Conditioning.
+- Strength.
+- Mobility.
+- Recovery.
+- Injury prevention.
+
+Training should improve training-related progression, badge opportunities, confidence, tendencies, coach trust, and readiness. Attribute upgrades remain freely available through the infinite-point system.
+
+## 7.2 Training plans
+
+Allow the player to select a weekly emphasis or long-term plan:
+
+- Balanced development.
+- Shooting specialist.
+- Playmaking development.
+- Defensive improvement.
+- Finishing development.
+- Physical conditioning.
+- Recovery-first schedule.
+
+Plans should influence progression and fatigue, not bypass the actual game system.
+
+## 7.3 Practice participation
+
+Practice should have a meaningful purpose.
+
+Track:
+
+- Attendance.
+- Practice performance.
+- Tactical understanding.
+- Team chemistry.
+- Coach trust.
+- Fatigue.
+- Readiness.
+
+Allow the user to prioritize individual workouts, team practice, film study, or recovery when schedule permits.
+
+## 7.4 Badges should develop from basketball behavior
+
+Keep the original attribute requirements and badge tiers, but expand badge progression to reflect how the player actually plays.
+
+Examples:
+
+- Repeated successful pick-and-roll reads can support playmaking badge progression.
+- Consistent contested shot-making can support relevant shooting badges.
+- Effective on-ball defense can support defensive badges.
+- Strong boxouts and rebound positioning can support rebounding badges.
+
+Do not award a badge simply because the user clicked a button. Use a combination of prerequisites and actual in-game behavior.
+
+## 7.5 Skill profile and player identity
+
+Generate an evolving scouting profile that summarizes:
+
+- Best skills.
+- Weaknesses.
+- Shot profile.
+- Offensive role.
+- Defensive role.
+- Tendencies.
+- Best lineup fit.
+- Development opportunities.
+
+Allow the archetype to evolve as the player's attributes and behavior change.
+
+---
+
+# 8. CONFIDENCE, FORM, PRESSURE, AND CONSISTENCY
+
+Introduce a nuanced mental and performance system. It should add variety without becoming a random punishment mechanic.
+
+Track separate concepts:
+
+- Confidence.
+- Recent form.
+- Consistency.
+- Composure.
+- Pressure response.
+- Fatigue.
+- Coach trust.
+- Team chemistry.
+
+These values must not be interchangeable.
+
+## 8.1 Confidence
+
+Confidence may be influenced by:
+
+- Recent performance.
+- Role stability.
+- Coach feedback.
+- Teammate support.
+- Playing time.
+- Successful training.
+- Pressure situations.
+
+Confidence can influence willingness to take shots, decision-making risk, and consistency within a limited range. It must not make a player suddenly overpowered.
+
+## 8.2 Form
+
+Track short-term form using a rolling sample of recent games. Use regression toward the player's underlying ability to avoid extreme streaks becoming permanent.
+
+## 8.3 Pressure and composure
+
+Different players should react differently to:
+
+- Rivalry games.
+- Conference tournaments.
+- March Madness.
+- NBA playoffs.
+- Elimination games.
+- Late-game possessions.
+- Media scrutiny.
+- High-expectation situations.
+
+Clutch should influence performance modestly and contextually. Do not make clutch players automatically successful in every close game.
+
+## 8.4 Career personality
+
+Let the user shape a public and professional identity through choices:
+
+- Humble and team-first.
+- Confident and outspoken.
+- Quiet professional.
+- Competitive leader.
+- Media-friendly personality.
+- Private and low-profile.
+
+Personality should influence dialogue, media perception, brand interest, relationship opportunities, and occasional reactions. It should not directly replace basketball skill.
+
+---
+
+# 9. TEAMMATE RELATIONSHIPS AND LOCKER-ROOM DYNAMICS
+
+The original game includes chemistry as a factor. Part 2 should make chemistry understandable and interactive.
+
+## 9.1 Individual relationships
+
+Track relationships between the created player and important teammates, coaches, and staff.
+
+Relationship dimensions may include:
+
+- Trust.
+- Respect.
+- Chemistry.
+- Rivalry.
+- Mentorship.
+- Communication.
+
+Do not create a huge relationship meter for every reserve player if it harms performance. Focus detail on rotation players, leaders, coaches, and relevant rivals.
+
+## 9.2 Teammate roles
+
+Give important teammates identities:
+
+- Team captain.
+- Veteran leader.
+- Rising prospect.
+- Star player.
+- Bench spark.
+- Defensive anchor.
+- Playmaking guard.
+- Locker-room presence.
+- Competing prospect.
+
+These are in-game roles, not necessarily real-world personality claims.
+
+## 9.3 Relationship events
+
+Create contextual events such as:
+
+- A teammate congratulates the user after a strong game.
+- A veteran offers advice.
+- A player asks for a larger role.
+- A teammate becomes frustrated with reduced minutes.
+- A player appreciates an unselfish pass.
+- A disagreement occurs after repeated missed defensive assignments.
+- The locker room responds to a losing streak.
+- A captain encourages the team before a rivalry game.
+
+Choices should affect chemistry gradually and plausibly.
+
+## 9.4 Team chemistry
+
+Team chemistry should be calculated from relevant relationships, role satisfaction, roster stability, shared experience, and recent team events.
+
+Chemistry may influence communication, execution, and small performance modifiers. It must not outweigh talent, tactics, or matchups.
+
+## 9.5 Mentorship
+
+A veteran teammate or coach may become a mentor.
+
+Mentorship can provide:
+
+- Training opportunities.
+- Tactical advice.
+- Leadership development.
+- Career decisions guidance.
+- Confidence support.
+
+Mentorship should be earned through shared team context and relationship quality.
+
+---
+
+# 10. COACH RELATIONSHIPS, ROLE NEGOTIATION, AND TRUST
+
+Expand coach trust into a complete system.
+
+## 10.1 Coach profile
+
+Each coach should have a profile containing:
+
+- Coaching philosophy.
+- Preferred pace.
+- Offensive preferences.
+- Defensive preferences.
+- Rotation depth.
+- Tolerance for turnovers.
+- Preference for veterans or young players.
+- Positional preferences.
+- Development focus.
+- Communication style.
+
+Use verified information for real coaches where feasible. Clearly label inferred simulation traits rather than presenting them as confirmed facts.
+
+## 10.2 Coach trust
+
+Coach trust should respond to:
+
+- Practice performance.
+- Game execution.
+- Defensive effort.
+- Shot selection.
+- Turnovers.
+- Team-first play.
+- Tactical discipline.
+- Attendance and readiness.
+- Role expectations.
+
+A player's overall should matter, but a highly rated player who repeatedly ignores the game plan may not receive unlimited trust.
+
+## 10.3 Conversations with the coach
+
+Add contextual conversations:
+
+- Ask about role.
+- Ask what to improve.
+- Request a different matchup.
+- Discuss playing time.
+- Discuss the team's strategy.
+- Ask about development.
+- Respond to criticism.
+- Discuss leadership opportunities.
+
+Responses must be based on current game state and coach personality.
+
+## 10.4 Role promises and expectations
+
+Where appropriate, a coach may communicate expectations such as:
+
+- Compete for a starting spot.
+- Improve defense.
+- Reduce turnovers.
+- Become a reliable bench scorer.
+- Help organize the offense.
+- Improve rebounding.
+
+Do not create guaranteed playing-time promises without supporting logic. If a promise is made, track it and show whether the coach follows through.
+
+---
+
+# 11. COLLEGE LIFE: MAKE THE NCAA CAREER DIFFERENT FROM THE NBA
+
+The college phase must have its own identity. It should not feel like an NBA career with a different team logo.
+
+## 11.1 Academic eligibility and student-athlete life
+
+Add a simplified, respectful academic system that reflects the student-athlete experience.
+
+Include:
+
+- Academic standing.
+- Course load.
+- Academic support.
+- Study commitments.
+- Exam periods.
+- Eligibility warnings.
+- Team academic obligations.
+
+Keep this system lightweight and clearly defined. Do not create a punishing school-management simulator that overwhelms the basketball career.
+
+Where eligibility rules are used, research the applicable current rules and clearly identify simplified simulation assumptions.
+
+## 11.2 Campus and team life
+
+Add optional college-life events:
+
+- Campus visit and commitment events.
+- Welcome-week activities.
+- Team bonding.
+- Player meetings.
+- Campus media appearances.
+- Student fan recognition.
+- Alumni events.
+- Community service.
+- Rivalry-week traditions.
+- Senior-night events.
+
+These should create atmosphere and occasional decisions, not filler popups every day.
+
+## 11.3 NIL and college brand opportunities
+
+Add a simplified Name, Image, and Likeness opportunity system.
+
+Potential activities:
+
+- Local business partnership.
+- Team or school-related promotional event, where permitted.
+- Social media sponsorship.
+- Regional commercial appearance.
+- Community event.
+- Personal brand campaign.
+
+Represent the system as a fictionalized career mechanic with clear in-game values. Research relevant current rules before describing real regulatory requirements. Do not invent actual NIL deals for real players.
+
+NIL interest may depend on:
+
+- Player performance.
+- Reputation.
+- Market size.
+- School exposure.
+- Social following.
+- Personality and public image.
+- Availability for appearances.
+
+NIL should not automatically make every star wealthy. Opportunities vary and should feel contextual.
+
+## 11.4 College-specific stakes
+
+Make college games and events matter in unique ways:
+
+- Conference standings.
+- Rivalry bragging rights.
+- Student section atmosphere.
+- Selection committee perception.
+- Conference tournament seeding.
+- March Madness pressure.
+- Academic milestones.
+- Senior night.
+- Alumni and program expectations.
+
+A player should remember the school where they played and the people they played with.
+
+---
+
+# 12. NBA LIFE: BUILD A PROFESSIONAL CAREER BEYOND BOX SCORES
+
+The NBA phase should introduce a different level of pressure, business, media, and professional expectations.
+
+## 12.1 Agent and representation
+
+Introduce an agent system.
+
+Agent characteristics may include:
+
+- Negotiation skill.
+- Market knowledge.
+- Brand connections.
+- Communication style.
+- Loyalty.
+- Risk tolerance.
+
+An agent can help with:
+
+- Contract negotiations.
+- Endorsement opportunities.
+- Media strategy.
+- Free-agency preparation.
+- Career planning.
+
+Do not let agent quality guarantee a maximum contract. Team needs, player production, cap space, and market conditions still matter.
+
+## 12.2 Endorsements and personal brand
+
+Create endorsement opportunities based on:
+
+- Performance.
+- Popularity.
+- Market size.
+- Awards.
+- All-Star appearances.
+- Playoff exposure.
+- Personality.
+- Social engagement.
+
+Include categories such as:
+
+- Footwear.
+- Apparel.
+- Sports technology.
+- Sports drinks or nutrition brands where appropriate.
+- Local and regional partnerships.
+- Community campaigns.
+
+Use fictional brands by default unless real brand use and assets are appropriately sourced. Never imply a real endorsement exists unless verified.
+
+Endorsements can include:
+
+- Offer amount or in-game value.
+- Contract duration.
+- Appearance requirements.
+- Performance clauses.
+- Brand fit.
+- Exclusivity.
+- Publicity impact.
+
+## 12.3 Media and public relations
+
+Add interviews after significant events:
+
+- Draft night.
+- First NBA game.
+- First start.
+- Breakout performance.
+- Losing streak.
+- Trade.
+- Contract extension.
+- All-Star selection.
+- Playoff series.
+- Championship.
+- Retirement announcement.
+
+Allow the user to choose a response tone. Responses should influence reputation, media perception, and occasional relationships, but should not create huge stat boosts.
+
+## 12.4 Professional expectations
+
+Track:
+
+- Veteran status.
+- Leadership role.
+- Team expectations.
+- Media pressure.
+- Market pressure.
+- Contract pressure.
+- Performance consistency.
+- Practice readiness.
+
+A player entering the NBA should experience an adjustment period unless their skill profile and role justify immediate success.
+
+## 12.5 Offseason professional development
+
+Create a dedicated offseason hub:
+
+- Skill training.
+- Strength and conditioning.
+- Recovery.
+- Shooting development.
+- Private workouts.
+- Team-organized activities.
+- Media and endorsement commitments.
+- Contract discussions.
+- Personal brand choices.
+
+The user should be able to decide how to spend offseason time without being forced into an unrealistic schedule.
+
+---
+
+# 13. EXPAND THE LEAGUE AI: THE WORLD MUST EVOLVE WITHOUT THE USER
+
+The original project requires the rest of the basketball world to keep simulating. Part 2 makes that evolution much more convincing.
+
+## 13.1 AI player career arcs
+
+Every important AI player should have a career lifecycle:
+
+- Recruitment or entry into college.
+- Development.
+- Role competition.
+- Breakout seasons.
+- Transfer decisions.
+- Draft declaration.
+- NBA Draft selection.
+- Rookie development.
+- Prime years.
+- Decline.
+- Free agency or trades.
+- Retirement.
+
+Not every player should become a superstar. The league needs role players, specialists, bench players, late bloomers, stars, busts, and players whose careers are interrupted by circumstances.
+
+## 13.2 Development and decline model
+
+AI player progression should account for:
+
+- Age.
+- Potential.
+- Work ethic.
+- Minutes.
+- Role.
+- Training environment.
+- Coaching quality.
+- Injuries.
+- Position.
+- Current skill profile.
+- Recent statistical performance.
+
+Use position- and skill-specific growth curves. Players should generally peak and decline over plausible age ranges, but not all players should follow identical curves.
+
+## 13.3 AI college roster turnover
+
+Simulate:
+
+- Players turning professional.
+- Players transferring.
+- Graduations.
+- Eligibility changes.
+- Recruiting classes.
+- Redshirts where applicable.
+- Coaching changes.
+- Roster needs.
+
+Recruiting should respond to positional depth, projected playing time, program reputation, coach changes, recent performance, and team needs.
+
+## 13.4 AI recruiting behavior
+
+Create AI recruiting priorities and commitments.
+
+Programs should compete for prospects based on:
+
+- Talent.
+- Position need.
+- Geographic preference.
+- Program prestige.
+- Coach reputation.
+- Development record.
+- Expected playing time.
+- Roster competition.
+
+Avoid having every top recruit choose the same handful of schools every year. Allow surprise commitments and regional recruiting strengths.
+
+## 13.5 AI transfers
+
+AI players may transfer when:
+
+- Their role declines.
+- They are blocked on the depth chart.
+- Their coach leaves.
+- The program changes direction.
+- A better opportunity appears.
+- Their relationship with the staff deteriorates.
+- Their team performance or development environment changes.
+
+Transfer decisions must be explainable in the transaction history.
+
+## 13.6 NBA team-building intelligence
+
+Every NBA team should have a front-office strategy:
+
+- Contending.
+- Rebuilding.
+- Re-tooling.
+- Development-focused.
+- Cap-flexibility focused.
+- Win-now.
+
+AI teams should make decisions that support their strategy.
+
+A rebuilding team should be more interested in younger players and future assets. A contender may prioritize veterans and immediate fit. A team with multiple players at one position should consider roster balance.
+
+## 13.7 AI trades and free agency should be believable
+
+Improve the trade model to account for:
+
+- Contract value.
+- Contract years.
+- Age.
+- Player quality.
+- Potential.
+- Position fit.
+- Team timeline.
+- Salary matching, when implemented.
+- Draft assets.
+- Roster depth.
+- Injury risk.
+- Team direction.
+
+Prevent every trade from being accepted simply because overall ratings are close. Include realistic rejection logic and trade history explanations.
+
+Free agents should evaluate role, salary, team quality, market, fit, and career stage. Not every star should join the champion.
+
+## 13.8 Coaching carousel and front-office changes
+
+Where appropriate, simulate:
+
+- Coach firings.
+- Coach hirings.
+- Assistant promotions.
+- Front-office changes.
+- Coaching philosophy shifts.
+- Program rebuilds.
+
+These events should influence team strategies, recruiting, player development, and roster movement.
+
+## 13.9 League-wide storylines
+
+Create ongoing storylines based on actual simulated events:
+
+- Rookie class races.
+- MVP race.
+- Breakout player race.
+- Coach of the Year race.
+- Conference title races.
+- Bubble teams.
+- Rivalry games.
+- Trade rumors generated from team context.
+- Rebuilding programs.
+- Dynasty attempts.
+- Championship windows.
+- Veteran resurgence.
+
+Do not create fake rumors about real people as though they were real-world news. All generated storylines must clearly belong to the game's simulation universe.
+
+---
+
+# 14. ROSTER, LINEUP, AND ROTATION EDITOR
+
+Add a functional sandbox management layer.
+
+The user should be able to inspect and, when sandbox settings permit, edit:
+
+- Starting lineups.
+- Bench order.
+- Depth charts.
+- Player positions.
+- Player roles.
+- Minutes distribution.
+- Offensive options.
+- Defensive assignments.
+- Team pace.
+- Coaching strategy.
+
+Changes must update the simulation engine and player/team profiles.
+
+If a player is moved to an unusual position, display a fit warning and account for the player's attributes and physical profile.
+
+Include a “restore AI recommended lineup” action.
+
+Do not overwrite the base real-world roster dataset when the user edits a career save. Store user changes as save-specific overrides.
+
+---
+
+# 15. PLAYER AND TEAM CUSTOMIZATION
+
+Expand customization without compromising verified real-world identities.
+
+## 15.1 Created-player appearance
+
+Where the existing UI supports it, add or improve:
+
+- Skin tone options.
+- Face presets or editable facial features.
+- Hairstyle options.
+- Facial hair options.
+- Body frame.
+- Accessories.
+- Arm sleeves.
+- Leg sleeves.
+- Headbands.
+- Wristbands.
+- Shoes.
+- Jersey number.
+- Home and away presentation.
+
+Use a consistent visual style. Avoid random low-quality AI-looking portraits. If a full character editor is not technically viable, create a polished 2D player-card portrait system with clear customization and consistent rendering.
+
+## 15.2 Team and uniform presentation
+
+Display correct team colors and real logos. When uniform assets are available and permitted, use them. Otherwise use clean, team-colored presentation cards rather than fabricated official uniforms.
+
+## 15.3 Custom player editor
+
+In sandbox mode, allow creating fictional players for custom rosters.
+
+Fields should include:
+
+- Identity.
+- Position.
+- Physical profile.
+- Attributes.
+- Overall.
+- Tendencies.
+- Potential.
+- Contract or eligibility status.
+- Role.
+
+Clearly distinguish custom fictional players from real-world players.
+
+## 15.4 Roster and data import/export
+
+Allow users to export and import custom roster changes in a documented JSON format.
+
+Validate imported data before applying it. Reject malformed data, duplicate IDs, invalid team references, impossible positions, and unsupported versions. Never overwrite the user's current save without an explicit action and backup.
+
+---
+
+# 16. PLAYER COMPARISONS, SCOUTING, AND BASKETBALL ANALYTICS
+
+Expand the statistical tools into a real scouting and analysis system.
+
+## 16.1 Player scouting reports
+
+Generate scouting reports that cover:
+
+- Offensive strengths.
+- Defensive strengths.
+- Physical advantages.
+- Shooting profile.
+- Playmaking ability.
+- Rebounding.
+- Tendencies.
+- Weaknesses.
+- Best role.
+- Potential role.
+- Matchup risks.
+
+Use actual data for real players when available and mark inferred analysis as an estimate.
+
+## 16.2 Player comparison tools
+
+Allow side-by-side comparison of:
+
+- Created player and real players.
+- College players.
+- NBA players.
+- Historical players.
+- Teammates.
+- Draft prospects.
+
+Compare ratings, attributes, physical profile, tendencies, statistical production, efficiency, career achievements, and role.
+
+Avoid simplistic labels like “the next [superstar]” unless clearly framed as a stylistic comparison rather than a prediction.
+
+## 16.3 Advanced statistics
+
+Add well-defined metrics where data permits:
+
+- Usage rate.
+- True shooting percentage.
+- Effective field goal percentage.
+- Assist percentage.
+- Turnover percentage.
+- Rebound percentages.
+- Offensive rating.
+- Defensive rating.
+- Net rating.
+- On/off splits.
+- Player impact estimates.
+- Points per possession.
+- Shot-zone efficiency.
+- Lineup performance.
+- Clutch splits.
+- Home/away splits.
+- Performance by opponent quality.
+
+Document formulas and ensure calculations use the correct denominator and available data. Do not invent advanced metrics when their underlying possession data is unavailable.
+
+## 16.4 Lineup analytics
+
+Track how lineups perform together:
+
+- Minutes played together.
+- Points scored.
+- Points allowed.
+- Net rating.
+- Rebounding rate.
+- Assist rate.
+- Turnover rate.
+- Spacing or shooting profile.
+
+Use small-sample warnings. Do not treat five minutes of lineup data as conclusive.
+
+## 16.5 Team scouting and matchup report
+
+Before important games, show specific matchup insights:
+
+- Opponent's strongest actions.
+- Opponent's most-used lineup.
+- Main scoring threats.
+- Weakest defensive position.
+- Rebounding vulnerabilities.
+- Turnover tendencies.
+- Recent tactical adjustments.
+
+The insights should be generated from the simulation database and should update as the season progresses.
+
+---
+
+# 17. LEAGUE PRESENTATION, BROADCAST STYLE, AND ATMOSPHERE
+
+Improve the visual identity so the game feels like a premium basketball product rather than a generic admin dashboard.
+
+## 17.1 Visual hierarchy
+
+Use several distinct presentation modes:
+
+- Career hub.
+- Game-day presentation.
+- Live game center.
+- Team and player profiles.
+- Tournament bracket view.
+- Draft presentation.
+- Award ceremony.
+- News and media hub.
+- Historical record book.
+
+Each should share a coherent design system while having a distinct purpose.
+
+## 17.2 Basketball visualizations
+
+Add real data-driven visual elements:
+
+- Half-court shot chart.
+- Full-court shot chart.
+- Player attribute radar.
+- Team comparison bars.
+- Season statistical trends.
+- Player progression timeline.
+- Career timeline.
+- Standings movement.
+- Award race charts.
+- Tournament bracket paths.
+- Rotation/minutes chart.
+
+Visualizations must be accurate and interactive where useful.
+
+## 17.3 Broadcast-style overlays
+
+During game simulation, use clean overlays for:
+
+- Score changes.
+- Player substitutions.
+- Foul trouble.
+- Timeouts.
+- Major runs.
+- Milestones.
+- Quarter/half endings.
+- Final score.
+
+Do not cover the live game center with constant notifications.
+
+## 17.4 Optional audio
+
+If audio is added, it must be optional and have independent volume controls.
+
+Use original or properly licensed sounds only. Do not use copyrighted broadcast audio, music, or announcer recordings without permission.
+
+Audio may include:
+
+- Menu interactions.
+- Game clock or buzzer effects.
+- Generic arena ambience.
+- Crowd reactions tied to game events.
+- Notification sounds.
+
+The entire game must remain fully playable with audio disabled.
+
+## 17.5 Responsive browser experience
+
+Ensure the game works well on desktop and remains usable on smaller screens. Optimize large data tables, bracket layouts, and live game panels for browser resizing.
+
+Support keyboard navigation, visible focus states, readable contrast, tooltips, and accessible form labels.
+
+---
+
+# 18. CAREER STORYLINES AND NARRATIVE CONSEQUENCES
+
+Create a dynamic career narrative system that responds to actual gameplay and decisions.
+
+## 18.1 Storyline categories
+
+Examples:
+
+- Under-recruited prospect proves people wrong.
+- Freshman earns a rotation role.
+- Bench player becomes a starter.
+- Teammate competition for minutes.
+- Coach changes the offense around the player.
+- Player struggles against a specific matchup.
+- Breakout stretch.
+- Slump and response.
+- Rivalry with a conference opponent.
+- Transfer decision.
+- March Madness run.
+- Draft stock rises or falls.
+- Rookie adjustment period.
+- Contract-year pressure.
+- New veteran leadership role.
+- Team rebuild or championship window.
+- Late-career reinvention.
+
+## 18.2 Narrative state
+
+Storylines must have persistent state:
+
+- Start condition.
+- Current status.
+- Characters involved.
+- Relevant games or events.
+- User choices.
+- Consequences.
+- Resolution condition.
+
+Do not repeatedly trigger the same storyline after it has already been resolved.
+
+## 18.3 Meaningful choices
+
+Choices should have distinct consequences. Avoid fake dialogue options where every answer produces the same result.
+
+Possible consequence areas:
+
+- Coach trust.
+- Teammate chemistry.
+- Public reputation.
+- Brand interest.
+- Role stability.
+- Team morale.
+- Recruiting interest.
+- Media coverage.
+
+Keep outcomes proportionate. A single interview response should not instantly ruin or transform a career.
+
+## 18.4 Narrative restraint
+
+Not every game should generate a dramatic storyline. Use significant events, milestones, streaks, rivalries, and choices to decide when narrative content appears.
+
+---
+
+# 19. GOALS, CHALLENGES, ACHIEVEMENTS, AND LEGACY
+
+Add a structured objective system that encourages varied playstyles without forcing the user into one build.
+
+## 19.1 Short-term goals
+
+Examples:
+
+- Improve ball security this week.
+- Record a positive assist-to-turnover ratio.
+- Hold a matchup below their usual production.
+- Reach a practice target.
+- Improve team rebounding.
+- Earn a rotation role.
+- Help the team win a rivalry game.
+
+Goals should be generated from player role, team needs, and recent performance.
+
+## 19.2 Season goals
+
+Examples:
+
+- Become a starter.
+- Earn All-Conference recognition.
+- Make the NCAA tournament.
+- Win a conference tournament.
+- Improve draft projection.
+- Earn Rookie of the Year consideration.
+- Make the playoffs.
+- Reach the All-Star team.
+- Earn an All-NBA selection.
+
+## 19.3 Milestone system
+
+Expand the existing milestone tracker with:
+
+- Statistical milestones.
+- Role milestones.
+- Career longevity.
+- Team achievements.
+- Awards.
+- Records.
+- Rivalry achievements.
+- Playoff achievements.
+- International or national-team achievements, if that system is later added.
+
+## 19.4 Legacy evaluation
+
+Create a richer legacy profile that distinguishes:
+
+- Individual greatness.
+- Team success.
+- Longevity.
+- Peak performance.
+- Playoff impact.
+- College legacy.
+- NBA legacy.
+- Influence on a franchise or program.
+
+Do not make championships the only measure of a player's career. A great player on a weak team should still receive meaningful recognition.
+
+## 19.5 Career timeline
+
+Create a visual timeline of the entire career:
+
+- Recruitment.
+- Commitment.
+- First game.
+- First start.
+- Breakout moments.
+- Awards.
+- Transfer, if any.
+- Draft declaration.
+- Draft night.
+- Rookie milestones.
+- Trades.
+- Contract signings.
+- All-Star appearances.
+- Championships.
+- Records.
+- Retirement.
+
+Every timeline entry must link to a real saved event.
+
+---
+
+# 20. NEW CAREER SETTINGS AND SANDBOX CONTROLS
+
+Give users control over how realistic or chaotic their career world should be.
+
+Keep unlimited attribute upgrade points as the default behavior. Do not remove them.
+
+Add optional settings for:
+
+- Injury frequency.
+- Fatigue impact.
+- Player progression speed.
+- AI player progression speed.
+- AI trade frequency.
+- AI free-agent movement.
+- College transfer frequency.
+- Recruiting class strength.
+- Game simulation variance.
+- Home-court advantage.
+- Coach strictness.
+- Media intensity.
+- NIL opportunity frequency.
+- Financial realism.
+- Salary-cap enforcement.
+- Automatic or manual lineup control.
+- Automatic or manual game plans.
+- Storyline frequency.
+
+Offer presets such as:
+
+**Sandbox:** maximum freedom, easy attribute editing, configurable injuries and transactions.
+
+**Balanced Career:** meaningful roles and progression, realistic team movement, normal simulation variance.
+
+**Authentic Simulation:** stronger roster, coaching, contract, and rule constraints, while preserving the user's ability to customize the experience.
+
+Settings should be transparent and should not silently change after a career begins. Store career-specific rules inside the save file.
+
+---
+
+# 21. MODDING AND DATA EXTENSIBILITY
+
+Make it easy to expand the basketball world without rewriting core systems.
+
+Support documented, versioned data packages for:
+
+- Custom players.
+- Custom draft classes.
+- Custom fictional teams.
+- Team logo overrides.
+- Player portrait overrides.
+- Custom arenas or presentation assets.
+- Custom awards.
+- Custom conferences.
+- Simulation tuning presets.
+- Custom player tendencies.
+
+The game should have a clear schema and validation process for imported content.
+
+Keep the original verified data immutable. Store user mods and overrides separately so that updates do not erase personal edits.
+
+Provide:
+
+- Data format documentation.
+- Example import package.
+- Validation messages.
+- Duplicate ID detection.
+- Version compatibility checks.
+- Export of the user's custom edits.
+
+Do not execute arbitrary JavaScript from an imported roster or mod package. Imported content should be data-only unless a deliberately sandboxed plugin API is implemented and documented.
+
+---
+
+# 22. SAVE SYSTEM, RECOVERY, AND LONG-CAREER RELIABILITY
+
+The original save system must remain compatible and become more robust.
+
+## 22.1 Save versioning
+
+Add:
+
+- Save schema version.
+- Application version.
+- Career creation version.
+- Data snapshot version.
+- Last saved timestamp.
+- Current season and calendar date.
+
+When the save structure changes, use explicit migrations. Never silently discard fields that an older save used.
+
+## 22.2 Recovery and backups
+
+Implement:
+
+- Automatic checkpoint saves.
+- Manual save points.
+- Previous-save recovery.
+- Save validation before loading.
+- Corrupted-save detection.
+- Export before major migrations.
+- Clear error messages.
+
+A failed save must not destroy the last valid save.
+
+## 22.3 Long career performance
+
+A career may span decades of simulated basketball data. Do not keep every full event object in active memory forever.
+
+Use appropriate archival and aggregation:
+
+- Preserve full user career game logs.
+- Preserve important games and historical milestones.
+- Store season aggregates.
+- Archive older league-level details efficiently.
+- Keep historical champions, award winners, records, and transactions queryable.
+
+Do not delete the user's history just to improve performance.
+
+---
+
+# 23. PERFORMANCE AND SIMULATION ENGINEERING
+
+The game must remain responsive while simulating hundreds or thousands of games.
+
+## 23.1 Avoid freezing the browser
+
+For long simulation batches:
+
+- Process games in chunks.
+- Show progress and estimated work completed, not fabricated completion times.
+- Allow cancellation at safe checkpoints.
+- Persist completed batches.
+- Keep the interface responsive.
+- Use Web Workers if supported by the existing architecture and beneficial.
+
+Never lose a completed simulated game because the user navigated to another screen.
+
+## 23.2 Deterministic simulation and replayability
+
+Use a controlled random seed for each game or simulation run.
+
+Store the seed with the game result so the same game can be reproduced for debugging.
+
+Changing the visual playback speed must not change the result.
+
+If the user changes an intentional simulation setting, generate a new valid result and record that it was re-simulated rather than silently overwriting history.
+
+## 23.3 Efficient derived statistics
+
+Use cached or incrementally updated season and career statistics where appropriate. Make sure cache invalidation works after roster edits, re-simulation, or save imports.
+
+## 23.4 Error handling
+
+Handle:
+
+- Missing image assets.
+- Invalid player references.
+- Incomplete rosters.
+- Duplicate games.
+- Invalid schedule dates.
+- Inconsistent standings.
+- Failed data imports.
+- Failed save operations.
+- Unsupported save versions.
+- Simulation edge cases.
+
+Show useful, understandable error messages. Do not leave the user with a blank page or silently corrupt the league state.
+
+---
+
+# 24. DATA ACCURACY, GENERATED CONTENT, AND IN-GAME HONESTY
+
+Keep the original data provenance rules and strengthen them.
+
+Every player and team must retain a stable unique identity.
+
+Keep these categories distinct:
+
+- Verified real-world player data.
+- Verified real-world team data.
+- Official historical statistics.
+- Verified NBA 2K overall ratings and their source snapshot.
+- Estimated simulation attributes.
+- Fictional generated players.
+- User-created content.
+- Simulated results.
+- Generated in-universe news and commentary.
+
+Do not turn generated content into apparent real-world facts.
+
+Do not fabricate current real-world rosters, official ratings, player quotes, contracts, or injuries. If live updates are unavailable, show the data snapshot date and let the simulation continue from that snapshot.
+
+Use local cached data where appropriate so the game does not depend on fragile live data retrieval every time it launches.
+
+---
+
+# 25. TEST THE GAME LIKE A REAL SPORTS SIMULATION
+
+Do not only test whether the buttons work. Test whether the basketball world behaves correctly over time.
+
+## 25.1 Possession and box-score integrity
+
+Validate:
+
+- Every made field goal contributes the correct points.
+- Three-point attempts and makes are counted correctly.
+- Free throws are counted correctly.
+- Rebounds are assigned to eligible players.
+- Assists are plausible and do not exceed made field goals.
+- Turnovers correspond to possession changes.
+- Fouls update player and team foul counts.
+- Fouled-out players leave the game.
+- Player minutes reconcile with game duration and lineup participation.
+- Team totals reconcile with player totals.
+- Score progression matches play-by-play events.
+- The final result matches the event log.
+
+## 25.2 Basketball realism tests
+
+Run large simulation batches for college and NBA games separately.
+
+Test multiple team archetypes:
+
+- Elite offense, weak defense.
+- Elite defense, weak offense.
+- Strong rebounding team.
+- Perimeter shooting team.
+- Paint-dominant team.
+- Deep balanced roster.
+- Top-heavy roster with weak bench.
+- Fast team.
+- Slow team.
+- Young team.
+- Veteran team.
+
+Measure distributions for:
+
+- Scores.
+- Possessions.
+- Shooting percentages.
+- Three-point attempt rates.
+- Free-throw rates.
+- Rebounds.
+- Assists.
+- Turnovers.
+- Fouls.
+- Player minutes.
+- Individual scoring.
+
+Set reasonable season- and league-specific calibration ranges based on trustworthy historical data. Do not tune the engine to one ideal scoreline.
+
+## 25.3 Player role tests
+
+Test:
+
+- A bench player.
+- A low-usage starter.
+- A high-usage star.
+- A pass-first point guard.
+- A high-scoring wing.
+- A defensive center.
+- A stretch big.
+- A sixth man.
+- A player in foul trouble.
+- A player returning from injury.
+
+Their output should reflect role and skill profile, not just overall rating.
+
+## 25.4 Full season tests
+
+Run complete simulations for:
+
+- Multiple college regular seasons.
+- Multiple conference tournaments.
+- Multiple NCAA tournaments.
+- Multiple NBA regular seasons.
+- Multiple NBA Cup tournaments.
+- Multiple Play-In tournaments.
+- Multiple NBA playoffs.
+- Multiple draft classes.
+- Multiple offseasons.
+
+Check that the world remains internally consistent over multiple consecutive seasons.
+
+## 25.5 AI world tests
+
+Validate that:
+
+- Players change teams without duplicating identities.
+- College players do not remain indefinitely without eligibility logic.
+- Drafted players leave college rosters correctly.
+- NBA teams retain valid roster sizes and position coverage.
+- AI teams do not make absurd repeated trades.
+- Contracts and free agency resolve correctly.
+- Players retire and leave active rosters.
+- Historical records remain intact.
+- Award winners are taken from eligible players.
+- Team standings reflect completed games only.
+
+## 25.6 User experience tests
+
+Test the entire career flow from new save to retirement.
+
+Verify that every key user decision has a visible effect and that the user can always understand:
+
+- What is happening.
+- Why it is happening.
+- What choices are available.
+- What the likely consequences are.
+- How to return to the main career loop.
+
+---
+
+# 26. DEVELOPMENT ORDER FOR PART 2
+
+Implement Part 2 in a controlled sequence. Do not build every new screen before the underlying systems work.
+
+## Phase A — Audit and repair
+
+- Inspect the existing application.
+- Map existing systems.
+- Back up the project and saves.
+- Identify fake or disconnected functionality.
+- Repair broken core systems.
+- Add regression tests.
+
+## Phase B — Game-day loop
+
+- Pregame hub.
+- Scouting report.
+- Game plan choices.
+- Live game center.
+- Possession-by-possession playback.
+- Play-by-play feed.
+- Key moments.
+- Postgame report.
+- Film-room analysis.
+
+## Phase C — Deeper basketball engine
+
+- Offensive action selection.
+- Player tendencies.
+- Defensive schemes.
+- Matchup intelligence.
+- Shot zones and shot charts.
+- Foul logic.
+- Substitutions.
+- Timeouts and adjustments.
+- Clutch and overtime logic.
+
+## Phase D — Career gameplay loop
+
+- Calendar and weekly activities.
+- Practice and training.
+- Coach conversations.
+- Role and trust system.
+- Confidence and form.
+- Teammate relationships.
+- Career objectives.
+
+## Phase E — College and NBA immersion
+
+- Academic and campus life.
+- NIL opportunities.
+- Agent system.
+- Media interviews.
+- Endorsements.
+- Offseason planning.
+- Professional expectations.
+
+## Phase F — Living league
+
+- AI player career arcs.
+- AI player development and decline.
+- College recruiting and transfer behavior.
+- NBA front-office intelligence.
+- Coaching carousel.
+- League storylines.
+- Historical continuity.
+
+## Phase G — Analytics and customization
+
+- Player scouting reports.
+- Lineup analytics.
+- Advanced statistics.
+- Player comparisons.
+- Roster editor.
+- Custom player creation.
+- Data import/export.
+- Modding support.
+
+## Phase H — Presentation and polish
+
+- Broadcast-style game presentation.
+- Visual shot charts.
+- Career timeline.
+- Award ceremonies.
+- Improved typography and responsive layouts.
+- Optional audio.
+- Accessibility.
+
+## Phase I — Comprehensive validation
+
+- Large simulation batches.
+- Full season tests.
+- Multi-season world tests.
+- Save migration tests.
+- Full career playthrough.
+- Performance profiling.
+- Fix regressions.
+
+Each phase must integrate with the existing game and leave it in a playable state.
+
+---
+
+# 27. STRICT IMPLEMENTATION RULES
+
+1. **Do not restart the project.** Extend the current codebase.
+2. **Do not remove original features.** The original prompt remains the foundation.
+3. **Do not change the unlimited attribute-point system.** The created player retains infinite upgrade points.
+4. **Do not turn the game into real-time controllable basketball.** Games remain simulated, with richer presentation and strategic user decisions.
+5. **Do not create decorative features.** Every control must change state, reveal real data, or perform a real action.
+6. **Do not fake statistics.** Every displayed statistic must come from verified source data or recorded simulation events.
+7. **Do not create narrative events disconnected from game state.** Stories must have triggers, consequences, and history.
+8. **Do not let player overall determine everything.** Attributes, role, tendencies, minutes, coaching, matchups, fatigue, and team quality all matter.
+9. **Do not let random chance dominate.** Variance matters, but skill and tactics must create consistent advantages.
+10. **Do not make every user choice beneficial.** Choices should involve trade-offs, uncertainty, and context.
+11. **Do not flood the user with popups.** Events should be paced and prioritized.
+12. **Do not sacrifice the existing save system.** Use migrations and backups.
+13. **Do not hardcode current real-world information as permanently current.** Store season and snapshot metadata.
+14. **Do not claim a test passed unless it was actually run.** Report failures honestly.
+15. **Do not stop after writing a plan.** Implement the improvements, test them, and deliver the updated project.
+
+---
+
+# 28. FINAL ACCEPTANCE CRITERIA
+
+Part 2 is complete only when the following experience is demonstrably functional.
+
+## Career experience
+
+- The player has a clear daily and weekly career loop.
+- Calendar activities affect readiness, fatigue, relationships, or progression.
+- The player can make meaningful pregame decisions.
+- The player can interact with coaches and teammates.
+- College and NBA life feel meaningfully different.
+- Offseason decisions matter.
+- The career has persistent storylines and a meaningful timeline.
+
+## Game-day experience
+
+- Every user game begins with a useful pregame hub.
+- Opponent scouting reflects real simulation data.
+- Pregame strategy choices affect game behavior.
+- The user can follow the game possession by possession or at faster speeds.
+- Play-by-play matches the underlying events.
+- Lineups, fouls, substitutions, timeouts, and clock state are coherent.
+- In-game decisions influence the simulation without becoming direct on-court control.
+- The postgame report provides useful analysis beyond the final score.
+
+## Basketball engine
+
+- Offensive actions vary by team and player tendencies.
+- Defensive schemes create distinct outcomes.
+- Matchups matter.
+- Shot charts reflect actual attempts.
+- Substitutions and foul trouble work.
+- Late-game strategy and overtime work.
+- Box scores reconcile with the possession log.
+- College and NBA simulations use separate tuning.
+
+## Living world
+
+- AI players develop, transfer, enter the draft, change teams, age, decline, and retire.
+- College programs recruit based on actual team needs and player preferences.
+- NBA teams follow coherent roster-building strategies.
+- Trades and free agency have believable logic.
+- League storylines emerge from recorded events.
+- Historical results persist across multiple seasons.
+
+## Presentation and quality
+
+- The UI feels like a polished sports game, not a generic admin panel.
+- Visualizations are based on real game data.
+- The application stays responsive during large simulations.
+- Saves survive refreshes, imports, and version updates.
+- Every interactive element works.
+- The full career can be played from college recruitment through NBA retirement without broken transitions.
+
+---
+
+# 29. FINAL DESIGN VISION
+
+The goal of Part 2 is to make the user care about what happens between the numbers.
+
+A freshman should remember the first time they earned meaningful minutes. A bench player should feel the pressure of competing for a rotation spot. A star should have to manage expectations. A college player should feel the difference between a regular conference game and March Madness. A rookie should face a different challenge from a college superstar. A veteran should feel the weight of leadership, contracts, playoff expectations, and legacy.
+
+A basketball game should not just say that the user scored 28 points. It should show how they got those points, what the defense tried to do, which teammates helped, what adjustments were made, where the game turned, and how the performance affected the player's career.
+
+A team should not just have an overall rating. It should have an identity, strengths, weaknesses, rotations, tactical preferences, chemistry, and a front office making decisions.
+
+A league should not simply advance the date. It should create new prospects, retire old stars, develop rivalries, change competitive windows, make trades, award champions, and build history.
+
+Every system should reinforce the others:
+
+- Training affects readiness and development.
+- Development affects attributes, badges, and role.
+- Role affects minutes and usage.
+- Minutes and usage affect performance.
+- Performance affects trust, reputation, and awards.
+- Relationships affect chemistry and team environment.
+- Coaching affects tactics and rotations.
+- Tactics and matchups affect possessions.
+- Possessions generate the box score.
+- Box scores drive standings, awards, records, and storylines.
+- Career decisions affect opportunities and long-term legacy.
+
+**Do not simply add more content. Create more cause and effect.**
+
+The final result should feel like a living basketball career where the user is the central character, but the sport continues to exist independently of them.
+
+Build a game where every season creates new stories, every game has context, every player has a role, and every career leaves a history.

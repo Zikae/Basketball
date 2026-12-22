@@ -8,14 +8,17 @@ import {
   SkipForward,
   Sliders,
   Trophy,
+  Zap,
 } from 'lucide-react';
 import { TeamLogo } from '../../components/common/TeamLogo';
 import { evaluateLegacyAndHallOfFame } from '../../engine/awards/awardsEngine';
+import { ensureCareerLife } from '../../engine/career/careerLifeEngine';
 import { computePlayerAverages } from '../../engine/statistics/statsEngine';
 import { CareerState } from '../../types/basketball';
 
 interface CareerDashboardPageProps {
   state: CareerState;
+  onEnterGameDay: () => void;
   onSimNextGame: () => void;
   onSimDay: () => void;
   onSimWeek: () => void;
@@ -36,6 +39,7 @@ interface CareerDashboardPageProps {
 
 export const CareerDashboardPage: React.FC<CareerDashboardPageProps> = ({
   state,
+  onEnterGameDay,
   onSimNextGame,
   onSimDay,
   onSimWeek,
@@ -83,6 +87,8 @@ export const CareerDashboardPage: React.FC<CareerDashboardPageProps> = ({
   const latestNews = state.news.slice(0, 5);
 
   const legacyEval = evaluateLegacyAndHallOfFame(state);
+  const life = ensureCareerLife(state);
+  const activeStoryCount = life.storylines.filter((s) => s.status === 'Active').length;
 
   const getTeamBrief = (id: string, league: 'NCAA' | 'NBA') => {
     if (league === 'NBA') {
@@ -456,19 +462,27 @@ export const CareerDashboardPage: React.FC<CareerDashboardPageProps> = ({
 
           {/* Simulation Control Bar */}
           {(state.stage === 'COLLEGE_SEASON' || state.stage === 'NBA_SEASON') && (
-            <div className="flex flex-wrap items-center gap-2.5 mt-5 pt-4 border-t border-white/10">
+            <div className="flex flex-wrap items-center gap-2 mt-5 pt-4 border-t border-white/10">
+              <button
+                type="button"
+                onClick={onEnterGameDay}
+                className="whitespace-nowrap inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition-colors"
+              >
+                <Zap className="w-3.5 h-3.5 fill-slate-950" />
+                Enter Game Day
+              </button>
               <button
                 type="button"
                 onClick={onSimNextGame}
-                className="whitespace-nowrap inline-flex items-center gap-1.5 px-4 py-2.5 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs transition-colors"
+                className="whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#0D1017] border border-white/15 hover:border-amber-500/50 text-white font-semibold text-xs transition-colors"
               >
-                <Play className="w-3.5 h-3.5 fill-slate-950" />
-                Sim Next Game
+                <Play className="w-3.5 h-3.5" />
+                Quick Sim
               </button>
               <button
                 type="button"
                 onClick={onSimDay}
-                className="whitespace-nowrap inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-md bg-[#0D1017] border border-white/15 hover:border-white/30 text-slate-200 font-medium text-xs transition-colors"
+                className="whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#0D1017] border border-white/15 hover:border-white/30 text-slate-200 font-medium text-xs transition-colors"
               >
                 <SkipForward className="w-3.5 h-3.5" />
                 Sim 1 Day
@@ -476,7 +490,7 @@ export const CareerDashboardPage: React.FC<CareerDashboardPageProps> = ({
               <button
                 type="button"
                 onClick={onSimWeek}
-                className="whitespace-nowrap inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-md bg-[#0D1017] border border-white/15 hover:border-white/30 text-slate-200 font-medium text-xs transition-colors"
+                className="whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#0D1017] border border-white/15 hover:border-white/30 text-slate-200 font-medium text-xs transition-colors"
               >
                 <Calendar className="w-3.5 h-3.5" />
                 Sim 1 Week
@@ -484,13 +498,49 @@ export const CareerDashboardPage: React.FC<CareerDashboardPageProps> = ({
               <button
                 type="button"
                 onClick={onSimSeason}
-                className="whitespace-nowrap inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-md bg-[#0D1017] border border-white/15 hover:border-amber-500/40 text-amber-300 font-medium text-xs transition-colors"
+                className="whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#0D1017] border border-white/15 hover:border-amber-500/40 text-amber-300 font-medium text-xs transition-colors"
               >
                 <FastForward className="w-3.5 h-3.5" />
-                Sim Regular Season
+                Sim Season
               </button>
             </div>
           )}
+
+          {/* Career Life Pulse Strip */}
+          <div className="mt-4 pt-3 border-t border-white/5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums text-slate-300">
+              <span>
+                Readiness <strong className="text-emerald-400">{life.readiness}</strong>
+              </span>
+              <span>
+                Confidence <strong className="text-amber-400">{life.confidence}</strong>
+              </span>
+              <span>
+                Chemistry <strong className="text-sky-400">{life.teamChemistry}</strong>
+              </span>
+              <span>
+                Prep Slots <strong className="text-white">{life.weeklyActionsRemaining}/3</strong>
+              </span>
+            </div>
+            <div className="flex items-center gap-3">
+              {activeStoryCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('careerlife')}
+                  className="text-amber-400 hover:underline font-semibold"
+                >
+                  {activeStoryCount} Active Storyline{activeStoryCount > 1 ? 's' : ''} →
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => onNavigate('careerlife')}
+                className="text-slate-300 hover:text-white font-medium"
+              >
+                Open Career Life
+              </button>
+            </div>
+          </div>
         </div>
 
         {/* Next Matchup Card */}

@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Database, Download, ExternalLink, Home, Save, Settings, Upload } from 'lucide-react';
+import { Database, Download, ExternalLink, Home, RotateCcw, Save, Settings, Upload } from 'lucide-react';
 import { DATA_SOURCES_REGISTRY } from '../../data/dataSources';
 import { exportCareerJson } from '../../services/saves/saveManager';
 import { CareerState, GameSettings } from '../../types/basketball';
@@ -10,6 +10,7 @@ interface SettingsAndDataPageProps {
   defaultTab?: 'settings' | 'saves' | 'datasources';
   onUpdateSettings: (next: GameSettings) => void;
   onManualSave?: () => void;
+  onRestoreBackup?: () => Promise<boolean>;
   onImportSave?: (jsonText: string) => string | null;
   onReturnToMenu: () => void;
 }
@@ -28,6 +29,7 @@ export const SettingsAndDataPage: React.FC<SettingsAndDataPageProps> = ({
   defaultTab = 'datasources',
   onUpdateSettings,
   onManualSave,
+  onRestoreBackup,
   onImportSave,
   onReturnToMenu,
 }) => {
@@ -179,8 +181,72 @@ export const SettingsAndDataPage: React.FC<SettingsAndDataPageProps> = ({
 
       {/* TAB 2: SETTINGS */}
       {subTab === 'settings' && (
-        <div className="bg-[#11151E] border border-white/10 rounded-lg p-6 space-y-4 max-w-3xl">
-          <h2 className="font-display text-2xl font-bold text-white">Simulation & Sandbox Settings</h2>
+        <div className="bg-[#11151E] border border-white/10 rounded-lg p-6 space-y-5 max-w-3xl">
+          <div>
+            <h2 className="font-display text-2xl font-bold text-white">Simulation & Sandbox Settings</h2>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Choose a quick career difficulty preset or customize individual simulation rules. Infinite Attribute Points remain active in all modes.
+            </p>
+          </div>
+
+          {/* Career Difficulty Presets */}
+          <div className="grid sm:grid-cols-3 gap-2.5">
+            {(
+              [
+                {
+                  id: 'Sandbox' as const,
+                  desc: 'Full freedom: direct 365-school picker, manual roles, relaxed coach & low fatigue.',
+                  patch: {
+                    careerPreset: 'Sandbox' as const,
+                    sandboxDirectSchoolPick: true,
+                    sandboxManualRole: true,
+                    fatigueImpact: 'Low' as const,
+                    coachStrictness: 'Relaxed' as const,
+                    injuryFrequency: 'Low' as const,
+                  },
+                },
+                {
+                  id: 'Balanced Career' as const,
+                  desc: 'Default realistic progression with balanced fatigue, coach trust & trade pace.',
+                  patch: {
+                    careerPreset: 'Balanced Career' as const,
+                    sandboxDirectSchoolPick: true,
+                    sandboxManualRole: false,
+                    fatigueImpact: 'Normal' as const,
+                    coachStrictness: 'Balanced' as const,
+                    injuryFrequency: 'Normal' as const,
+                  },
+                },
+                {
+                  id: 'Authentic Simulation' as const,
+                  desc: 'Strict earned roles, demanding coaching staff, full fatigue & realistic injuries.',
+                  patch: {
+                    careerPreset: 'Authentic Simulation' as const,
+                    sandboxDirectSchoolPick: false,
+                    sandboxManualRole: false,
+                    fatigueImpact: 'High' as const,
+                    coachStrictness: 'Demanding' as const,
+                    injuryFrequency: 'Normal' as const,
+                    injuriesEnabled: true,
+                  },
+                },
+              ] as const
+            ).map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => onUpdateSettings({ ...settings, ...preset.patch })}
+                className={`text-left p-3.5 rounded-lg border transition-colors ${
+                  settings.careerPreset === preset.id
+                    ? 'bg-amber-500/15 border-amber-500 text-white'
+                    : 'bg-[#0D1017] border-white/10 text-slate-300 hover:border-white/25'
+                }`}
+              >
+                <div className="text-xs font-bold text-amber-400 uppercase tracking-wider">{preset.id}</div>
+                <p className="text-[11px] text-slate-400 mt-1 leading-snug">{preset.desc}</p>
+              </button>
+            ))}
+          </div>
 
           <div className="space-y-3 text-sm">
             <label className="flex items-center justify-between p-3.5 rounded-md bg-[#0D1017] border border-white/10 cursor-pointer">
@@ -260,10 +326,96 @@ export const SettingsAndDataPage: React.FC<SettingsAndDataPageProps> = ({
               />
             </label>
 
+            <div className="grid sm:grid-cols-2 gap-3">
+              <div className="flex items-center justify-between p-3.5 rounded-md bg-[#0D1017] border border-white/10">
+                <div>
+                  <div className="font-semibold text-white text-xs">Fatigue Impact</div>
+                  <div className="text-[11px] text-slate-400">Wear & tear from minutes & drills.</div>
+                </div>
+                <select
+                  value={settings.fatigueImpact ?? 'Normal'}
+                  onChange={(e) =>
+                    onUpdateSettings({
+                      ...settings,
+                      fatigueImpact: e.target.value as GameSettings['fatigueImpact'],
+                    })
+                  }
+                  className="px-2.5 py-1.5 rounded bg-[#11151E] border border-white/15 text-xs text-white"
+                >
+                  <option value="Low">Low</option>
+                  <option value="Normal">Normal</option>
+                  <option value="High">High</option>
+                </select>
+              </div>
+
+              <div className="flex items-center justify-between p-3.5 rounded-md bg-[#0D1017] border border-white/10">
+                <div>
+                  <div className="font-semibold text-white text-xs">Coach Strictness</div>
+                  <div className="text-[11px] text-slate-400">Trust threshold for starting looks.</div>
+                </div>
+                <select
+                  value={settings.coachStrictness ?? 'Balanced'}
+                  onChange={(e) =>
+                    onUpdateSettings({
+                      ...settings,
+                      coachStrictness: e.target.value as GameSettings['coachStrictness'],
+                    })
+                  }
+                  className="px-2.5 py-1.5 rounded bg-[#11151E] border border-white/15 text-xs text-white"
+                >
+                  <option value="Relaxed">Relaxed</option>
+                  <option value="Balanced">Balanced</option>
+                  <option value="Demanding">Demanding</option>
+                </select>
+              </div>
+
+              <div className="flex items-center justify-between p-3.5 rounded-md bg-[#0D1017] border border-white/10">
+                <div>
+                  <div className="font-semibold text-white text-xs">NBA Trade Frequency</div>
+                  <div className="text-[11px] text-slate-400">AI deadline deal activity volume.</div>
+                </div>
+                <select
+                  value={settings.tradeFrequency ?? 'Normal'}
+                  onChange={(e) =>
+                    onUpdateSettings({
+                      ...settings,
+                      tradeFrequency: e.target.value as GameSettings['tradeFrequency'],
+                    })
+                  }
+                  className="px-2.5 py-1.5 rounded bg-[#11151E] border border-white/15 text-xs text-white"
+                >
+                  <option value="Low">Low</option>
+                  <option value="Normal">Normal</option>
+                  <option value="High">High</option>
+                </select>
+              </div>
+
+              <div className="flex items-center justify-between p-3.5 rounded-md bg-[#0D1017] border border-white/10">
+                <div>
+                  <div className="font-semibold text-white text-xs">Storyline Frequency</div>
+                  <div className="text-[11px] text-slate-400">Career & locker-room event pacing.</div>
+                </div>
+                <select
+                  value={settings.storylineFrequency ?? 'Normal'}
+                  onChange={(e) =>
+                    onUpdateSettings({
+                      ...settings,
+                      storylineFrequency: e.target.value as GameSettings['storylineFrequency'],
+                    })
+                  }
+                  className="px-2.5 py-1.5 rounded bg-[#11151E] border border-white/15 text-xs text-white"
+                >
+                  <option value="Low">Low</option>
+                  <option value="Normal">Normal</option>
+                  <option value="High">High</option>
+                </select>
+              </div>
+            </div>
+
             <label className="flex items-center justify-between p-3.5 rounded-md bg-[#0D1017] border border-white/10 cursor-pointer">
               <div>
                 <div className="font-semibold text-white">Auto-Save to IndexedDB</div>
-                <div className="text-xs text-slate-400">Automatically persist career progress after every action.</div>
+                <div className="text-xs text-slate-400">Automatically persist career progress & recovery backups after every action.</div>
               </div>
               <input
                 type="checkbox"
@@ -311,6 +463,24 @@ export const SettingsAndDataPage: React.FC<SettingsAndDataPageProps> = ({
               <Upload className="w-4 h-4" />
               Import Save (.json)
             </button>
+            {onRestoreBackup && (
+              <button
+                type="button"
+                onClick={async () => {
+                  const ok = await onRestoreBackup();
+                  setSaveToast(
+                    ok
+                      ? 'Restored previous automatic checkpoint backup!'
+                      : 'No prior checkpoint backup available for this slot yet.',
+                  );
+                  setTimeout(() => setSaveToast(null), 3500);
+                }}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-[#0D1017] border border-amber-500/40 hover:border-amber-400 text-amber-300 font-semibold text-xs"
+              >
+                <RotateCcw className="w-4 h-4" />
+                Restore Checkpoint Backup
+              </button>
+            )}
             <input
               ref={fileRef}
               type="file"

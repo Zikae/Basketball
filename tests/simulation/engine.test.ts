@@ -234,3 +234,110 @@ test('Full end-to-end career lifecycle: Creation -> Infinite Upgrades -> College
   assert.equal(state.stage, 'RETIRED');
   assert.ok(state.myPlayer.legacyScore > 0, 'Legacy score must reflect career production');
 });
+
+test('Part 2: Deterministic seeded replay + detailed play-by-play, shot events, highlights, and film room integrity', async () => {
+  const { createDemoAutostartCareer, prepareNextUserGame, simulateLiveUserGameBox, commitPlayedUserGame } =
+    await import('../../src/engine/season-management/careerManager');
+  const { summarizeShotZones } = await import('../../src/engine/analytics/scoutingEngine');
+
+  const demo = createDemoAutostartCareer();
+  const { state: prepped, game } = prepareNextUserGame(demo);
+  assert.ok(game, 'Expected an upcoming scheduled user game');
+
+  const plan = {
+    offensiveRole: 'Prioritize Scoring' as const,
+    gameApproach: 'Aggressive' as const,
+    defensiveAssignment: 'Guard Primary Creator' as const,
+    personalFocus: 'Attack the Basket' as const,
+    defensiveScheme: 'Switch-Heavy' as const,
+  };
+
+  const runA = simulateLiveUserGameBox(prepped, game!.id, plan, 424242);
+  const runB = simulateLiveUserGameBox(prepped, game!.id, plan, 424242);
+  assert.ok(runA && runB, 'Detailed live game boxes must be generated');
+  assert.equal(runA!.home.points, runB!.home.points, 'Deterministic seed must produce identical home score');
+  assert.equal(runA!.away.points, runB!.away.points, 'Deterministic seed must produce identical away score');
+  assert.equal(runA!.playByPlay?.length, runB!.playByPlay?.length, 'Deterministic seed must produce identical play-by-play length');
+  assert.equal(runA!.shots?.length, runB!.shots?.length, 'Deterministic seed must produce identical shot count');
+  assert.ok((runA!.playByPlay?.length ?? 0) > 40, 'Detailed game must emit rich play-by-play events');
+  assert.ok((runA!.shots?.length ?? 0) > 60, 'Detailed game must emit shot chart events');
+  assert.ok((runA!.filmRoomNotes?.length ?? 0) >= 2, 'Detailed game must emit evidence-based film room notes');
+
+  const zones = summarizeShotZones(runA!.shots ?? []);
+  assert.ok(zones.length >= 3, 'Shot chart should span multiple court zones');
+
+  const committed = commitPlayedUserGame(prepped, game!.id, runA!, plan);
+  assert.equal(committed.myPlayer.gameLog.length, 1, 'Committed live game should record exactly once in game log');
+  assert.ok((committed.careerLife?.userShotHistory.length ?? 0) >= 1, 'User shot history should capture attempts from committed game');
+});
+
+test('Part 2: Career Life loop (weekly prep, coach talk, teammate chemistry, NIL, storylines), scouting comparison & v1->v2 migration', async () => {
+  const { createDemoAutostartCareer } = await import('../../src/engine/season-management/careerManager');
+  const {
+    ensureCareerLife,
+    performWeeklyActivity,
+    runCoachConversation,
+    interactWithTeammate,
+    resolveStorylineChoice,
+    signBrandDeal,
+  } = await import('../../src/engine/career/careerLifeEngine');
+  const { comparePlayers } = await import('../../src/engine/analytics/scoutingEngine');
+  const {
+    CURRENT_SAVE_VERSION,
+    exportCustomPackageJson,
+    migrateCareerState,
+    validateAndParseCustomPackage,
+  } = await import('../../src/services/saves/saveManager');
+
+  let state = createDemoAutostartCareer();
+  const initialSlots = ensureCareerLife(state).weeklyActionsRemaining;
+  assert.equal(initialSlots, 3);
+
+  const act = performWeeklyActivity(state, 'playmaking_film');
+  state = act.state;
+  assert.equal(state.careerLife!.weeklyActionsRemaining, 2);
+
+  const talk = runCoachConversation(state, 'ask_improve');
+  state = talk.state;
+  assert.ok(talk.coachResponse.length > 20);
+
+  const tm = state.careerLife!.relationships.find((r) => !r.personId.startsWith('coach_'));
+  assert.ok(tm, 'Expected teammate relationship entry');
+  const tmRes = interactWithTeammate(state, tm!.personId, 'workout');
+  state = tmRes.state;
+
+  const activeStory = state.careerLife!.storylines.find((s) => s.status === 'Active');
+  assert.ok(activeStory?.pendingPrompt?.choices.length, 'Expected active opening storyline');
+  const storyRes = resolveStorylineChoice(state, activeStory!.id, activeStory!.pendingPrompt!.choices[0].id);
+  state = storyRes.state;
+  assert.equal(
+    state.careerLife!.storylines.find((s) => s.id === activeStory!.id)?.status,
+    'Resolved',
+  );
+
+  const nilRes = signBrandDeal(state, 'nil_campus_hydration');
+  assert.equal(nilRes.signed, true);
+  state = nilRes.state;
+
+  // Player comparison & scouting report
+  const user = state.players[state.myPlayer.playerId];
+  const nbaStar = Object.values(state.players).find((p) => p.league === 'NBA')!;
+  const cmp = comparePlayers(user, nbaStar, state);
+  assert.equal(cmp.radarData.length, 6);
+  assert.ok(cmp.reportA.strengths.length >= 1 && cmp.reportB.strengths.length >= 1);
+
+  // Save v1 -> v2 migration without data loss
+  const fakeV1 = structuredClone(state);
+  fakeV1.version = 1;
+  delete fakeV1.careerLife;
+  delete fakeV1.lineupOverrides;
+  const migrated = migrateCareerState(fakeV1);
+  assert.equal(migrated.version, CURRENT_SAVE_VERSION);
+  assert.ok(migrated.careerLife, 'Migration must initialize careerLife');
+
+  // Custom package export & validation
+  const pkgJson = exportCustomPackageJson(state, 'Test Package');
+  const parsedPkg = validateAndParseCustomPackage(pkgJson, state);
+  assert.ok(parsedPkg.pkg && !parsedPkg.error, 'Exported custom package must pass schema validation');
+});
+
