@@ -1,0 +1,2702 @@
+MASTER DEVELOPMENT PROMPT — FULL NCAA & NBA MyPLAYER BASKETBALL CAREER SIMULATOR
+
+1. YOUR ROLE
+
+You are an elite full-stack game developer, basketball simulation engineer, sports data researcher, UI/UX designer, and sports management game designer.
+
+Your assignment is to develop a highly detailed, polished, browser-based basketball career simulator inspired by the depth of NBA 2K MyCAREER, NCAA Basketball, College Hoops, and basketball franchise simulators.
+
+This must be an actual playable management and career simulation game, not a website mockup, prototype, or collection of nonfunctional screens.
+
+The game should allow the user to create a basketball player, build their attributes, enter the college basketball ecosystem, compete throughout a realistic college career, enter the NBA Draft, and eventually develop a professional career.
+
+The game should simulate basketball games for now. Do not implement real-time, controllable basketball gameplay. The match engine must generate realistic games, individual performances, team results, statistics, and season outcomes.
+
+The ambition is to create a surprisingly deep basketball career experience that feels like a combination of:
+
+- NBA 2K MyCAREER.
+- NCAA March Madness.
+- College basketball recruiting and transfer systems.
+- NBA franchise simulation.
+- NBA player progression and awards tracking.
+- Basketball statistical simulation.
+
+Do not simplify the project into a basic menu with a few buttons. Build a connected basketball ecosystem where the user's decisions, player ratings, real-world player data, team strength, and statistics all influence what happens.
+
+
+
+2. ABSOLUTE TECHNICAL REQUIREMENTS
+
+Browser-based project architecture
+
+The game must run in a modern desktop web browser, especially Google Chrome and Microsoft Edge.
+
+Build the game as a properly organized, modular web application with separate source files, components, stylesheets, data files, assets, and tests wherever appropriate. The browser is the target platform; the project does not need to be constrained to a particular file count or layout.
+
+Recommended technology stack:
+
+- React for the user interface.
+- TypeScript for application logic, data models, and type safety.
+- Vite for the development server and production build.
+- CSS Modules or well-organized CSS files for styling.
+- IndexedDB for large persistent career saves and game history.
+- LocalStorage for lightweight preferences and settings.
+- JSON or TypeScript data modules for teams, players, conferences, rosters, ratings, schedules, and historical records.
+- Lucide or another consistent icon library for interface icons.
+- Recharts or lightweight custom visualizations for statistics and analytics, where useful.
+
+You may use an equivalent modern frontend stack if there is a clear technical reason, but the final result must remain a browser-based application. Do not introduce unnecessary frameworks or dependencies.
+
+Browser execution requirements:
+
+- The game must run in Chrome and Microsoft Edge.
+- The project must have a straightforward local development workflow.
+- Provide the standard commands `npm install` and `npm run dev` to install dependencies and launch the local development server.
+- Provide `npm run build` to generate a production build.
+- The production build must be suitable for static web hosting on platforms such as Cloudflare Pages, Netlify, or Vercel.
+- The user must not need Unity, Unreal Engine, a native Windows executable, or a mobile application.
+- A backend must not be required for the core career simulation. Use browser storage and locally bundled datasets for core gameplay wherever practical.
+- External APIs may be used for optional data refreshes or other genuinely useful features, but the game must not become unusable if those services are unavailable.
+- The game must remain functional if externally hosted image services become unavailable; provide local assets or graceful fallbacks where possible.
+- Automatically save career progress.
+- Provide manual save export and import using JSON.
+
+Suggested project structure:
+
+```text
+basketball-myplayer/
+├── public/
+│   ├── logos/
+│   │   ├── nba/
+│   │   ├── colleges/
+│   │   ├── conferences/
+│   │   └── awards/
+│   ├── player-images/
+│   └── assets/
+├── src/
+│   ├── app/
+│   ├── components/
+│   │   ├── common/
+│   │   ├── navigation/
+│   │   ├── players/
+│   │   ├── teams/
+│   │   ├── statistics/
+│   │   ├── brackets/
+│   │   └── notifications/
+│   ├── pages/
+│   │   ├── MainMenu/
+│   │   ├── CharacterCreation/
+│   │   ├── MyPlayer/
+│   │   ├── College/
+│   │   ├── NBA/
+│   │   ├── Recruiting/
+│   │   ├── Draft/
+│   │   ├── Statistics/
+│   │   ├── Awards/
+│   │   └── Settings/
+│   ├── engine/
+│   │   ├── simulation/
+│   │   ├── ratings/
+│   │   ├── progression/
+│   │   ├── statistics/
+│   │   ├── awards/
+│   │   ├── recruiting/
+│   │   ├── scheduling/
+│   │   ├── tournaments/
+│   │   ├── drafting/
+│   │   ├── transactions/
+│   │   └── season-management/
+│   ├── data/
+│   │   ├── nba/
+│   │   ├── college/
+│   │   ├── awards/
+│   │   └── historical/
+│   ├── services/
+│   │   ├── database/
+│   │   ├── saves/
+│   │   ├── assets/
+│   │   └── data-loading/
+│   ├── state/
+│   ├── hooks/
+│   ├── types/
+│   ├── utils/
+│   └── styles/
+├── scripts/
+│   ├── data-validation/
+│   ├── roster-import/
+│   └── asset-management/
+├── tests/
+│   ├── simulation/
+│   ├── college/
+│   ├── nba/
+│   ├── saves/
+│   └── integration/
+├── index.html
+├── package.json
+├── tsconfig.json
+├── vite.config.ts
+└── README.md
+```
+
+This structure is a starting point, not an inflexible requirement. Adjust it when necessary, but keep the project modular and easy to maintain.
+
+Keep the basketball simulation engine independent of the user interface. It should be possible to run simulation tests without opening the browser UI. The interface should display and interact with the game state produced by the engine rather than duplicating basketball logic inside UI components.
+
+Do not hardcode enormous player databases directly into React components. Keep real-world data in organized datasets with stable unique identifiers for players, teams, conferences, and seasons. A player's identity must persist when they transfer colleges, get drafted, change NBA teams, or accumulate career statistics.
+
+Use separate scripts where useful for gathering, cleaning, normalizing, importing, and validating basketball datasets. These scripts may run during development or data preparation; they do not need to run inside the browser. The finished game should consume prepared datasets and perform its core career simulation in the browser.
+
+Use lazy loading, pagination, virtualization, and caching where appropriate so the large college and NBA databases do not make the interface sluggish. Keep the project understandable, documented, and straightforward for another developer or coding agent to extend.
+
+Suggested internal systems include:
+
+- GameApp
+- GameState
+- DataManager
+- AssetManager
+- PlayerManager
+- RosterManager
+- CollegeManager
+- ConferenceManager
+- ScheduleManager
+- TournamentManager
+- NBAManager
+- DraftManager
+- SimulationEngine
+- StatisticsEngine
+- ProgressionEngine
+- AwardsManager
+- CareerManager
+- SaveManager
+- UIManager
+
+These should be organized into appropriate modules and files rather than placed in one enormous source file.
+
+No fake functionality
+
+Every visible button, tab, dropdown, menu, and interactive element must actually work.
+
+Do not create decorative buttons that do nothing.
+
+Do not create fake standings.
+
+Do not display randomly generated statistics as real-world statistics.
+
+Do not claim a school, player, team, conference, or award is real unless its underlying data has been verified.
+
+If a feature is not implemented, do not pretend that it is.
+
+
+
+3\. BASKETBALL WORLD AND SEASON
+
+The game should have two connected basketball environments:
+
+1. NCAA Men's Division I College Basketball.
+2. The NBA.
+
+The default career experience should follow a player from college to the NBA.
+
+Use the latest fully verifiable basketball season available when building the game. Research the appropriate season rather than blindly assuming that existing online datasets are current.
+
+The game should display the season being simulated.
+
+Examples:
+
+- 2026–27 College Basketball Season.
+- 2026–27 NBA Season.
+
+Allow the game to advance season by season.
+
+Each season should have a proper calendar, preseason, regular season, postseason, offseason, and player progression period.
+
+The data model should also support historical season records.
+
+
+
+4\. CHARACTER CREATION — BUILD YOUR MYPLAYER
+
+This is one of the most important features.
+
+The player creation screen should feel like a polished sports game character creation interface.
+
+Identity
+
+Allow the user to configure:
+
+- First name.
+- Last name.
+- Nickname.
+- Jersey number.
+- Date of birth.
+- Age.
+- Nationality.
+- Country.
+- Hometown.
+- State or region.
+- High school.
+- Preferred hand.
+- Secondary hand.
+- Player position.
+- Secondary position.
+
+Positions:
+
+- PG — Point Guard.
+- SG — Shooting Guard.
+- SF — Small Forward.
+- PF — Power Forward.
+- C — Center.
+
+Allow hybrid positions such as PG/SG, SG/SF, SF/PF, and PF/C.
+
+Physical attributes
+
+Include:
+
+- Height.
+- Weight.
+- Wingspan.
+- Standing reach.
+- Body frame.
+- Shoe size.
+- Play style.
+
+The attributes should have basketball consequences.
+
+For example, height, wingspan, and position should influence certain defensive, rebounding, and finishing outcomes, but should not automatically make a player better at everything.
+
+Playstyle and archetype
+
+Allow users to choose a starting archetype.
+
+Examples:
+
+Point Guards
+
+- Floor General.
+- Slashing Playmaker.
+- Shot-Creating Playmaker.
+- Pass-First Guard.
+- Two-Way Playmaker.
+- Offensive Engine.
+
+Shooting Guards
+
+- Three-Level Scorer.
+- Sharpshooter.
+- Shot Creator.
+- Two-Way Shooting Guard.
+- Slashing Scorer.
+- Defensive Specialist.
+
+Small Forwards
+
+- Two-Way Wing.
+- Slashing Shot Creator.
+- 3&D Wing.
+- Point Forward.
+- Inside-Out Scorer.
+- All-Around Forward.
+
+Power Forwards
+
+- Stretch Four.
+- Defensive Anchor.
+- Inside Finisher.
+- Two-Way Forward.
+- Rebounding Specialist.
+- Post Scorer.
+
+Centers
+
+- Rim Protector.
+- Stretch Five.
+- Interior Scorer.
+- Glass Cleaner.
+- Two-Way Center.
+- Playmaking Center.
+
+Archetypes should affect starting attributes, badge suggestions, scouting evaluations, and potential development paths.
+
+Do not lock the user into an archetype forever.
+
+A player should be able to become a different type of basketball player through progression.
+
+Starting attributes
+
+Create a detailed attribute system.
+
+Finishing
+
+- Close Shot.
+- Driving Layup.
+- Driving Dunk.
+- Standing Dunk.
+- Post Control.
+- Draw Foul.
+- Contact Finishing.
+
+Shooting
+
+- Mid-Range Shot.
+- Three-Point Shot.
+- Free Throw.
+- Shot Selection.
+- Contested Shooting.
+- Off-Dribble Shooting.
+
+Playmaking
+
+- Ball Handle.
+- Speed With Ball.
+- Pass Accuracy.
+- Pass Vision.
+- Passing IQ.
+- Court Vision.
+- Hands.
+- Ball Security.
+
+Defense
+
+- Interior Defense.
+- Perimeter Defense.
+- Steal.
+- Block.
+- Defensive Awareness.
+- Help Defense.
+- Defensive Consistency.
+- Lateral Quickness.
+
+Rebounding
+
+- Offensive Rebound.
+- Defensive Rebound.
+- Boxout.
+- Rebounding IQ.
+
+Physical
+
+- Speed.
+- Acceleration.
+- Strength.
+- Vertical.
+- Stamina.
+- Agility.
+- Durability.
+
+Mental
+
+- Offensive IQ.
+- Defensive IQ.
+- Basketball IQ.
+- Clutch.
+- Consistency.
+- Discipline.
+- Leadership.
+- Work Ethic.
+
+Give the character a calculated overall rating based on position-specific attribute weights.
+
+Do not calculate overall rating using a simplistic average of every attribute.
+
+A point guard's overall should value playmaking differently from a center's overall.
+
+
+
+5\. INFINITE UPGRADE POINTS — SANDBOX PROGRESSION
+
+IMPORTANT: When the player is created, give them an unlimited supply of attribute upgrade points.
+
+The user should NEVER run out of upgrade currency.
+
+Display the upgrade balance as:
+
+∞ ATTRIBUTE POINTS
+
+The user must be able to increase and decrease individual attributes through a clean upgrade interface.
+
+Requirements:
+
+- Unlimited upgrade points from the moment of character creation.
+- No currency deduction.
+- No grinding requirement to upgrade attributes.
+- Allow the user to max out attributes.
+- Standard attribute maximum: 99.
+- Include an optional overdrive/sandbox setting for attributes above 99.
+- Allow the user to reset attributes and redistribute them.
+- Display the calculated overall immediately after an upgrade.
+- Show which badges become available as attributes increase.
+- Show changes to archetype classification and player comparisons.
+- Show the attributes that most influence the player's position-specific overall.
+
+Progression should still exist independently of attribute upgrades.
+
+The user can gain:
+
+- Experience.
+- Reputation.
+- Coach trust.
+- Leadership.
+- Badges.
+- Awards.
+- Career achievements.
+- Historical recognition.
+
+Attribute points are unlimited. Other forms of progression can still be earned through games and career events.
+
+
+
+6\. COLLEGE BASKETBALL ECOSYSTEM
+
+This should be a complete NCAA Men's Division I basketball ecosystem.
+
+Research and include all active Division I men's basketball programs for the chosen season.
+
+Do not create a tiny selection of colleges and call it a full NCAA system.
+
+College database
+
+For every active Division I school, include as much of the following information as can be verified:
+
+- Official school name.
+- Common name.
+- City.
+- State.
+- Conference.
+- School abbreviation.
+- Official team colors.
+- Primary logo.
+- Secondary logo, if available.
+- Team arena.
+- Arena capacity, if verified.
+- Head coach, if verified.
+- Assistant coaches, if reliable information is available.
+- Real roster.
+- Team rating.
+- Offensive strength.
+- Defensive strength.
+- Pace.
+- Recent record.
+- Historical achievements.
+- Conference tournament participation.
+- National championship history.
+
+Include independent programs when applicable.
+
+Real college team logos
+
+Research logos from suitable public sources.
+
+Prioritize:
+
+1. Official university athletic websites and media resources.
+2. Official conference websites.
+3. Wikimedia Commons assets with appropriate licensing.
+4. Other reputable public image sources where reuse is permitted.
+
+Use genuine school logos wherever possible.
+
+Do not replace real logos with emojis or random generated graphics.
+
+Asset requirements:
+
+- Preserve image proportions.
+- Use object-fit: contain.
+- Avoid stretching.
+- Avoid unnecessarily low-resolution logos.
+- Use transparent backgrounds where available.
+- Provide a fallback using the school's abbreviation and team colors.
+- Handle broken image URLs automatically.
+
+Store logo URLs in each school's data object.
+
+Maintain source URLs and asset provenance inside the game's data.
+
+Conferences
+
+Research the actual conference alignment for the selected season.
+
+Build every active Division I conference.
+
+Each conference should have:
+
+- Conference name.
+- Conference abbreviation.
+- Conference logo.
+- Member schools.
+- Standings.
+- Conference schedule.
+- Conference tournament.
+- Conference champion.
+- Automatic NCAA tournament bid.
+
+Include a dedicated conference browser.
+
+The user should be able to explore any conference and its member schools.
+
+College rosters
+
+Prioritize accurate, current college rosters obtained from official athletics websites or other reputable sources.
+
+For each verified player, store:
+
+- Name.
+- Position.
+- Height.
+- Class year.
+- Jersey number.
+- Team.
+- Nationality, when available.
+- Current season statistics.
+- Previous season statistics, when available.
+- Estimated game attributes.
+- Rotation role.
+
+Do not invent real player statistics or falsely attribute fictional players to real schools.
+
+When a complete roster cannot be verified, label the missing data clearly.
+
+You may generate fictional supporting players to complete a simulation roster, but they must be visibly identified as fictional generated players and never represented as real athletes.
+
+College player attributes should be calculated using available statistics, verified scouting information, and clearly identified estimates.
+
+Do not pretend college players have official NBA 2K ratings.
+
+College team ratings
+
+Every school needs its own team strength model.
+
+Use:
+
+- Player ratings.
+- Starting lineup quality.
+- Bench depth.
+- Offensive efficiency.
+- Defensive efficiency.
+- Rebounding.
+- Turnovers.
+- Shooting efficiency.
+- Pace.
+- Player availability.
+- Recent team performance.
+- Coaching quality, when verified.
+
+A team's overall strength should reflect the quality of its actual roster.
+
+Do not give every school a random team overall.
+
+
+
+7\. COLLEGE CAREER SYSTEM
+
+The user should enter the college basketball world as a recruit.
+
+Create several possible career entry experiences.
+
+Recruiting experience
+
+Generate a recruiting profile from the created player's attributes, age, position, and potential.
+
+Display:
+
+- Star rating.
+- National ranking.
+- Position ranking.
+- Regional ranking.
+- Scouting evaluation.
+- Strengths.
+- Weaknesses.
+- Potential.
+- College interest.
+- Scholarship interest.
+
+Recruiting rankings should be generated by the game's recruiting model, not falsely presented as actual real-world recruiting rankings.
+
+Allow the user to choose from schools that offer interest.
+
+Create recruiting tiers:
+
+- Elite national programs.
+- Major conference programs.
+- Mid-major programs.
+- Smaller Division I programs.
+
+Recruiting should account for:
+
+- Player skill.
+- Potential.
+- Position needs.
+- Team depth.
+- School reputation.
+- Competition for minutes.
+- Team playing style.
+- User preferences.
+
+Allow users to choose a college directly in sandbox mode.
+
+College commitment
+
+Once the user commits, generate a commitment announcement.
+
+Display:
+
+- School logo.
+- Player profile.
+- Commitment date.
+- Jersey number.
+- Recruitment ranking.
+- Coach's comments.
+- Expected role.
+
+Roster role
+
+The user should not automatically become a starter.
+
+Generate an initial position in the depth chart based on:
+
+- Player overall.
+- Current roster competition.
+- Position.
+- Team needs.
+- Coach preference.
+
+Possible roles:
+
+- Bench player.
+- Deep rotation.
+- Rotation player.
+- Sixth man.
+- Starter.
+- Star player.
+- Team leader.
+
+The user can improve coach trust and earn a larger role through performances.
+
+Also allow the user to manually select their role in sandbox mode.
+
+College seasons
+
+Support a realistic multi-year college career.
+
+Include:
+
+- Freshman season.
+- Sophomore season.
+- Junior season.
+- Senior season.
+- Redshirt status, where applicable.
+- Eligibility tracking.
+- Declare-for-draft decisions.
+- Transfer portal.
+- School transfers.
+- College awards.
+- Conference awards.
+- National awards.
+
+Research applicable NCAA eligibility rules and do not hardcode outdated assumptions.
+
+Transfer portal
+
+Create a college transfer system.
+
+The user may:
+
+- Enter the transfer portal.
+- Explore interested schools.
+- Compare roster competition.
+- Compare coach systems.
+- Evaluate playing-time opportunities.
+- Commit to another school.
+
+Simulated college players should also be able to transfer.
+
+AI transfers should respond to playing time, team performance, development, coaching changes, and roster needs.
+
+
+
+8\. COMPLETE COLLEGE SCHEDULE AND SEASON SIMULATION
+
+Create a realistic college basketball calendar.
+
+Each season should include:
+
+1. Preseason.
+2. Nonconference games.
+3. Conference games.
+4. Conference tournaments.
+5. NCAA tournament selection.
+6. March Madness.
+7. National championship.
+8. Postseason awards.
+9. Offseason.
+
+Use actual schedules when a reliable full schedule is available.
+
+For future or unavailable schedules, generate schedules using the real conference membership and sensible nonconference scheduling rules.
+
+Clearly distinguish verified real schedules from generated simulation schedules.
+
+College standings
+
+Display:
+
+- Overall record.
+- Conference record.
+- Home record.
+- Away record.
+- Neutral-site record.
+- Points per game.
+- Points allowed.
+- Point differential.
+- Offensive efficiency.
+- Defensive efficiency.
+- Net rating.
+- Winning streak.
+- Recent results.
+
+Sort standings by actual applicable conference tiebreaking rules where possible.
+
+Conference tournaments
+
+Every conference must receive its own tournament.
+
+Include:
+
+- Tournament format.
+- Seeds.
+- Bracket.
+- Quarterfinals where applicable.
+- Semifinals.
+- Championship game.
+- Champion.
+- Automatic NCAA tournament bid.
+
+The tournament format must match the real conference's rules for that season.
+
+NCAA March Madness
+
+Implement a realistic men's NCAA Division I tournament.
+
+Include:
+
+- Selection Sunday.
+- Selection committee selection.
+- 68-team tournament.
+- First Four.
+- East region.
+- West region.
+- South region.
+- Midwest region.
+- Seeding.
+- Bracket.
+- Round of 64.
+- Round of 32.
+- Sweet 16.
+- Elite Eight.
+- Final Four.
+- National championship.
+
+Research and apply the real tournament structure for the selected season.
+
+Teams must be selected based on their performance, conference achievements, team quality, and selection criteria.
+
+Do not randomly select 68 teams.
+
+Create an understandable selection process with:
+
+- Automatic qualifiers.
+- At-large selections.
+- Seed lines.
+- Bubble teams.
+- Last four in.
+- First four out.
+
+For simulation seasons, implement a credible selection algorithm informed by available team metrics.
+
+Bracket visualization
+
+Make a visually impressive tournament bracket.
+
+The user should be able to:
+
+- View every matchup.
+- See seeds.
+- See team logos.
+- See final scores.
+- Click a game to view its box score.
+- Follow a team's tournament path.
+- See the champion.
+- Review previous tournament history.
+
+The bracket should update automatically as games are simulated.
+
+
+
+9\. NBA SYSTEM — COMPLETE PROFESSIONAL BASKETBALL WORLD
+
+Once the user enters the NBA, they must enter a complete professional basketball environment.
+
+Include all 30 NBA franchises.
+
+Use the correct current team identities and rosters for the selected season.
+
+NBA team database
+
+For all 30 franchises, include:
+
+- Official name.
+- City.
+- Abbreviation.
+- Primary logo.
+- Secondary logo, when available.
+- Team colors.
+- Home arena.
+- Arena location.
+- Conference.
+- Division.
+- Head coach, where verified.
+- Current roster.
+- Starting lineup.
+- Bench.
+- Team overall.
+- Offensive rating.
+- Defensive rating.
+- Pace.
+- Historical championships.
+- Previous season results.
+
+Include both conferences:
+
+Eastern Conference
+
+Include all current Eastern Conference teams.
+
+Western Conference
+
+Include all current Western Conference teams.
+
+Use the actual divisions and conference alignment for the researched season.
+
+NBA team logos
+
+Use real logos from suitable public sources.
+
+Prioritize official NBA team websites, official media assets, and appropriately licensed Wikimedia Commons assets.
+
+Use the same robust image loading and fallback system used for college teams.
+
+The entire NBA team selection interface should prominently display genuine logos.
+
+NBA rosters
+
+This is a critical requirement.
+
+Use real NBA rosters for the selected season.
+
+For every player, include:
+
+- Full name.
+- Team.
+- Position.
+- Jersey number.
+- Height.
+- Weight, where available.
+- Age.
+- College or previous team.
+- NBA experience.
+- Current contract information, when reliably available.
+- Player portrait URL, where available.
+- NBA 2K overall.
+- Relevant player attributes, if an appropriate source provides them.
+- Current-season statistics.
+- Previous-season statistics.
+
+Verify the rosters rather than relying on outdated datasets.
+
+Include players across the roster, not merely superstars.
+
+Player movement, injuries, trades, signings, and roster updates should be reflected according to the chosen data snapshot.
+
+
+
+10\. ACTUAL NBA 2K PLAYER OVERALL RATINGS
+
+This feature is mandatory.
+
+Use actual player overall ratings from the latest verifiable NBA 2K edition available when the game is built.
+
+Research the appropriate edition and roster update.
+
+For each real NBA player, record:
+
+- Player name.
+- Team at the time of the rating snapshot.
+- Overall rating.
+- NBA 2K edition.
+- Rating snapshot date.
+- Source URL.
+
+Do not make up ratings.
+
+Do not use a random rating generator for real NBA players.
+
+Do not confuse historical ratings with current ratings.
+
+If multiple roster updates exist, select one consistent snapshot and state the date.
+
+For example, the game should be able to display:
+
+Player Name — 92 OVR — NBA 2K27 — Roster Update: [verified date]
+
+The exact edition and rating must be checked, not assumed.
+
+Where possible, source a complete roster dataset rather than researching players individually.
+
+Use reputable public sources. Do not bypass account restrictions, paywalls, authentication, or website security protections.
+
+If a player's exact rating cannot be verified, mark it as unavailable rather than inventing one.
+
+Attribute handling
+
+The actual NBA 2K overall should be stored separately from the simulation engine's internally calculated attributes.
+
+When actual individual attribute ratings are available from a legitimate source, use them.
+
+Otherwise, derive estimated simulation attributes from:
+
+- NBA 2K overall.
+- Position.
+- Height and physical profile.
+- Current and recent statistics.
+- Known player role.
+- Historical performance.
+
+Clearly label derived attributes as simulated estimates.
+
+Never claim an estimated attribute is an official 2K rating.
+
+The actual 2K overall must remain visible in the player profile.
+
+
+
+11\. NBA MYCAREER DRAFT SYSTEM
+
+The transition from college to the NBA should be a major event.
+
+After each eligible college season, allow the user to:
+
+- Return to college.
+- Enter the NBA Draft.
+- Explore draft projections.
+- Hire representation in the simulation.
+- Attend draft interviews.
+- Participate in pre-draft evaluations.
+- Review scouting reports.
+- Enter the draft.
+
+Include draft projections:
+
+- Lottery prospect.
+- First-round prospect.
+- Second-round prospect.
+- Undrafted prospect.
+
+Draft position should consider:
+
+- Overall rating.
+- Position.
+- Age.
+- Potential.
+- College statistics.
+- Awards.
+- Tournament performance.
+- Player archetype.
+- Team needs.
+- Scouting assessments.
+
+Do not automatically draft the user first overall.
+
+The user must have a draft profile based on actual performance and talent.
+
+NBA Draft
+
+Build a full two-round NBA Draft system using the correct draft structure for the selected season.
+
+Include:
+
+- Draft order.
+- Lottery.
+- Draft picks.
+- Team selection.
+- Player selection.
+- Draft trades, if supported.
+- Draft results.
+- Draft grades.
+- Rookie contracts.
+
+Display:
+
+- Player name.
+- Overall.
+- Position.
+- College.
+- Draft number.
+- Drafting team.
+- Scouting report.
+
+The rest of the draft must also happen autonomously.
+
+
+
+12\. NBA CAREER SYSTEM
+
+After being drafted, the player enters the NBA.
+
+Include a complete professional career management experience.
+
+Team role
+
+The user can occupy different roles:
+
+- End of bench.
+- Developmental prospect.
+- Rotation player.
+- Sixth man.
+- Starter.
+- All-Star.
+- Franchise cornerstone.
+- Superstar.
+- League legend.
+
+Role should influence minutes, touches, usage, and expectations.
+
+NBA depth charts
+
+Build functional depth charts for all 30 teams.
+
+The system should consider:
+
+- Position.
+- Player overall.
+- Player attributes.
+- Team needs.
+- Injuries.
+- Fatigue.
+- Coach preferences.
+- Player role.
+
+The user should be able to inspect their position on the depth chart and compare themselves with teammates.
+
+NBA contracts
+
+Include a simplified but functional contract system:
+
+- Rookie-scale contracts.
+- Standard contracts.
+- Contract length.
+- Salary.
+- Free agency.
+- Team options.
+- Player options.
+- Contract extensions.
+- Trades.
+
+Research applicable current NBA rules before implementing detailed salary-cap mechanics.
+
+When reliable contract data is unavailable, clearly identify estimated or simplified values.
+
+NBA trades
+
+Create an AI trade system.
+
+Teams should make trades based on:
+
+- Roster construction.
+- Position requirements.
+- Player overall.
+- Age.
+- Potential.
+- Contracts.
+- Team record.
+- Championship contention.
+- Rebuilding priorities.
+
+The player should be notified when traded.
+
+Include trade history.
+
+Free agency
+
+Include:
+
+- Free agency periods.
+- Team interest.
+- Contract offers.
+- Team roster needs.
+- Player role.
+- Market value.
+- Decision screen.
+
+The user can select among interested teams.
+
+AI players should also change teams through free agency.
+
+
+
+13\. NBA REGULAR SEASON AND PLAYOFFS
+
+Create a complete NBA season simulation.
+
+Include:
+
+- 30 teams.
+- Eastern Conference standings.
+- Western Conference standings.
+- Divisions.
+- Regular-season schedules.
+- Home and away games.
+- Game results.
+- Player statistics.
+- Team statistics.
+- Injuries.
+- Rest and fatigue.
+- Trade deadline.
+- NBA Cup.
+- All-Star Weekend.
+- Play-In Tournament.
+- NBA Playoffs.
+- NBA Finals.
+
+Use the actual schedule if a verified schedule is available.
+
+For other seasons, generate a structurally valid NBA schedule with realistic home/away balance.
+
+NBA Cup
+
+Include the NBA Cup using the correct tournament structure for the selected season.
+
+Include:
+
+- Groups.
+- Group standings.
+- Qualifiers.
+- Knockout rounds.
+- Championship.
+- Cup MVP, when applicable.
+
+Do not mix regular-season standings and tournament records incorrectly.
+
+All-Star Weekend
+
+Include:
+
+- All-Star selections.
+- Player voting.
+- Team selections.
+- All-Star Game.
+- Three-Point Contest.
+- Slam Dunk Contest.
+- Other events when appropriate.
+
+AI players should be eligible.
+
+User performances and popularity should influence recognition and fan voting.
+
+NBA Play-In
+
+Implement the correct Play-In format for the selected season.
+
+The tournament must determine the final playoff seeds.
+
+NBA Playoffs
+
+Implement a real NBA playoff bracket.
+
+Include:
+
+- First Round.
+- Conference Semifinals.
+- Conference Finals.
+- NBA Finals.
+
+Use best-of-seven series.
+
+Display:
+
+- Game results.
+- Series score.
+- Matchup statistics.
+- Player performances.
+- Team records.
+- Final champion.
+
+Allow the user to follow their team's playoff journey and inspect every game.
+
+
+
+14\. AWARDS, HONORS, AND RECORDS
+
+The game must have a deep awards ecosystem.
+
+College awards
+
+Include relevant real college basketball award categories, subject to the selected season's verified award structure.
+
+Examples:
+
+- National Player of the Year.
+- Wooden Award.
+- Naismith Award.
+- Bob Cousy Award.
+- Jerry West Award.
+- Julius Erving Award.
+- Karl Malone Award.
+- Kareem Abdul-Jabbar Award.
+- Defensive Player of the Year.
+- Freshman of the Year.
+- Conference Player of the Year.
+- All-Conference teams.
+- All-American teams.
+- Conference tournament MVP.
+- NCAA tournament awards.
+- National championship MVP, if applicable.
+
+Only present an award as an official real-world award where it is actually established.
+
+NBA awards
+
+Include:
+
+- MVP.
+- Rookie of the Year.
+- Defensive Player of the Year.
+- Sixth Man of the Year.
+- Most Improved Player.
+- Clutch Player of the Year.
+- Coach of the Year.
+- Executive of the Year.
+- All-NBA First Team.
+- All-NBA Second Team.
+- All-NBA Third Team.
+- All-Defensive First Team.
+- All-Defensive Second Team.
+- All-Rookie First Team.
+- All-Rookie Second Team.
+- Scoring Champion.
+- Assist Leader.
+- Rebound Leader.
+- Steals Leader.
+- Blocks Leader.
+- Three-Point Leader.
+- Finals MVP.
+- All-Star MVP.
+- NBA Cup awards, where applicable.
+
+Research current award naming and eligibility rules.
+
+Award selection engine
+
+Awards should be based on actual simulated season performance.
+
+Examples:
+
+MVP:
+
+- Production.
+- Efficiency.
+- Team wins.
+- Individual impact.
+- Availability.
+- Advanced statistics.
+
+DPOY:
+
+- Defensive rating.
+- Blocks.
+- Steals.
+- Defensive impact.
+- Position-adjusted expectations.
+
+Rookie of the Year:
+
+- Rookie production.
+- Minutes.
+- Efficiency.
+- Team impact.
+
+Sixth Man:
+
+- Bench role.
+- Production.
+- Efficiency.
+- Team contribution.
+
+All-NBA:
+
+- Individual production.
+- Efficiency.
+- Impact.
+- Availability.
+- Team performance.
+
+Do not simply give every award to the player with the highest overall rating.
+
+Records
+
+Track:
+
+- Single-game records.
+- Single-season records.
+- Career records.
+- College records.
+- NBA records.
+- Team records.
+- Conference records.
+- Tournament records.
+- Playoff records.
+- Finals records.
+
+Examples:
+
+- Most points in a game.
+- Most assists in a game.
+- Most rebounds in a game.
+- Most blocks in a game.
+- Most three-pointers in a game.
+- Highest scoring season.
+- Highest career points.
+- Most career assists.
+- Most career championships.
+- Longest winning streak.
+- Most consecutive double-doubles.
+
+Records should update automatically after every simulated game.
+
+
+
+15\. THE BASKETBALL SIMULATION ENGINE
+
+THIS IS THE MOST IMPORTANT TECHNICAL SYSTEM IN THE GAME.
+
+All games must be simulated based on team strength, individual player attributes, statistics, rotations, and basketball logic.
+
+Do not just randomly choose a winner and generate an arbitrary box score afterward.
+
+The simulation engine should determine performances through a coherent model.
+
+The goal is to produce believable basketball results.
+
+Core simulation principles
+
+A game should consider:
+
+1. Player overall ratings.
+2. Player attributes.
+3. Recent performance.
+4. Current season statistics.
+5. Starting lineup quality.
+6. Bench quality.
+7. Position matchups.
+8. Offensive efficiency.
+9. Defensive efficiency.
+10. Team pace.
+11. Player usage.
+12. Minutes.
+13. Fatigue.
+14. Injuries and availability.
+15. Team chemistry.
+16. Coaching philosophy.
+17. Home-court advantage.
+18. Game importance.
+19. Random variation.
+
+Player rating should matter significantly, but it should not completely determine the result.
+
+A lower-rated team must still be capable of beating a stronger opponent.
+
+Game simulation structure
+
+Use possession-based simulation.
+
+For each team:
+
+- Determine the number of possessions.
+- Determine which players are on the floor.
+- Determine player usage.
+- Determine the offensive action.
+- Determine defensive matchup.
+- Calculate shot quality.
+- Calculate shot attempt.
+- Calculate shot success.
+- Calculate turnovers.
+- Calculate fouls.
+- Calculate rebounds.
+- Calculate free throws.
+- Update player statistics.
+- Update the score.
+
+The engine can use statistical distributions and probability models where appropriate.
+
+However, results must be influenced by the actual players and their basketball attributes.
+
+Shot outcomes
+
+Different shots should use different attribute combinations.
+
+Three-point shot
+
+Factors:
+
+- Three-point rating.
+- Shot quality.
+- Defensive pressure.
+- Distance.
+- Fatigue.
+- Shooter role.
+- Pass quality.
+- Shot selection.
+
+Mid-range shot
+
+Factors:
+
+- Mid-range rating.
+- Shot creation.
+- Defensive contest.
+- Location.
+- Player tendencies.
+
+Layup
+
+Factors:
+
+- Driving layup.
+- Finishing.
+- Speed.
+- Interior defense.
+- Defender length.
+- Shot contest.
+
+Dunk
+
+Factors:
+
+- Driving dunk.
+- Standing dunk.
+- Vertical.
+- Strength.
+- Position.
+- Defensive contest.
+
+Free throws
+
+Factors:
+
+- Free Throw attribute.
+- Fatigue.
+- Player consistency.
+
+Rebounding
+
+Calculate rebound opportunities using:
+
+- Shot miss location.
+- Offensive rebound attribute.
+- Defensive rebound attribute.
+- Height.
+- Wingspan.
+- Position.
+- Boxout.
+- Rebounding IQ.
+- Lineup positioning.
+
+A player with strong rebounding attributes should consistently perform better on the boards.
+
+Playmaking
+
+Calculate:
+
+- Assists.
+- Potential assists.
+- Turnovers.
+- Ball security.
+- Passing accuracy.
+- Court vision.
+- Offensive organization.
+
+Great playmakers should make teammates more effective.
+
+Defense
+
+Include:
+
+- On-ball defense.
+- Help defense.
+- Steals.
+- Blocks.
+- Defensive rebounds.
+- Defensive switches.
+- Contest quality.
+- Defensive matchups.
+
+Elite defenders should have a measurable effect on the opposing offense.
+
+Player minutes and usage
+
+Minutes and usage must be tied to:
+
+- Team rotations.
+- Depth chart.
+- Coach decisions.
+- Fatigue.
+- Injuries.
+- Player role.
+- Matchup needs.
+
+Do not give the user 35 minutes simply because they are the created player.
+
+A bench player should have a realistic opportunity to earn more minutes.
+
+Statistical realism
+
+Use realistic scoring distributions.
+
+Prevent:
+
+- Every game becoming a 150–140 shootout.
+- Every superstar scoring 40 points.
+- Centers never grabbing rebounds.
+- Point guards never recording assists.
+- Teams shooting unrealistic percentages.
+- Impossible box scores.
+- Players receiving more minutes than the game allows.
+
+A player should not average 35 points just because their overall is 99.
+
+Statistics must respond to role, minutes, usage, attributes, and opposition.
+
+Different levels of basketball
+
+College and NBA simulations must be tuned separately.
+
+College basketball generally has different:
+
+- Game length.
+- Pace.
+- Offensive structure.
+- Player skill distribution.
+- Competition level.
+- Rotation patterns.
+
+The simulation engine should use the appropriate game rules for each environment.
+
+Research current rules and season-specific changes.
+
+Full box scores
+
+Every game should generate a complete box score.
+
+Team statistics:
+
+- Points.
+- Field goals made/attempted.
+- Three-pointers made/attempted.
+- Free throws made/attempted.
+- Offensive rebounds.
+- Defensive rebounds.
+- Total rebounds.
+- Assists.
+- Steals.
+- Blocks.
+- Turnovers.
+- Fouls.
+- Points in the paint.
+- Fast-break points.
+- Second-chance points.
+
+Player statistics:
+
+- MIN.
+- PTS.
+- REB.
+- OREB.
+- DREB.
+- AST.
+- STL.
+- BLK.
+- TOV.
+- PF.
+- FGM.
+- FGA.
+- FG%.
+- 3PM.
+- 3PA.
+- 3P%.
+- FTM.
+- FTA.
+- FT%.
+- Plus/minus.
+- Usage percentage.
+- Efficiency rating.
+
+Make sure the mathematics is consistent.
+
+For example:
+
+- Team field goals must match the sum of player field goals.
+- Team rebounds must match the sum of player rebounds.
+- Team points must match the actual scoring totals.
+- Minutes must not exceed the game's available player-minutes.
+- The final score must agree with the box score.
+
+
+
+16\. PLAYER STATISTICS AND CAREER TRACKING
+
+Build a detailed player statistics database.
+
+Track every game throughout the user's career.
+
+Season statistics
+
+Display:
+
+- Games played.
+- Games started.
+- Minutes.
+- Points per game.
+- Rebounds per game.
+- Assists per game.
+- Steals per game.
+- Blocks per game.
+- Turnovers per game.
+- Field goal percentage.
+- Three-point percentage.
+- Free throw percentage.
+- Effective field goal percentage.
+- True shooting percentage.
+- Usage percentage.
+- Player efficiency rating.
+- Plus/minus.
+
+Include per-game, total, and advanced statistical views.
+
+Career statistics
+
+Provide a complete historical career log.
+
+Each season should be stored separately.
+
+For example:
+
+SeasonTeamGPPPGRPGAPGFG%3P%AwardsFreshmanCollege32——————SophomoreCollege35——————RookieNBA Team72——————
+
+Use actual simulated results to populate the table.
+
+Do not use fabricated placeholder statistics in the final UI.
+
+Game log
+
+Every career game must be saved.
+
+Show:
+
+- Date.
+- Opponent.
+- Result.
+- MIN.
+- PTS.
+- REB.
+- AST.
+- STL.
+- BLK.
+- TOV.
+- Shooting splits.
+- Game rating.
+
+Make the game log filterable by season and competition.
+
+Career milestones
+
+Create notifications for:
+
+- First college start.
+- First 20-point game.
+- First double-double.
+- First triple-double.
+- First conference award.
+- First NCAA tournament appearance.
+- First championship.
+- NBA Draft selection.
+- First NBA appearance.
+- First NBA start.
+- First 30-point game.
+- First 40-point game.
+- First All-Star selection.
+- First NBA award.
+- First All-NBA selection.
+- First championship.
+
+Continue tracking additional achievements throughout the player's career.
+
+
+
+17\. BADGES AND PLAYER DEVELOPMENT
+
+Create a detailed badge system inspired by modern basketball video games.
+
+Organize badges into:
+
+Finishing
+
+- Acrobat.
+- Aerial Finisher.
+- Fearless Finisher.
+- Posterizer.
+- Physical Finisher.
+- Rise Up.
+- Float Game.
+- Two-Step.
+
+Shooting
+
+- Agent 3.
+- Deadeye.
+- Limitless Range.
+- Catch and Shoot.
+- Corner Specialist.
+- Green Machine.
+- Difficult Shots.
+- Middy Magician.
+- Open Looks.
+
+Playmaking
+
+- Ankle Assassin.
+- Handles for Days.
+- Speed Booster.
+- Unpluckable.
+- Dimer.
+- Needle Threader.
+- Bail Out.
+- Hyperdrive.
+- Versatile Visionary.
+
+Defense
+
+- Challenger.
+- Clamps.
+- Interceptor.
+- Glove.
+- Anchor.
+- Chase Down Artist.
+- Pick Dodger.
+- Off-Ball Pest.
+- Immovable Enforcer.
+
+Rebounding
+
+- Boxout Beast.
+- Rebound Chaser.
+- High-Flying Denier.
+
+These are examples of inspiration, not a requirement to copy an existing game's proprietary presentation or implementation wholesale.
+
+Badges should have:
+
+- Attribute requirements.
+- Position relevance.
+- Effect levels.
+- Performance requirements where appropriate.
+- Tier levels.
+- Descriptions.
+- In-game impact.
+
+Suggested badge levels:
+
+- Bronze.
+- Silver.
+- Gold.
+- Hall of Fame.
+
+Badges should influence the simulation engine.
+
+A player with strong shooting attributes and shooting badges should make more difficult shots than an otherwise identical player without those advantages.
+
+Do not make badges overpower the actual attributes.
+
+Allow badge progression and changes throughout the career.
+
+
+
+18\. COACHING, LINEUPS, AND TEAM STRATEGIES
+
+Create a functional basketball coaching system.
+
+Each team should have a coaching identity.
+
+Examples:
+
+- Fast Pace.
+- Slow Pace.
+- Motion Offense.
+- Pick-and-Roll Heavy.
+- Perimeter Oriented.
+- Inside Oriented.
+- Defensive Pressure.
+- Switch-Heavy Defense.
+- Zone Defense.
+- Balanced.
+
+Team strategies must influence match simulation.
+
+Include:
+
+- Starting lineup.
+- Bench rotation.
+- Player minutes.
+- Offensive roles.
+- Defensive assignments.
+- Team pace.
+- Offensive focus.
+- Defensive focus.
+- Substitution logic.
+
+For the user's team, allow inspection of:
+
+- Starting five.
+- Bench players.
+- Depth chart.
+- Player roles.
+- Team leaders.
+- Best scorers.
+- Best defenders.
+- Best rebounders.
+
+
+
+19\. PRESENTATION AND USER INTERFACE
+
+The game must look like a real sports video game management interface.
+
+Do not make it look like a generic AI-generated website.
+
+Visual direction
+
+Use a combination of:
+
+- Modern NBA 2K-style menus.
+- Professional sports dashboards.
+- ESPN-style statistics layouts.
+- College basketball broadcast graphics.
+- Modern sports game career menus.
+
+Design priorities:
+
+- Dark interface.
+- Black and charcoal surfaces.
+- Carefully selected accent colors.
+- Strong typography.
+- High-quality spacing.
+- Clean alignment.
+- Sharp logo presentation.
+- Attractive statistical tables.
+- Smooth but restrained transitions.
+- Consistent component styling.
+
+Do not use excessive gradients, unnecessary glass effects, random colors, or giant rounded cards everywhere.
+
+The interface should feel like an authentic basketball game.
+
+Main navigation
+
+Create a persistent navigation system.
+
+Suggested tabs:
+
+1. Home.
+2. MyPlayer.
+3. Career.
+4. College.
+5. NBA.
+6. Schedule.
+7. Standings.
+8. Statistics.
+9. Awards.
+10. Records.
+11. News.
+12. History.
+13. Settings.
+
+Tabs can adapt based on career stage.
+
+For example, a college freshman should see college-specific sections, while an NBA player should have professional career options.
+
+Dashboard
+
+The main dashboard should display relevant information.
+
+For a college player:
+
+- Player portrait or avatar.
+- Overall rating.
+- Attributes.
+- Current team.
+- Current role.
+- Season statistics.
+- Upcoming game.
+- Recent game result.
+- Team record.
+- Conference position.
+- Awards.
+- Career progress.
+
+For an NBA player:
+
+- Team logo.
+- Player portrait.
+- Overall.
+- Role.
+- Contract.
+- Season statistics.
+- Team standing.
+- Next opponent.
+- Recent performance.
+- League leaders.
+- Award race.
+- Career accomplishments.
+
+Player profile
+
+Make player profiles detailed.
+
+Include:
+
+- Photo.
+- Name.
+- Position.
+- Jersey number.
+- Team.
+- Overall.
+- Attributes.
+- Badges.
+- Season statistics.
+- Career statistics.
+- Awards.
+- Contracts, for NBA players.
+- Player comparison.
+- Career history.
+
+Team profile
+
+Each team should have its own detailed page.
+
+Display:
+
+- Real logo.
+- Team name.
+- Colors.
+- Coach.
+- Roster.
+- Starting lineup.
+- Team statistics.
+- Schedule.
+- Recent results.
+- Standings.
+- History.
+- Awards.
+- Championships.
+
+Clicking a player should open their profile.
+
+Clicking an opponent should open their team profile.
+
+Clicking a game should open its box score.
+
+
+
+20\. NEWS, COMMENTARY, AND CAREER IMMERSION
+
+Create a simulated basketball news system.
+
+This should make the career feel alive.
+
+Generate news based on actual events inside the simulation.
+
+Examples:
+
+- Player commits to university.
+- Player enters transfer portal.
+- Team wins conference championship.
+- Player receives national recognition.
+- Player declares for NBA Draft.
+- Player becomes a lottery pick.
+- Player is traded.
+- Team signs a free agent.
+- Player earns first start.
+- Team goes on winning streak.
+- Player struggles during a stretch.
+- Player earns an award.
+- Team enters playoffs.
+- Player wins NBA championship.
+
+News must be generated from actual game events.
+
+Do not generate headlines claiming events happened when they did not.
+
+Include:
+
+- Headline.
+- Date.
+- Category.
+- Team or player involved.
+- Short summary.
+
+Create a news feed with filters:
+
+- NCAA.
+- NBA.
+- Recruiting.
+- Draft.
+- Transactions.
+- Awards.
+- Career.
+
+You may also include fictional media personalities and generated commentary.
+
+Keep the presentation believable and avoid repetitive generic headlines.
+
+
+
+21\. SEASON SIMULATION CONTROLS
+
+The user should be able to advance the world at their preferred speed.
+
+Include:
+
+- Simulate next game.
+- Simulate next day.
+- Simulate next week.
+- Simulate until next user game.
+- Simulate remaining regular season.
+- Simulate entire season.
+- Simulate postseason.
+- Advance to offseason.
+
+Before important events, show a confirmation or event summary.
+
+Examples:
+
+- Conference tournament selection.
+- NCAA Selection Sunday.
+- NBA Draft.
+- Free agency.
+- Awards announcement.
+- Playoff qualification.
+
+The world must remain consistent as time advances.
+
+If a user chooses to simulate an entire season, every relevant game and league event must be processed.
+
+Do not skip the user's player statistics.
+
+
+
+22\. INJURY, FATIGUE, AND AVAILABILITY SYSTEM
+
+Include a realistic but manageable system for:
+
+- Fatigue.
+- Minor injuries.
+- Major injuries.
+- Recovery.
+- Player availability.
+- Rest days.
+- Injury history.
+
+Injuries should influence minutes and team rotations.
+
+A player who is unavailable should not appear in the active lineup.
+
+Include adjustable injury frequency settings.
+
+Allow an optional sandbox setting to disable injuries.
+
+
+
+23\. STATISTICAL AND AI BALANCE
+
+The game should have a consistent simulation model that produces believable basketball across multiple seasons.
+
+The player database, team ratings, and game simulation engine must work together.
+
+For example:
+
+A team with elite guards and weak interior defense should generally be better at perimeter offense than interior defense.
+
+A dominant center should influence rebounding, paint scoring, and rim protection.
+
+An elite three-point shooter should produce efficient outside scoring when given appropriate minutes and shot opportunities.
+
+A low-rated bench should make a team's performance more vulnerable when starters rest.
+
+The simulation must recognize positional differences.
+
+Player ratings versus statistics
+
+Use ratings to describe a player's underlying ability.
+
+Use current statistics to describe their actual performance and role.
+
+For NBA player simulation, the official 2K overall should be an important player-strength input.
+
+Real or simulated season statistics should influence:
+
+- Player role.
+- Usage.
+- Rotation.
+- Form.
+- Team performance.
+- Award calculations.
+
+Do not blindly use current scoring averages as an attribute rating.
+
+Avoid a feedback loop where a player scores well once and becomes unrealistically dominant forever.
+
+Use controlled recent-form adjustments.
+
+
+
+24\. DATA SOURCING AND ACCURACY
+
+Research real-world basketball information.
+
+Use trustworthy public sources.
+
+Suggested source categories:
+
+College basketball
+
+- NCAA official websites.
+- Official university athletic websites.
+- Conference websites.
+- Official team rosters.
+- Official team schedules.
+- NCAA statistics pages.
+- Official tournament information.
+
+NBA
+
+- NBA.com.
+- Official NBA team websites.
+- Official NBA statistics resources.
+- Official player profiles.
+- Reputable basketball statistics databases.
+- Publicly available NBA 2K ratings databases.
+
+Logos
+
+- Official athletics media resources.
+- Official NBA assets.
+- Wikimedia Commons where the specific asset's license permits reuse.
+
+For every major dataset, preserve:
+
+- Source name.
+- Source URL.
+- Data retrieval date.
+- Relevant season.
+- Whether the value is official, estimated, or generated.
+
+Create an in-game Data Sources page.
+
+Include separate labels for:
+
+- Verified real-world data.
+- Estimated simulation attributes.
+- Generated fictional players.
+- Simulated game statistics.
+- Historical data.
+
+Do not silently mix the categories.
+
+If a data source is unavailable, explain that limitation in the game's Data Sources page.
+
+Do not bypass CAPTCHAs, authentication systems, paywalls, or other access restrictions.
+
+
+
+25\. SAVE SYSTEM AND CAREER PERSISTENCE
+
+The game must save properly.
+
+Save:
+
+- Character identity.
+- Physical profile.
+- Attributes.
+- Badges.
+- Upgrade points.
+- Player overall.
+- Career stage.
+- Team.
+- College commitment.
+- College seasons.
+- NBA career.
+- Game logs.
+- Career statistics.
+- Awards.
+- Records.
+- Draft information.
+- Contracts.
+- Transactions.
+- Team standings.
+- Tournament results.
+- Historical champions.
+- Current season.
+- League state.
+
+Support:
+
+- Automatic saving.
+- Manual saving.
+- Save slots.
+- Export save.
+- Import save.
+- New career.
+- Delete career.
+- Reset world.
+
+Create at least three career save slots.
+
+Save safely after major events and prevent corrupt or incomplete saves from destroying existing data.
+
+
+
+26\. PERFORMANCE AND GAME STRUCTURE
+
+The game will contain a large amount of data.
+
+Optimize it accordingly.
+
+Requirements:
+
+- Lazy-render large player lists.
+- Search and filter teams.
+- Search players.
+- Avoid rendering thousands of DOM elements simultaneously.
+- Use pagination where necessary.
+- Cache loaded team logos.
+- Avoid repeatedly recalculating all league statistics.
+- Use efficient game-state updates.
+- Handle missing images.
+- Prevent duplicate games.
+- Prevent duplicate players.
+- Prevent standings from becoming inconsistent.
+
+The app should work smoothly on ordinary Windows laptops.
+
+Do not depend on a powerful GPU.
+
+Do not use a heavy 3D engine.
+
+This is a statistics-driven simulation game with a polished graphical interface.
+
+
+
+27\. ADDITIONAL CREATIVE FEATURES
+
+Implement these where feasible after the core career loop is working.
+
+Player comparisons
+
+Allow comparisons between the created player and real NBA or college players.
+
+Compare:
+
+- Overall.
+- Height.
+- Position.
+- Attributes.
+- Badges.
+- Production.
+- Efficiency.
+- Career achievements.
+
+Example comparisons should be based on actual data and clearly distinguish historical players from active players.
+
+Player archetype evolution
+
+A player should develop organically.
+
+For example:
+
+A freshman who begins as a defensive point guard and improves their three-point shooting could eventually become a two-way scoring guard.
+
+The player's archetype should update when their attributes meaningfully change.
+
+Hall of Fame
+
+Create an NBA Hall of Fame-style career recognition system.
+
+Evaluate:
+
+- Career statistics.
+- Championships.
+- MVP awards.
+- All-NBA selections.
+- All-Star appearances.
+- Longevity.
+- Historical impact.
+
+Jersey retirement
+
+Teams may retire jerseys based on career achievements.
+
+Rivalries
+
+Track:
+
+- College rivalries.
+- NBA rivalries.
+- Player rivalries.
+- Playoff rematches.
+- Championship rematches.
+
+Historical player legacy
+
+Calculate a career legacy score.
+
+Include:
+
+- Championships.
+- MVPs.
+- Individual awards.
+- Statistical production.
+- Longevity.
+- Playoff performance.
+- Team impact.
+- Records.
+
+Do not use overall rating alone to determine a player's legacy.
+
+Dynamic league history
+
+Every season should create historical records.
+
+Allow users to explore:
+
+- Previous champions.
+- Previous MVPs.
+- Previous award winners.
+- Draft classes.
+- All-Star teams.
+- Historical standings.
+- Retired players.
+- Record holders.
+
+Offseason
+
+Include:
+
+- NBA Draft.
+- Free agency.
+- Trades.
+- Retirements.
+- College roster turnover.
+- Transfers.
+- Coaching changes.
+- Player development.
+- Award ceremonies.
+- New season preparation.
+
+
+
+28\. REQUIRED MENUS AND SCREENS
+
+The finished game should contain all of the following:
+
+1. Main menu.
+2. New career.
+3. Continue career.
+4. Save slot selection.
+5. Character creation.
+6. Player appearance and physical profile.
+7. Attribute allocation.
+8. Badge overview.
+9. Recruiting dashboard.
+10. College selection.
+11. Commitment announcement.
+12. College player dashboard.
+13. College roster.
+14. College team profile.
+15. Conference browser.
+16. Conference standings.
+17. Conference tournament bracket.
+18. College schedule.
+19. College game simulation.
+20. College box score.
+21. NCAA selection show.
+22. NCAA bracket.
+23. NCAA tournament results.
+24. College awards.
+25. Transfer portal.
+26. NBA Draft declaration.
+27. NBA Draft projection.
+28. NBA Draft.
+29. NBA team selection.
+30. NBA player dashboard.
+31. NBA roster browser.
+32. NBA team profiles.
+33. NBA standings.
+34. NBA schedule.
+35. NBA game simulation.
+36. NBA box scores.
+37. NBA Cup.
+38. All-Star Weekend.
+39. Play-In Tournament.
+40. NBA playoff bracket.
+41. NBA Finals.
+42. NBA awards.
+43. Player statistics.
+44. Career game log.
+45. Player development.
+46. Depth chart.
+47. Contracts.
+48. Free agency.
+49. Trades.
+50. League leaders.
+51. Records.
+52. Player comparisons.
+53. News feed.
+54. Career history.
+55. Hall of Fame.
+56. Data sources.
+57. Settings.
+58. Save management.
+
+These are functional sections, not merely visual mockups.
+
+
+
+29\. DEVELOPMENT PRIORITIES
+
+Because this is a large project, build it in a structured order without sacrificing the overall vision.
+
+Phase 1 — Core application
+
+- Core browser application foundation and modular project structure.
+- Main menu.
+- Visual design system.
+- Save system.
+- Character creation.
+- Unlimited attribute upgrades.
+- Player overall calculation.
+- Player profile.
+
+Phase 2 — College ecosystem
+
+- Division I school database.
+- Conference database.
+- Real team logos.
+- College rosters.
+- Recruiting.
+- College selection.
+- Depth chart.
+- College schedule.
+- College simulation.
+
+Phase 3 — NCAA competition
+
+- Conference standings.
+- Conference tournaments.
+- March Madness selection.
+- NCAA bracket.
+- Tournament simulation.
+- Awards.
+- College history.
+
+Phase 4 — NBA ecosystem
+
+- All 30 NBA teams.
+- Real logos.
+- Real rosters.
+- Actual NBA 2K overalls.
+- NBA statistics.
+- Team ratings.
+- NBA schedules.
+- NBA simulation engine.
+
+Phase 5 — NBA career
+
+- Draft declaration.
+- Draft lottery.
+- Two-round draft.
+- Rookie contracts.
+- Depth charts.
+- NBA career.
+- Trades.
+- Free agency.
+
+Phase 6 — Professional competition
+
+- NBA standings.
+- NBA Cup.
+- All-Star Weekend.
+- Play-In.
+- Playoffs.
+- NBA Finals.
+- Awards.
+- Records.
+
+Phase 7 — Polish and immersion
+
+- News.
+- Commentary.
+- Career milestones.
+- Player comparisons.
+- Hall of Fame.
+- Historical seasons.
+- UI improvements.
+- Additional settings.
+
+Do not build the entire interface first and leave the simulation engine unfinished.
+
+Every phase should result in functional systems that integrate with the existing game.
+
+
+
+30\. TESTING AND VALIDATION
+
+Before declaring the game complete, run extensive checks.
+
+Core tests
+
+- Character creation works.
+- Every player attribute can be upgraded.
+- Upgrade points never run out.
+- Overall updates immediately.
+- Save and load work.
+- Career state persists after refreshing the page.
+- Save export and import work.
+
+College tests
+
+- Every included school has a valid conference assignment.
+- No school appears twice in the same conference.
+- Conference standings update correctly.
+- Conference tournaments have valid participants.
+- NCAA tournament seeding works.
+- Automatic qualifiers are represented correctly.
+- Tournament brackets advance correctly.
+- The national champion is recorded.
+- Player statistics persist across games.
+
+NBA tests
+
+- Exactly 30 active NBA franchises are represented.
+- Each team belongs to the correct conference and division.
+- Rosters do not contain duplicate players.
+- 2K ratings have source metadata.
+- Player statistics update.
+- Team standings update.
+- The NBA Cup operates independently where required.
+- The Play-In determines playoff qualifiers.
+- Playoff series progress correctly.
+- The NBA champion is recorded.
+- Awards reflect simulated performances.
+
+Simulation tests
+
+Run at least:
+
+- 100 college game simulations.
+- 100 NBA game simulations.
+- One complete college regular season.
+- One complete NCAA tournament.
+- One complete NBA regular season.
+- One complete NBA postseason.
+
+Check for:
+
+- Impossible statistics.
+- Duplicate games.
+- Missing scores.
+- Invalid records.
+- Unrealistic statistical distributions.
+- Incorrect standings.
+- Player-minute inconsistencies.
+- Division and conference errors.
+- Broken season transitions.
+
+Tune the simulation engine based on the test results.
+
+Do not claim statistical realism merely because games generate scores.
+
+
+
+31\. FINAL DELIVERY REQUIREMENTS
+
+Your final output must be a complete, working browser-based project with organized source files and all required assets and configuration.
+
+Deliver the complete project folder, including:
+
+- All application source code.
+- All required local assets and prepared datasets.
+- Package and build configuration.
+- Automated tests for critical simulation and career systems.
+- A README with installation, development, build, and launch instructions.
+- A production-ready browser build.
+
+Do not provide only a compiled build; include the editable source project.
+
+Do not stop after producing a roadmap.
+
+Do not stop after building the main menu.
+
+Do not deliver only a design document.
+
+Do not tell me that a feature could be added later if it is part of the required core experience.
+
+Implement as much of the requested game as possible, prioritizing a complete functional career loop over disconnected unfinished features.
+
+The finished game must allow this full sequence:
+
+1. Launch the game in a supported web browser using the documented development or production workflow.
+2. Create a MyPLAYER.
+3. Set their identity, position, physical profile, and archetype.
+4. Receive unlimited attribute upgrade points.
+5. Develop the player to the desired overall.
+6. Explore real NCAA Division I universities.
+7. Select or receive recruiting offers from a college.
+8. Join the college roster.
+9. Compete in a simulated college season.
+10. Earn statistics, awards, and recognition.
+11. Play conference tournaments.
+12. Compete in March Madness.
+13. Decide whether to return to college or enter the NBA Draft.
+14. Get drafted by an NBA franchise.
+15. Join a real NBA roster.
+16. Compete in NBA seasons and playoffs.
+17. Win individual awards and championships.
+18. Build a full career history.
+19. Retire and review the player's legacy.
+
+The player should be able to follow their own career while the rest of college basketball and the NBA continue evolving.
+
+FINAL DESIGN PRINCIPLE:
+
+Build this as though you were creating a deeply immersive basketball career simulator for someone who loves the actual sport.
+
+Real teams should matter. Player ratings should matter. Statistics should matter. Coaching should matter. Team depth should matter. Performance should matter.
+
+A 99-overall player on a weak college team should not automatically win every game. A strong real-world NBA roster should behave like a strong roster. A superstar should have the potential to dominate, but basketball outcomes must retain realistic variance.
+
+College basketball should feel different from the NBA.
+
+The NBA should have its own identity, history, competition, awards, and career progression.
+
+Every season should contribute to a growing basketball world with its own results, champions, legends, records, and stories.
+
+Do not just create a basketball-themed interface. Create the basketball world and career simulation behind it.

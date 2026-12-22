@@ -1,0 +1,359 @@
+import React from 'react';
+import { X } from 'lucide-react';
+import { BADGE_DEFINITIONS } from '../../data/badges';
+import { formatHeight } from '../../engine/ratings/overall';
+import { computePlayerAverages, findPlayerComparisons } from '../../engine/statistics/statsEngine';
+import { AttributeKey, CareerState, Player } from '../../types/basketball';
+import { TeamLogo } from '../common/TeamLogo';
+
+interface PlayerProfileModalProps {
+  player: Player;
+  state: CareerState;
+  onClose: () => void;
+  onSelectPlayer: (playerId: string) => void;
+  onSelectTeam: (teamId: string, league: 'NCAA' | 'NBA') => void;
+}
+
+const ATTR_GROUPS: { title: string; keys: [AttributeKey, string][] }[] = [
+  {
+    title: 'Finishing',
+    keys: [
+      ['closeShot', 'Close Shot'],
+      ['drivingLayup', 'Driving Layup'],
+      ['drivingDunk', 'Driving Dunk'],
+      ['standingDunk', 'Standing Dunk'],
+      ['postControl', 'Post Control'],
+      ['drawFoul', 'Draw Foul'],
+      ['contactFinishing', 'Contact Finishing'],
+    ],
+  },
+  {
+    title: 'Shooting',
+    keys: [
+      ['midRangeShot', 'Mid-Range'],
+      ['threePointShot', 'Three-Point'],
+      ['freeThrow', 'Free Throw'],
+      ['shotSelection', 'Shot Selection'],
+      ['contestedShooting', 'Contested Shot'],
+      ['offDribbleShooting', 'Off-Dribble'],
+    ],
+  },
+  {
+    title: 'Playmaking',
+    keys: [
+      ['ballHandle', 'Ball Handle'],
+      ['speedWithBall', 'Speed w/ Ball'],
+      ['passAccuracy', 'Pass Accuracy'],
+      ['passVision', 'Pass Vision'],
+      ['passingIQ', 'Passing IQ'],
+      ['courtVision', 'Court Vision'],
+      ['hands', 'Hands'],
+      ['ballSecurity', 'Ball Security'],
+    ],
+  },
+  {
+    title: 'Defense & Rebounding',
+    keys: [
+      ['interiorDefense', 'Interior Def'],
+      ['perimeterDefense', 'Perimeter Def'],
+      ['steal', 'Steal'],
+      ['block', 'Block'],
+      ['defensiveAwareness', 'Def Awareness'],
+      ['lateralQuickness', 'Lateral Quick'],
+      ['offensiveRebound', 'Off Rebound'],
+      ['defensiveRebound', 'Def Rebound'],
+    ],
+  },
+  {
+    title: 'Physical & Mental',
+    keys: [
+      ['speed', 'Speed'],
+      ['acceleration', 'Acceleration'],
+      ['strength', 'Strength'],
+      ['vertical', 'Vertical'],
+      ['stamina', 'Stamina'],
+      ['basketballIQ', 'Basketball IQ'],
+      ['clutch', 'Clutch'],
+      ['consistency', 'Consistency'],
+    ],
+  },
+];
+
+export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
+  player,
+  state,
+  onClose,
+  onSelectPlayer,
+  onSelectTeam,
+}) => {
+  const avg = computePlayerAverages(player.seasonStats);
+  const comps = findPlayerComparisons(player, state.players, 4);
+  const team =
+    player.league === 'NBA'
+      ? state.nbaTeams[player.teamId]
+      : state.collegeTeams[player.teamId];
+  const teamName =
+    player.league === 'NBA'
+      ? state.nbaTeams[player.teamId]?.fullName ?? 'Free Agent'
+      : state.collegeTeams[player.teamId]?.commonName ?? 'Uncommitted';
+
+  const provenanceLabel =
+    player.isUser
+      ? 'MyPlayer Career Profile'
+      : player.dataProvenance === 'verified_real'
+      ? 'Verified Real Athlete'
+      : 'Generated Fictional Simulation Player';
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Player Profile: ${player.firstName} ${player.lastName}`}
+    >
+      <div className="bg-[#11151E] border border-white/10 rounded-lg w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-[#0D1017]">
+          <div className="flex items-center gap-4">
+            {team && (
+              <TeamLogo
+                logoUrl={team.logoUrl}
+                abbr={team.abbr}
+                name={teamName}
+                primaryColor={team.primaryColor}
+                secondaryColor={team.secondaryColor}
+                size={44}
+              />
+            )}
+            <div>
+              <div className="flex items-center gap-3">
+                <h2 className="font-display text-2xl font-bold text-white leading-none">
+                  #{player.jerseyNumber} {player.firstName} {player.lastName}
+                </h2>
+                <span className="font-mono tabular-nums text-lg font-bold text-amber-400">
+                  {player.overall} OVR
+                </span>
+              </div>
+              <div className="text-xs text-slate-400 mt-1 flex flex-wrap items-center gap-x-2">
+                <span>
+                  {player.position}
+                  {player.secondaryPosition ? `/${player.secondaryPosition}` : ''}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>{player.archetype}</span>
+                <span aria-hidden="true">·</span>
+                {team ? (
+                  <button
+                    type="button"
+                    onClick={() => onSelectTeam(team.id, player.league)}
+                    className="text-slate-200 hover:text-amber-400 underline-offset-2 hover:underline"
+                  >
+                    {teamName}
+                  </button>
+                ) : (
+                  <span>{teamName}</span>
+                )}
+                <span aria-hidden="true">·</span>
+                <span>{provenanceLabel}</span>
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close player profile"
+            className="p-1.5 rounded hover:bg-white/10 text-slate-300"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="overflow-y-auto p-6 space-y-6">
+          {/* NBA 2K26 Rating Provenance Banner (Mandatory Section 10 transparency) */}
+          {player.nba2kMeta && (
+            <div className="bg-[#0D1017] border border-white/10 rounded-md px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div>
+                <span className="font-semibold text-amber-400">
+                  {player.firstName} {player.lastName} — {player.nba2kMeta.officialOvr} OVR — {player.nba2kMeta.edition}
+                </span>
+                <span className="text-slate-400 ml-2">
+                  · Snapshot: {player.nba2kMeta.snapshotDate} ·{' '}
+                  {player.nba2kMeta.isVerified
+                    ? 'Verified Official Launch Rating'
+                    : 'Calibrated 2K26 Estimate (Unverified Launch Slot)'}
+                </span>
+              </div>
+              <span className="text-slate-400">
+                Sub-attributes: Derived Simulation Estimates
+              </span>
+            </div>
+          )}
+
+          {/* Bio & Contract Grid */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3 bg-[#0D1017] border border-white/10 rounded-md p-4 text-xs">
+            <div>
+              <div className="text-slate-400">Height / Weight</div>
+              <div className="font-mono tabular-nums text-white font-semibold mt-0.5">
+                {formatHeight(player.heightInches)} · {player.weightLbs} lbs
+              </div>
+            </div>
+            <div>
+              <div className="text-slate-400">Wingspan</div>
+              <div className="font-mono tabular-nums text-white font-semibold mt-0.5">
+                {formatHeight(player.wingspanInches)}
+              </div>
+            </div>
+            <div>
+              <div className="text-slate-400">Age / Class</div>
+              <div className="font-mono tabular-nums text-white font-semibold mt-0.5">
+                {player.age} yrs {player.classYear ? `· ${player.classYear}` : `· ${player.nbaExperience}Y NBA`}
+              </div>
+            </div>
+            <div>
+              <div className="text-slate-400">Potential</div>
+              <div className="font-mono tabular-nums text-amber-400 font-semibold mt-0.5">
+                {player.potential} POT
+              </div>
+            </div>
+            <div>
+              <div className="text-slate-400">College / Origin</div>
+              <div className="text-white font-medium mt-0.5 truncate">{player.college ?? player.nationality}</div>
+            </div>
+            <div>
+              <div className="text-slate-400">Contract</div>
+              <div className="font-mono tabular-nums text-white font-semibold mt-0.5">
+                {player.contract
+                  ? `$${player.contract.annualSalaryM.toFixed(1)}M / ${player.contract.yearsRemaining}Y`
+                  : 'NCAA Scholarship'}
+              </div>
+            </div>
+          </div>
+
+          {/* Season Stats Strip */}
+          <div>
+            <h3 className="text-sm font-semibold text-slate-200 mb-2">
+              {state.seasonLabel} Season Statistics ({player.seasonStats.gamesPlayed} GP)
+            </h3>
+            <div className="grid grid-cols-5 sm:grid-cols-10 gap-2 bg-[#0D1017] border border-white/10 rounded-md p-3 font-mono tabular-nums text-center">
+              {[
+                ['MPG', avg.mpg],
+                ['PPG', avg.ppg],
+                ['RPG', avg.rpg],
+                ['APG', avg.apg],
+                ['SPG', avg.spg],
+                ['BPG', avg.bpg],
+                ['FG%', `${avg.fgPct}%`],
+                ['3P%', `${avg.tpPct}%`],
+                ['FT%', `${avg.ftPct}%`],
+                ['TS%', `${avg.tsPct}%`],
+              ].map(([label, val]) => (
+                <div key={String(label)}>
+                  <div className="text-[11px] text-slate-400 font-sans">{label}</div>
+                  <div className="text-sm font-semibold text-white mt-0.5">{val}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Badges */}
+          <div>
+            <h3 className="text-sm font-semibold text-slate-200 mb-2">
+              Active Badges ({player.badges.length})
+            </h3>
+            {player.badges.length === 0 ? (
+              <p className="text-xs text-slate-400">No badges unlocked yet.</p>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                {player.badges.slice(0, 12).map((b) => {
+                  const def = BADGE_DEFINITIONS.find((d) => d.id === b.badgeId);
+                  if (!def) return null;
+                  const tierColor =
+                    b.tier === 'Hall of Fame'
+                      ? 'text-purple-300'
+                      : b.tier === 'Gold'
+                      ? 'text-amber-400'
+                      : b.tier === 'Silver'
+                      ? 'text-slate-200'
+                      : 'text-orange-300';
+                  return (
+                    <div key={b.badgeId} className="bg-[#0D1017] border border-white/10 rounded px-3 py-2">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-medium text-white">{def.name}</span>
+                        <span className={`font-semibold ${tierColor}`}>{b.tier}</span>
+                      </div>
+                      <div className="text-[11px] text-slate-400 mt-0.5">{def.simEffect}</div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Attributes Breakdown */}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <h3 className="text-sm font-semibold text-slate-200">Attribute Profile</h3>
+              <span className="text-xs text-slate-400">
+                {player.attributesProvenance === 'derived_estimate'
+                  ? 'Derived Simulation Estimates'
+                  : 'Simulated Career Ratings'}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-3">
+              {ATTR_GROUPS.map((grp) => (
+                <div key={grp.title} className="bg-[#0D1017] border border-white/10 rounded-md p-3 space-y-1.5">
+                  <div className="text-xs font-semibold text-amber-400 border-b border-white/10 pb-1">
+                    {grp.title}
+                  </div>
+                  {grp.keys.map(([k, lbl]) => {
+                    const val = player.attributes[k];
+                    return (
+                      <div key={k} className="flex items-center justify-between text-xs">
+                        <span className="text-slate-400">{lbl}</span>
+                        <span
+                          className={`font-mono tabular-nums font-semibold ${
+                            val >= 90 ? 'text-amber-400' : val >= 80 ? 'text-emerald-400' : 'text-slate-200'
+                          }`}
+                        >
+                          {val}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* NBA Player Comparisons */}
+          {comps.length > 0 && (
+            <div>
+              <h3 className="text-sm font-semibold text-slate-200 mb-2">
+                Active NBA Statistical &amp; Attribute Comparisons
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                {comps.map(({ player: cp, similarity }) => (
+                  <button
+                    key={cp.id}
+                    type="button"
+                    onClick={() => onSelectPlayer(cp.id)}
+                    className="text-left bg-[#0D1017] border border-white/10 hover:border-amber-500/40 rounded-md p-3 transition-colors"
+                  >
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-white">
+                        {cp.firstName} {cp.lastName}
+                      </span>
+                      <span className="font-mono tabular-nums text-amber-400">{similarity}% Match</span>
+                    </div>
+                    <div className="text-[11px] text-slate-400 mt-1">
+                      {cp.overall} OVR · {state.nbaTeams[cp.teamId]?.abbr} · {cp.archetype}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

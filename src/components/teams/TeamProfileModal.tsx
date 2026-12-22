@@ -1,0 +1,216 @@
+import React from 'react';
+import { X } from 'lucide-react';
+import { formatHeight } from '../../engine/ratings/overall';
+import { computePlayerAverages } from '../../engine/statistics/statsEngine';
+import { CareerState } from '../../types/basketball';
+import { TeamLogo } from '../common/TeamLogo';
+
+interface TeamProfileModalProps {
+  teamId: string;
+  league: 'NCAA' | 'NBA';
+  state: CareerState;
+  onClose: () => void;
+  onSelectPlayer: (playerId: string) => void;
+  onSelectBoxScore: (boxScoreId: string) => void;
+}
+
+export const TeamProfileModal: React.FC<TeamProfileModalProps> = ({
+  teamId,
+  league,
+  state,
+  onClose,
+  onSelectPlayer,
+  onSelectBoxScore,
+}) => {
+  const nbaTeam = league === 'NBA' ? state.nbaTeams[teamId] : undefined;
+  const collegeTeam = league === 'NCAA' ? state.collegeTeams[teamId] : undefined;
+  const team = nbaTeam ?? collegeTeam;
+  if (!team) return null;
+
+  const roster = Object.values(state.players)
+    .filter((p) => p.teamId === teamId)
+    .sort((a, b) => b.overall - a.overall);
+
+  const schedule = (league === 'NBA' ? state.nbaSchedule : state.collegeSchedule).filter(
+    (g) => g.homeTeamId === teamId || g.awayTeamId === teamId,
+  );
+  const recentPlayed = schedule.filter((g) => g.played).slice(-8).reverse();
+
+  const teamName = nbaTeam ? nbaTeam.fullName : `${collegeTeam!.commonName} ${collegeTeam!.mascot}`;
+  const confLabel = nbaTeam
+    ? `${nbaTeam.conference} Conference · ${nbaTeam.division} Division`
+    : `${state.collegeConferences.find((c) => c.id === collegeTeam!.conferenceId)?.name ?? ''} · ${collegeTeam!.city}, ${collegeTeam!.state}`;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Team Profile: ${teamName}`}
+    >
+      <div className="bg-[#11151E] border border-white/10 rounded-lg w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-[#0D1017]">
+          <div className="flex items-center gap-4">
+            <TeamLogo
+              logoUrl={team.logoUrl}
+              abbr={team.abbr}
+              name={teamName}
+              primaryColor={team.primaryColor}
+              secondaryColor={team.secondaryColor}
+              size={52}
+            />
+            <div>
+              <h2 className="font-display text-2xl font-bold text-white leading-tight">{teamName}</h2>
+              <div className="text-xs text-slate-400 mt-0.5">
+                {confLabel} · {team.arena} · Coach: {team.headCoach} ({team.coachingStyle})
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close team profile"
+            className="p-1.5 rounded hover:bg-white/10 text-slate-300"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="overflow-y-auto p-6 space-y-6">
+          {/* Team Summary Metrics */}
+          <div className="grid grid-cols-2 sm:grid-cols-6 gap-3 bg-[#0D1017] border border-white/10 rounded-md p-4 font-mono tabular-nums">
+            <div>
+              <div className="text-[11px] font-sans text-slate-400">Record</div>
+              <div className="text-base font-bold text-white">
+                {team.record.wins}-{team.record.losses}
+              </div>
+            </div>
+            <div>
+              <div className="text-[11px] font-sans text-slate-400">Team OVR</div>
+              <div className="text-base font-bold text-amber-400">{team.teamOverall}</div>
+            </div>
+            <div>
+              <div className="text-[11px] font-sans text-slate-400">OFF / DEF</div>
+              <div className="text-base font-bold text-white">
+                {team.offStrength} / {team.defStrength}
+              </div>
+            </div>
+            <div>
+              <div className="text-[11px] font-sans text-slate-400">Net Rating</div>
+              <div
+                className={`text-base font-bold ${
+                  team.record.netRating >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                }`}
+              >
+                {team.record.netRating >= 0 ? `+${team.record.netRating}` : team.record.netRating}
+              </div>
+            </div>
+            <div>
+              <div className="text-[11px] font-sans text-slate-400">Pace</div>
+              <div className="text-base font-bold text-white">{team.pace}</div>
+            </div>
+            <div>
+              <div className="text-[11px] font-sans text-slate-400">Titles</div>
+              <div className="text-base font-bold text-amber-400">
+                {nbaTeam ? nbaTeam.championships : collegeTeam!.nationalChampionships}
+              </div>
+            </div>
+          </div>
+
+          {/* Roster & Depth Chart */}
+          <div>
+            <h3 className="text-sm font-semibold text-slate-200 mb-2">
+              Active Roster &amp; Depth Chart ({roster.length} Players)
+            </h3>
+            <div className="overflow-x-auto border border-white/10 rounded-md bg-[#0D1017]">
+              <table className="w-full text-xs border-collapse">
+                <thead>
+                  <tr className="text-slate-400 border-b border-white/10 text-right">
+                    <th className="py-2 px-3 text-left">Player</th>
+                    <th className="py-2 px-2 text-left">POS</th>
+                    <th className="py-2 px-2">OVR</th>
+                    <th className="py-2 px-2">HT</th>
+                    <th className="py-2 px-2">PPG</th>
+                    <th className="py-2 px-2">RPG</th>
+                    <th className="py-2 px-2">APG</th>
+                    <th className="py-2 px-3 text-left">Source</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5 font-mono tabular-nums">
+                  {roster.map((p, idx) => {
+                    const a = computePlayerAverages(p.seasonStats);
+                    return (
+                      <tr key={p.id} className="hover:bg-white/[0.03]">
+                        <td className="py-2 px-3 text-left font-sans">
+                          <button
+                            type="button"
+                            onClick={() => onSelectPlayer(p.id)}
+                            className="font-medium text-white hover:text-amber-400"
+                          >
+                            {p.firstName} {p.lastName}
+                          </button>
+                          <span className="ml-2 text-[11px] text-slate-400">
+                            {idx < 5 ? 'Starter' : 'Bench'}
+                            {p.injury ? ` · INJ (${p.injury.gamesRemaining}G)` : ''}
+                          </span>
+                        </td>
+                        <td className="py-2 px-2 text-left text-slate-300">{p.position}</td>
+                        <td className="py-2 px-2 text-right font-semibold text-amber-400">{p.overall}</td>
+                        <td className="py-2 px-2 text-right text-slate-300">{formatHeight(p.heightInches)}</td>
+                        <td className="py-2 px-2 text-right text-white">{a.ppg}</td>
+                        <td className="py-2 px-2 text-right text-slate-300">{a.rpg}</td>
+                        <td className="py-2 px-2 text-right text-slate-300">{a.apg}</td>
+                        <td className="py-2 px-3 text-left font-sans text-[11px] text-slate-400">
+                          {p.isUser
+                            ? 'MyPlayer'
+                            : p.dataProvenance === 'verified_real'
+                            ? p.nba2kMeta
+                              ? `Real · ${p.nba2kMeta.isVerified ? 'Verified 2K26' : '2K26 Est'}`
+                              : 'Verified Real'
+                            : 'Generated Fictional'}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Recent Games */}
+          {recentPlayed.length > 0 && (
+            <div>
+              <h3 className="text-sm font-semibold text-slate-200 mb-2">Recent Results</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {recentPlayed.map((g) => {
+                  const isHome = g.homeTeamId === teamId;
+                  const oppId = isHome ? g.awayTeamId : g.homeTeamId;
+                  const opp = league === 'NBA' ? state.nbaTeams[oppId] : state.collegeTeams[oppId];
+                  const myScore = isHome ? g.homeScore ?? 0 : g.awayScore ?? 0;
+                  const oppScore = isHome ? g.awayScore ?? 0 : g.homeScore ?? 0;
+                  const won = myScore > oppScore;
+                  return (
+                    <button
+                      key={g.id}
+                      type="button"
+                      disabled={!g.boxScoreId || !state.boxScores[g.boxScoreId]}
+                      onClick={() => g.boxScoreId && state.boxScores[g.boxScoreId] && onSelectBoxScore(g.boxScoreId)}
+                      className="flex items-center justify-between px-3 py-2 bg-[#0D1017] border border-white/10 rounded text-xs hover:border-amber-500/40 disabled:opacity-70 text-left"
+                    >
+                      <span className="text-slate-300">
+                        {g.date} · {isHome ? 'vs' : '@'} {opp ? ('fullName' in opp ? opp.abbr : opp.commonName) : oppId}
+                      </span>
+                      <span className={`font-mono tabular-nums font-semibold ${won ? 'text-emerald-400' : 'text-rose-400'}`}>
+                        {won ? 'W' : 'L'} {myScore}–{oppScore}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
