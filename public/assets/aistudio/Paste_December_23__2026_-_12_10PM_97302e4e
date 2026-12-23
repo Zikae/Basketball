@@ -1,0 +1,1479 @@
+BASKETBALL MyPLAYER — PART 7
+THE DEFINITIVE BASKETBALL EXPERIENCE
+REAL-WORLD ROSTER COMPLETION, VERIFIED TEAM IDENTITY, CAREER CONTINUITY, PLAYER IDENTITY, AND THE SYSTEMS THAT MAKE THE GAME UNFORGETTABLE
+MASTER EXPANSION PROMPT FOR THE EXISTING BROWSER-BASED BASKETBALL SIMULATION
+0. THE ASSIGNMENT
+You are taking an already-developed, multi-part basketball simulation project and making it feel like a complete, authentic, deeply personal basketball universe.
+
+Parts 1–6 established the foundation: MyPLAYER, college basketball, the NBA, high-school basketball, international clubs, simulation, Franchise/Manager Mode, historical and alternate universes, modding, player pathways, and other connected systems.
+
+Part 7 is not another disconnected list of menus. It is the quality, authenticity, continuity, and identity layer that makes all those systems work together.
+
+The project must become more believable, more complete, more reactive, and more memorable. The user should feel that they are participating in a functioning basketball world rather than operating a collection of database screens.
+
+This part has two equally important missions:
+1. Complete and verify real-world teams, rosters, and logos across every league and competition already included in the project. The current real-life data is not 100% complete. Treat this as a major data-completion project, not a minor cleanup task.
+2. Create a distinctive basketball experience. Add the systems, details, consequences, presentation, and player-specific memories that make this game feel different from a conventional sports management spreadsheet or a shallow MyCAREER imitation.
+The goal is grounded immersion. Be creative, but keep the world credible. A player can become a legend, but they must have a believable career. A tiny college program can discover an overlooked prospect, but the discovery must have a sensible explanation. A team can make a surprising trade, but it should have a basketball and financial rationale. A player can have a breakout season, but not every player should become a superstar.
+
+The game should create memorable stories through systems, not through arbitrary scripted drama.
+1. NON-NEGOTIABLE INTEGRATION RULES
+1.1 Extend the existing project; do not restart it
+First inspect the current repository, source code, project architecture, data files, save format, and all working features from Parts 1–6.
+
+Do not replace the project with a new template. Do not discard existing systems because a new implementation would be easier. Do not rebuild already-working features just to make them match your preferred architecture.
+
+Preserve:
+- Existing career saves and save-slot behavior.
+- Existing MyPLAYER progression and identity.
+- Existing college, NBA, high-school, and international systems.
+- Existing Franchise/Manager Mode systems.
+- Existing simulation engine and statistical records.
+- Existing mods, import/export tools, and custom content where feasible.
+- Existing team and player IDs whenever they are valid.
+- Existing visual design language and navigation patterns.
+Create a migration plan before changing data schemas or save formats.
+1.2 Audit before implementation
+Produce an implementation matrix with five statuses:
+- Fully implemented and verified.
+- Implemented but incomplete.
+- Implemented visually but not connected to real logic.
+- Broken, inconsistent, or unverified.
+- Missing.
+Inspect the actual code and data. Do not infer that a feature works just because a screen exists.
+1.3 Real data must never be silently fabricated
+Never invent a real player, real roster membership, real school affiliation, real club affiliation, real coach, real jersey number, real statistic, or real logo and present it as factual.
+
+Generated players can exist in simulated future seasons, fictional universes, custom leagues, or explicitly marked fallback rosters. They must never be confused with real-world players.
+
+If a team does not publish a complete roster, record the limitation honestly. Do not label the roster complete merely because you added enough generated players to reach a typical team size.
+1.4 Research must be persistent and reproducible
+The data-completion work must leave behind reusable source records, import scripts, validation reports, and checkpoints. Do not make one-off manual edits that cannot be audited or repeated.
+1.5 No unconnected decorative systems
+Every new feature must connect to the existing career state, simulation engine, player identity model, historical records, and save system wherever relevant.
+
+Do not create a new tab with placeholder content and claim the system is complete.
+2. FIRST PRIORITY: FINISH THE REAL-WORLD BASKETBALL DATABASE
+The project's current rosters and team assets are incomplete. Fix this systematically across every league, competition, school system, and club system already included in the game.
+
+This is not permission to focus only on the NBA. The data-completion initiative must cover the whole scope of the existing game.
+
+At minimum, audit all enabled categories and the current database's competition registry:
+- NBA.
+- WNBA.
+- NBA G League.
+- NCAA Division I men's basketball.
+- NCAA Division II men's basketball.
+- NCAA Division III men's basketball.
+- NAIA men's basketball.
+- Junior-college men's basketball and the relevant associations/divisions represented in the project.
+- NCAA women's basketball and other women's college divisions already represented.
+- High-school programs currently included in the project's high-school database.
+- Prep schools and basketball academies currently included.
+- Amateur and club circuits represented in Part 6.
+- International professional men's clubs and domestic leagues already included.
+- International professional women's clubs and leagues already included.
+- EuroLeague, EuroCup, and any other continental club competitions already enabled.
+- National teams and FIBA competitions already represented.
+- Historical-era teams and rosters where the project claims to support those seasons.
+- Custom or fictional universes, which must remain distinct from the real-world data layer.
+Do not quietly shrink the scope to a small selection of popular teams. Use the current competition registry and the prior expansion prompts as the source of scope.
+2.1 Define the exact season snapshot
+Choose a single explicit real-world data snapshot date and season for the initial completion pass. Display this snapshot date in the Data Sources / Database Status area.
+
+For example, the project may show:
+- Data snapshot: YYYY-MM-DD.
+- Season: YYYY–YY.
+- Last verified: YYYY-MM-DD.
+- Next planned refresh: optional user-configured date.
+Do not mix a 2024 roster, 2025 statistics, and a 2026 team affiliation without clearly representing the different dates. Each dataset must declare its own season and effective date.
+
+A current roster is a time-sensitive snapshot, not a permanent fact. Store roster membership as a dated relationship rather than treating a player's franchise or school as an unchanging property.
+2.2 Create a league and competition coverage registry
+Every competition must have a canonical record containing:
+- Competition ID.
+- Official name.
+- Display name.
+- Sport/gender category where relevant.
+- Country or region.
+- Competition tier.
+- Governing body, when applicable.
+- Season ID.
+- Competition format.
+- Active/inactive status for the chosen season.
+- Official website.
+- Official statistics URL, if available.
+- Official teams/clubs/schools directory URL.
+- Data snapshot date.
+- Roster completion status.
+- Team identity/logo completion status.
+- Schedule completion status.
+- Statistics completion status.
+- Known source limitations.
+The system must be able to answer: Which competitions are included, how many active teams belong to each, and how complete is the data for each one?
+2.3 Build a real-world coverage dashboard
+Add a dedicated Basketball Data Completion Center accessible from Settings, Data Sources, or an administrator/developer tools area.
+
+It must display a league-by-league matrix with:
+- Total active teams expected for the season, when verifiable.
+- Teams currently represented in the game.
+- Teams with verified identities.
+- Teams with verified primary logos.
+- Teams with verified full or official published rosters.
+- Teams with partial rosters.
+- Teams with no publicly verifiable roster.
+- Number of verified real players.
+- Number of records requiring review.
+- Number of duplicate candidates.
+- Last completed research batch.
+- Latest validation result.
+Use honest labels and progress bars. A progress bar must be based on actual validated records, not manually typed optimistic percentages.
+
+Include filters by country, competition, season, gender, division, and data type.
+
+The user should be able to click a competition and see exactly which teams or player records remain incomplete.
+3. ROSTER COMPLETION — EVERY ACTIVE TEAM MUST BE AUDITED
+3.1 Team-by-team research requirement
+For every active real-world team, club, school, or national team in the supported season:
+1. Verify the official team identity.
+2. Verify that the team belongs to the correct competition and season.
+3. Find its official roster or the most authoritative public roster available.
+4. Capture every publicly listed player, not just starters or notable players.
+5. Capture the player's current team status where available.
+6. Capture the relevant profile details.
+7. Capture the source URL and retrieval date.
+8. Compare the imported records against the source.
+9. Validate the roster against the game's player identity database.
+10. Mark the team's roster completeness status accurately.
+Do not stop after adding the starting five. A proper roster includes the entire published first-team roster, bench players, reserves, two-way players, inactive players, and other statuses where the source publishes them.
+
+For school and youth programs, use the school's actual published varsity roster or the appropriate program-level roster. Do not mix varsity, JV, freshman, academy, and club rosters into one team without distinct team and competition records.
+
+For international clubs, distinguish first team, reserve team, youth team, academy, and affiliated team. A player from a reserve team must not be silently placed in the senior first team.
+3.2 Required player fields
+Store every available and verifiable field:
+- Canonical player ID.
+- Official full name.
+- Display name.
+- Name in original script, where relevant.
+- Alternate spellings and aliases.
+- Date of birth or age, only when reliably published.
+- Nationality/nationalities, when reliably published.
+- Position and secondary position.
+- Height.
+- Weight, when available.
+- Jersey number.
+- Team ID.
+- Competition ID.
+- Season ID.
+- Roster status.
+- Contract or registration status, when available.
+- Class/year for college and high-school players.
+- College eligibility class, when reliably verifiable.
+- Player profile URL.
+- Player portrait URL, if available and appropriate.
+- Current season statistics, if published.
+- Previous season statistics, if available.
+- Data source and verification date for each important field.
+Missing values must remain null or carry an explicit unknown/unpublished status. Do not fill missing dates of birth, heights, weights, numbers, or nationalities with guesses.
+3.3 Roster status taxonomy
+Use a shared roster-status vocabulary while allowing competition-specific extensions:
+- Active.
+- Inactive.
+- Injured.
+- Suspended.
+- Reserve.
+- Two-way.
+- Developmental.
+- Academy.
+- Youth.
+- On loan.
+- Registered but unavailable.
+- Released.
+- Waived.
+- Transferred.
+- Retired.
+- Unknown / not published.
+Do not display a player as active merely because their profile remains on a team page. Check whether the player is actually registered or listed for the target season.
+3.4 Roster completeness definitions
+A team's roster must carry a machine-readable status:
+- verified_complete: the full official roster published for the chosen snapshot has been captured and validated.
+- verified_complete_with_unpublished_fields: every published roster member is captured, but some optional profile fields are not published.
+- verified_partial: a genuine official roster is found, but some published members or statuses remain unverified.
+- official_roster_unavailable: no authoritative public roster was found after the documented research process.
+- historical_snapshot: verified for a past season, not the current snapshot.
+- generated_simulation_roster: fictional or generated players are present for simulation and clearly marked.
+- custom_user_roster: supplied by the user or a mod.
+- needs_review: conflicting or ambiguous sources remain.
+A roster is not verified_complete because its total number of players looks plausible. It is complete only when it matches the full source roster for that snapshot.
+3.5 Complete roster depth, not superstar-only data
+The research process must capture role players and less famous players as diligently as stars.
+
+Do not prioritize only:
+- NBA stars.
+- Top 25 NCAA teams.
+- Famous EuroLeague clubs.
+- Ranked high-school prospects.
+The database must represent the full published rosters for every active team in the supported competition scope. Lesser-known players matter because they affect rotations, matchups, transfers, statistics, and the credibility of the simulation.
+3.6 Cross-season player identity
+The same real athlete may appear in multiple seasons and teams. Keep one canonical player identity and multiple dated team memberships.
+
+For example, if an athlete transfers from one college to another, do not create a completely unrelated player entity. Add a new season/team membership with an effective date and preserve the previous history.
+
+If the source is ambiguous, do not merge based on name alone. Use supporting fields such as date of birth, position, height, jersey history, team history, official profile links, and other reliable identifiers.
+4. LOGO COMPLETION — EVERY TEAM NEEDS A REAL IDENTITY ASSET
+The game must stop using missing-logo boxes for real teams when a legitimate, traceable logo asset can be found.
+
+For every real-world team in the supported database, research and obtain the best suitable genuine logo asset available for the selected season or historical era.
+4.1 Asset types
+Where available, collect:
+- Primary team logo.
+- Secondary logo or alternate mark.
+- Wordmark.
+- Monogram / abbreviation mark.
+- Court or center-court logo.
+- Historical logo for era-specific teams.
+- Conference/competition logo.
+- School/club crest.
+Not every team has every variation. A primary logo is the required minimum when a valid asset can be found.
+4.2 Logo source hierarchy
+Prioritize:
+1. Official league or competition media resources.
+2. Official team, club, school, university, or federation websites.
+3. Official brand/press kits.
+4. Official competition media guides.
+5. Wikimedia Commons or other asset repositories only when the exact file and license are appropriate.
+6. Other reputable public sources with traceable provenance and permitted use.
+Do not assume that an image is free to redistribute merely because it appears in image search. Record license and source information, and do not bypass access restrictions.
+4.3 Local asset pipeline
+Prefer storing the exact verified asset in the project's local public asset directory when permitted by the asset's usage terms.
+
+Use predictable paths such as:
+
+public/assets/logos/{sport}/{competition}/{teamId}/{assetType}.{extension}
+
+Adapt to the project's actual asset architecture.
+
+Each asset record should include:
+- Asset ID.
+- Team/competition ID.
+- Asset type.
+- File path or approved source URL.
+- Source page URL.
+- Original file URL when useful.
+- Creator/source attribution when available.
+- License/usage notes.
+- Retrieval date.
+- Original dimensions.
+- Processed dimensions.
+- Transparency status.
+- Verification status.
+Do not overwrite a team's primary logo with a fan-made concept, recolored mark, low-resolution screenshot, or unrelated logo.
+4.4 Image quality and rendering
+- Preserve aspect ratio.
+- Never stretch or distort marks.
+- Prefer transparent backgrounds when available.
+- Use object-fit: contain for logos.
+- Avoid blurry or pixelated assets where a better official file exists.
+- Do not crop critical parts of a crest.
+- Support dark and light backgrounds.
+- Use a neutral fallback only after the asset search has been exhausted.
+- Use the team's correct colors for fallback presentation.
+- Cache assets to prevent repeated network fetching.
+- Validate image file integrity.
+- Detect broken links and missing local files.
+4.5 No fake logos
+Never create an AI-generated logo and present it as the real logo of an existing school, club, national team, league, or franchise.
+
+If the actual logo cannot be found, show a tasteful, clearly labelled fallback using official team initials and verified team colors. Include the missing asset in the completion dashboard.
+
+AI-generated logos are acceptable only for fictional or custom teams, and must be labelled as custom/generated.
+4.6 Logo completion report
+For every competition, display:
+- Number of teams.
+- Teams with verified primary logos.
+- Teams with alternate assets.
+- Teams with missing assets.
+- Broken assets.
+- Source/licensing review status.
+The target is full primary-logo coverage for all teams in the active supported database, with honest exceptions documented when the real asset cannot be verified or used.
+5. AUTONOMOUS RESEARCH AND DATA-ENGINEERING PLAN
+This task is too large for random browsing and manual data entry. Build a repeatable research and ingestion pipeline.
+5.1 Work in controlled batches
+Divide work by competition and season. Examples:
+- NBA — selected season.
+- WNBA — selected season.
+- G League — selected season.
+- NCAA D-I Men — selected season.
+- NCAA D-I Women — selected season.
+- NCAA D-II — selected season.
+- NCAA D-III — selected season.
+- NAIA — selected season.
+- JUCO — selected season.
+- Each international league — selected season.
+- High-school state/association batches.
+- National-team and FIBA competition batches.
+Each batch must have:
+1. A defined team list.
+2. A source list.
+3. A research status.
+4. Imported records.
+5. Validation results.
+6. Outstanding exceptions.
+7. A checkpoint that can be resumed.
+5.2 Use parallel research where supported
+If the available coding/research environment supports independent agents or workers, divide work by competition, region, or asset type. Assign each worker a precise schema and source rules.
+
+Workers must not independently invent IDs or merge player identities without a shared identity service. Use a central ingestion queue and reconciliation stage.
+
+If parallel agents are unavailable, process batches sequentially and preserve a persistent progress manifest.
+5.3 Persist progress between sessions
+Create a research manifest, for example:
+
+data/research/coverage-manifest.json
+
+Track:
+- Competition ID.
+- Season.
+- Batch ID.
+- Team IDs processed.
+- Team IDs remaining.
+- Roster records imported.
+- Logo assets imported.
+- Validation status.
+- Known conflicts.
+- Source URLs.
+- Last modified time.
+- Next action.
+The AI must resume from this manifest rather than restarting research or overwriting previously verified work.
+5.4 Prioritize completion, not a quick demo
+Do not stop after the most popular teams. Do not claim the research initiative is finished after producing a few sample records.
+
+Complete every team in the project's declared supported competition scope, in batches. If the execution environment imposes limits, finish the current batch cleanly, save the manifest, report precisely what remains, and continue in the next available execution session. Never mark unfinished work complete.
+5.5 Research source hierarchy
+For roster and team data, prefer:
+1. Official league/competition website.
+2. Official team/club/school/university/federation website.
+3. Official statistics database or media guide.
+4. Governing-body registry or official roster document.
+5. Established statistical databases with season-level records.
+6. Reputable news or media sources for corroboration only.
+Search results and social media posts are leads, not automatic evidence. Confirm important roster changes against a source with appropriate authority.
+5.6 Data conflicts
+When two credible sources disagree:
+- Prefer the source most directly responsible for publishing the roster.
+- Check publication/update dates.
+- Check whether one page is stale or refers to a different season.
+- Preserve both claims and their provenance.
+- Mark the field or team as needs_review if unresolved.
+- Never silently choose the more convenient value.
+5.7 Rights, access, and reliability
+Do not bypass paywalls, authentication, CAPTCHAs, anti-bot controls, or restricted systems. Do not use credentialed data without permission. Follow the terms of services and asset licenses.
+
+If public data is incomplete, show a data limitation. The game may still simulate with a generated supplemental player, but that player must be labelled as generated and excluded from the real-world roster count.
+6. DATABASE ARCHITECTURE — ONE CANONICAL SOURCE OF TRUTH
+Create or refine a unified entity model across the entire project.
+
+Do not maintain separate disconnected copies of the same player in NCAA, NBA, international, and high-school modules.
+6.1 Core entities
+Use stable IDs and normalized relationships for:
+- Person / Player.
+- Team / Club / School / Franchise.
+- Competition / League.
+- Season.
+- Team membership / roster registration.
+- Game.
+- Player game statistics.
+- Player season statistics.
+- Team season statistics.
+- Contract / registration / eligibility.
+- Coach / staff member.
+- Logo and image asset.
+- Data source.
+- Claim/provenance record.
+- Transaction.
+- Award.
+- Historical record.
+Use TypeScript types or equivalent schemas consistent with the existing project. Do not duplicate entities just to satisfy a page component.
+6.2 Player identity fields
+Canonical Player record:
+- playerId — immutable internal ID.
+- fullName.
+- displayName.
+- normalizedName.
+- aliases[].
+- nameNative.
+- birthDate when verified.
+- nationalities[] when verified.
+- heightCm when verified.
+- weightKg when verified.
+- primaryPosition.
+- secondaryPositions[].
+- handedness when available.
+- officialProfileUrls[].
+- portraitAssetId where permitted.
+- dataQuality.
+Do not use current team as a permanent attribute of the player. That belongs in dated roster membership.
+6.3 Team membership model
+Every player-team relationship should specify:
+- Player ID.
+- Team ID.
+- Competition ID.
+- Season ID.
+- Start/effective date.
+- End date, if known.
+- Roster status.
+- Jersey number.
+- Position at that team, if different.
+- Source record.
+- Verification status.
+This supports transfers, trades, loans, two-way assignments, temporary call-ups, and historical rosters.
+6.4 Source provenance at field level
+Do not attach one generic source URL to an entire record if different fields come from different sources.
+
+Track provenance for important fields:
+- Source name.
+- Source URL.
+- Retrieved date.
+- Source publication date, if available.
+- Season.
+- Field(s) supported.
+- Confidence / verification status.
+The Data Sources page must allow a user to understand where a real-world fact came from.
+6.5 Import and export compatibility
+Support stable JSON import/export for data packs.
+
+Data files must include a schema version. Validate imported records before applying them.
+
+Never let a roster import silently delete unrelated teams, overwrite a player's historical record, or corrupt an existing save.
+7. ROSTER COMPLETION STUDIO — MAKE DATA MAINTENANCE A REAL TOOL
+Add an internal Roster Completion Studio for auditing and correcting the real-world database.
+
+This is a tool for development and long-term maintenance. It may be hidden behind a developer/data-management setting in ordinary career play.
+7.1 Competition coverage view
+Show all supported competitions and their progress. Clicking a competition opens its teams.
+7.2 Team roster audit view
+For a selected team, show:
+- Team logo and official identity.
+- Competition and season.
+- Official source link.
+- Source retrieval date.
+- Published roster count, if known.
+- Imported roster count.
+- Missing player candidates.
+- Duplicate candidates.
+- Players whose team membership is uncertain.
+- Data-quality warnings.
+- Logo verification status.
+7.3 Side-by-side comparison
+Where feasible, provide a side-by-side view of the official source roster and the imported game roster.
+
+Highlight:
+- Names missing from the game.
+- Names present in the game but not on the official source.
+- Jersey-number differences.
+- Position differences.
+- Height differences.
+- Status differences.
+- Stale season memberships.
+Do not automatically apply uncertain corrections. Queue them for review.
+7.4 Batch actions
+Provide safe batch actions:
+- Import verified roster.
+- Update selected player fields.
+- Update team metadata.
+- Add missing logo asset.
+- Recheck source.
+- Mark field as unavailable.
+- Export discrepancy report.
+- Rebuild competition coverage summary.
+All destructive operations must have preview and rollback support.
+7.5 Data confidence indicators
+Use clear labels:
+- Officially verified.
+- Cross-checked.
+- Secondary-source verified.
+- Estimated for simulation only.
+- Generated.
+- Unknown.
+- Needs review.
+Never use a misleading green completion badge for a team with major unresolved roster errors.
+8. THE REAL-WORLD SNAPSHOT AND THE SIMULATED UNIVERSE MUST BE SEPARATE
+This is essential for a long-running basketball game.
+
+The real-world roster dataset is the starting point for a selected season. Once the user begins simulating their own universe, the world will diverge from real life.
+
+Maintain two layers:
+8.1 Immutable baseline dataset
+Contains the verified real-world state at the selected snapshot:
+- Team identities.
+- Starting rosters.
+- Published player details.
+- Historical stats.
+- Initial contracts/registrations when verified.
+- Real logos and assets.
+- League structures and season rules.
+This data should not be modified by ordinary career simulation.
+8.2 Mutable universe save
+Contains all simulated changes after the save begins:
+- User-created player decisions.
+- Simulated game results.
+- Transfers.
+- Trades.
+- Free-agent signings.
+- Draft results.
+- Injuries.
+- Retirements.
+- New generated players.
+- Team development and decline.
+- Future schedules and results.
+- Awards and champions.
+A baseline real player may be traded in the simulated save, but the baseline roster remains unchanged for reference and for creating another universe.
+8.3 Snapshot selection
+Allow users to create separate universes from different verified data snapshots or historical eras when the project has the required data.
+
+Display the starting data snapshot clearly. Never silently update an active save to a new real-world roster and thereby invalidate its history.
+9. MAKE THE GAME DISTINCTIVE: THE CAREER SHOULD FEEL LIKE A PERSONAL BASKETBALL DOCUMENTARY
+The game already contains a career timeline, news, storylines, relationships, media, and awards. Part 7 should take those foundations much further.
+
+Create a Career Documentary System that builds a coherent record of the player's journey. It should not generate generic text after every game. It should identify genuinely meaningful events and remember them.
+9.1 Career chapters
+Organize the player's career into chapters that emerge from the actual history:
+- The Unknown Prospect.
+- The First Breakthrough.
+- Earning a Rotation Spot.
+- The First Major Setback.
+- Becoming a Starter.
+- The Rivalry Season.
+- The Tournament Run.
+- The Draft Decision.
+- The Rookie Adjustment.
+- The First Playoff Appearance.
+- The Breakout Year.
+- The Championship Window.
+- The Veteran Years.
+- The Reinvention.
+- The Final Run.
+- The Legacy Chapter.
+These are dynamic labels, not mandatory scripted stages. A career may skip some chapters or create a completely different story.
+9.2 Story events must have evidence
+Every major story event should reference the game state that caused it:
+- A performance or stretch of performances.
+- A role change.
+- A roster move.
+- A coach change.
+- An award or snub.
+- A rivalry result.
+- A tournament result.
+- A contract decision.
+- A transfer or draft decision.
+- A record or milestone.
+Do not create a headline about a rivalry if the player and opponent have no meaningful history.
+9.3 The documentary timeline
+Create a visually engaging timeline showing:
+- Date and season.
+- Team and competition.
+- Milestone.
+- Game or transaction reference.
+- Award or recognition.
+- Career chapter.
+- Short factual recap.
+- Optional generated editorial commentary clearly identified as in-universe writing.
+The timeline should be exportable as a career recap.
+9.4 Season review package
+At the end of every season, generate a detailed season review:
+- Season record and team finish.
+- Player role and development.
+- Statistics and efficiency.
+- Best and worst stretches.
+- Signature performances.
+- Major wins and losses.
+- Awards and recognition.
+- Records broken or approached.
+- Relationship and coaching developments.
+- Team transactions that affected the season.
+- Next-season outlook.
+The review must be generated from actual saved records. Do not invent results or achievements.
+9.5 Career documentary export
+Allow the user to export a polished career report containing their full timeline, season-by-season statistics, awards, teams, transactions, game highlights, and legacy summary.
+10. PLAYER IDENTITY DNA — MAKE EVERY PLAYER FEEL DIFFERENT
+The user's MyPLAYER and every AI player should have a recognizable basketball identity that goes beyond position and overall rating.
+10.1 Player identity profile
+Create a detailed identity card based on:
+- Primary role.
+- Secondary role.
+- Offensive tendencies.
+- Defensive tendencies.
+- Shot profile.
+- Preferred scoring zones.
+- Off-ball behavior.
+- Passing preferences.
+- Pace preferences.
+- Transition behavior.
+- Risk tolerance.
+- Defensive aggression.
+- Rebounding behavior.
+- Leadership style.
+- Pressure response.
+- Consistency profile.
+- Physical strengths.
+- Tactical strengths.
+- Tactical weaknesses.
+The identity card should summarize how the player actually behaves in the simulation, based on their attributes and accumulated behavior.
+10.2 Signature strengths and exploitable weaknesses
+Give each player a small number of signature strengths and identifiable weaknesses.
+
+Examples:
+- Elite corner shooter who struggles above the break.
+- Quick first step but mediocre finishing through contact.
+- Great pick-and-roll passer who turns the ball over when trapped.
+- Strong post defender who struggles against stretch bigs.
+- Great transition rebounder but average half-court rebounder.
+- Excellent off-ball cutter who rarely creates their own shot.
+- High-level pull-up shooter who is inefficient on catch-and-shoot attempts.
+These distinctions must be grounded in attributes and tendencies, not arbitrary labels.
+10.3 Player tendencies should be observed and updated carefully
+Tendencies may evolve as the player changes role, scheme, age, and skill.
+
+Do not allow a single unusual game to permanently change a player's identity. Use rolling samples, minimum attempt thresholds, and controlled updates.
+
+Show a tendency's source:
+- Verified real-world tendencies when sourced and appropriate.
+- Estimated baseline tendencies.
+- Generated tendencies for fictional players.
+- Evolved simulated tendencies based on in-game behavior.
+10.4 Player archetype is descriptive, not restrictive
+Allow player identity to evolve. A player may shift from defensive prospect to two-way starter, from score-first guard to primary initiator, or from athletic finisher to perimeter specialist.
+
+Do not force a player to remain inside their original creation archetype.
+11. BASKETBALL IQ, TACTICAL LEARNING, AND PLAYER ROLE MASTERY
+Make the player's development about understanding how to play, not just raising ratings.
+11.1 Role mastery
+Track experience in specific roles:
+- Primary ball handler.
+- Secondary creator.
+- Off-ball shooter.
+- Slasher.
+- Pick-and-roll handler.
+- Roll man.
+- Pop big.
+- Post scorer.
+- Wing stopper.
+- Point-of-attack defender.
+- Help defender.
+- Rim protector.
+- Rebounder.
+- Connector.
+Role mastery should improve decision quality, timing, and consistency within that role, without replacing attributes.
+11.2 Tactical recognition
+A player with strong basketball IQ and experience should make better reads:
+- Recognize defensive switches.
+- Identify mismatches.
+- Find open teammates against help defense.
+- Recognize traps.
+- Choose when to attack closeouts.
+- Understand spacing.
+- Rotate defensively.
+- Box out instead of chasing the ball.
+- Avoid unnecessary fouls.
+- Recognize late-clock situations.
+The engine should model these decisions at a reasonable level of detail.
+11.3 Player mistakes should be contextual
+A rookie with limited experience may miss a rotation. A veteran may recognize the same action. A low-IQ player should not automatically make bad decisions every possession; ratings should affect probability, not create caricatures.
+11.4 Role fit and system fit
+A player's value should depend on how well their skills fit the team's system and teammates.
+
+Show the difference between:
+- Individual overall.
+- Current form.
+- Role fit.
+- Scheme fit.
+- Lineup fit.
+- Team value.
+A high-overall player can be a poor fit in a particular lineup, and a lower-overall specialist can improve a team's balance.
+12. A REALISTIC PLAYER-MARKET AND REPUTATION SYSTEM
+Create a unified player reputation model that follows the athlete through their career.
+
+Do not make reputation identical to overall rating or popularity.
+12.1 Separate reputation dimensions
+Track:
+- Basketball reputation.
+- Recruiting reputation.
+- Professional reputation.
+- Coach trust.
+- Teammate trust.
+- Fan popularity.
+- Media visibility.
+- Leadership reputation.
+- Reliability.
+- Marketability.
+- International reputation.
+A player may be respected by coaches but not famous. A player may be popular but not yet proven. A player may be a high-level international player without being widely known in the United States.
+12.2 Reputation consequences
+Reputation should influence, but never guarantee:
+- Recruiting interest.
+- Playing opportunities.
+- Invitations to showcases.
+- National-team attention.
+- Contract interest.
+- Endorsement interest.
+- Media attention.
+- Fan voting.
+- Veteran leadership roles.
+Do not let popularity override basketball ability in the simulation engine.
+12.3 Reputation decay and recovery
+Reputation changes over time. Strong performance, reliability, leadership, and meaningful achievements can build it. Inconsistent availability, poor performance, or public controversies may affect different dimensions differently.
+
+Do not create arbitrary scandals or personal-life drama to force negative events.
+13. THE WORLD SHOULD REMEMBER: RIVALRIES, MATCHUPS, AND HISTORY
+Create a persistent Basketball Memory Engine that remembers meaningful interactions across seasons.
+13.1 Player rivalries
+A rivalry may emerge from:
+- Repeated playoff matchups.
+- High-stakes tournament games.
+- Award races.
+- Draft-class comparisons.
+- Frequent head-to-head matchups.
+- Memorable game-winning plays.
+- Similar playing roles or historical comparisons.
+Rivalries should be rare enough to feel meaningful. Do not label every opponent a rival.
+
+Track:
+- Head-to-head record.
+- Key matchups.
+- Recent results.
+- Shared awards races.
+- Playoff history.
+- Memorable performances.
+- Rivalry intensity.
+13.2 Team rivalries
+Track historical rivalries and allow simulated rivalries to form when repeated meaningful games create a history.
+
+A rivalry may influence atmosphere, media attention, fan interest, and game pressure, but should not create unrealistic attribute boosts.
+13.3 Matchup memory
+The simulation engine should remember recurring matchup patterns where appropriate.
+
+Examples:
+- A defender who consistently limits a particular scorer.
+- A center who struggles against stretch bigs.
+- A team that repeatedly traps a specific point guard.
+- A player who performs unusually well against a former team.
+Use sufficient sample sizes and avoid treating tiny samples as proof.
+13.4 Historical comparisons
+Compare the user's career to real and simulated players using position, role, era, production, efficiency, awards, and career longevity.
+
+Label comparisons as statistical similarity, not claims that the player is literally equivalent to a real athlete.
+14. MAKE THE MEDIA WORLD SMARTER AND LESS REPETITIVE
+Expand the existing news and media systems into a coherent sports-media ecosystem.
+14.1 Different media voices
+Create distinct fictional media outlets/personas with editorial styles:
+- National basketball desk.
+- College basketball coverage.
+- Local team beat reporter.
+- Draft analyst.
+- Film/tactics analyst.
+- Statistical analyst.
+- Fan/community voice.
+- International basketball correspondent.
+These are fictional in-universe entities unless explicitly sourced as real.
+14.2 Evidence-based headlines
+Each headline must map to an event and have a reason to exist.
+
+Examples:
+- A player enters the starting lineup after a sustained run of strong performances.
+- A lower-seeded team defeats a tournament favorite.
+- A veteran is moved to the bench after a role change.
+- A club signs a player to address a clear roster weakness.
+- A rookie earns a larger role because of injuries and strong play.
+- A player reaches a milestone against a former team.
+Avoid repeating the same "star shines" or "team gets big win" headline every game.
+14.3 Media attention model
+Media coverage should depend on:
+- Competition level.
+- Market size.
+- Team importance.
+- Player reputation.
+- Game significance.
+- Performance magnitude.
+- Rivalry context.
+- Record/milestone significance.
+A strong performance in a small league should receive appropriate local or regional coverage, not automatically national NBA-level attention.
+14.4 Press interactions
+When the existing gameplay supports press interactions, make questions contextual and choices meaningful.
+
+Possible response styles:
+- Humble.
+- Confident.
+- Diplomatic.
+- Direct.
+- Team-focused.
+- Competitive.
+Responses should adjust appropriate reputation dimensions gradually. Do not turn every answer into a major branching story.
+14.5 Social feed simulation
+Create an optional in-universe social feed containing:
+- Official team announcements.
+- Game results.
+- Player milestones.
+- Fan reactions.
+- Media opinions.
+- Transfer/transaction announcements.
+- Award discussions.
+- Rivalry chatter.
+Posts must be generated only from actual world state. Clearly label the feed as simulated. Do not generate defamatory or malicious claims about real people.
+15. GAME PRESENTATION: MAKE EVERY COMPETITION FEEL LIKE ITSELF
+The UI should not present every league as the same generic table with a different logo.
+15.1 Competition identity packs
+Every competition should have a presentation configuration containing:
+- Official identity assets.
+- Color palette.
+- Typography guidance where legally and technically appropriate.
+- Scoreboard layout.
+- Standings layout.
+- Bracket style.
+- News accent.
+- Trophy or championship presentation.
+- Statistical labels.
+- Schedule presentation.
+Use authentic competition identity without copying proprietary broadcast graphics wholesale.
+15.2 Different levels, different atmosphere
+The game should visually and contextually distinguish:
+- High-school gym games.
+- Major college rivalries.
+- Small-college games.
+- Conference tournaments.
+- March Madness.
+- NBA regular season.
+- NBA playoffs.
+- NBA Finals.
+- WNBA games.
+- EuroLeague games.
+- Domestic international league games.
+- National-team tournaments.
+Use the team's actual arena and competition information where verified. Do not invent arena capacity or venue facts.
+15.3 Crowd and atmosphere simulation
+Add a restrained atmosphere model based on:
+- Venue size.
+- Attendance estimate or verified attendance.
+- Team popularity.
+- Rivalry importance.
+- Playoff/tournament stakes.
+- Home-court advantage.
+- Recent team form.
+- Local competition culture.
+Atmosphere can affect presentation and a modest home-court factor, but must not overwhelm player/team quality.
+15.4 Visual game center improvements
+For every simulated game, provide:
+- Team logos and colors.
+- Starting lineups.
+- Player matchup cards.
+- Current score and period.
+- Team fouls and timeouts where relevant.
+- Possession indicator.
+- Shot clock where the competition uses it.
+- Play-by-play timeline.
+- Key moments.
+- Box score.
+- Team comparison.
+- Lineup usage and plus/minus.
+- Final-game recap.
+The visual presentation may be text-first, but should be polished and easy to follow.
+16. THE SIGNATURE MOMENT SYSTEM
+Make memorable moments emerge from the actual simulation and be saved permanently.
+
+Examples:
+- First game-winning shot.
+- First major upset.
+- First tournament elimination.
+- First rivalry victory.
+- First 30-point game.
+- First triple-double.
+- First career-high performance.
+- A historic comeback.
+- A record-breaking performance.
+- A game in which a player returns from injury.
+- A dramatic playoff series win.
+- A championship-clinching performance.
+- A role player delivering a career-defining game.
+- A late-round draft pick becoming a starter.
+- An international player winning a major award.
+16.1 Moment qualification
+Use rules that evaluate significance:
+- Game importance.
+- Score margin and comeback size.
+- Time/period context.
+- Player performance relative to baseline.
+- Historical record impact.
+- Opponent quality.
+- Tournament/series stakes.
+- Career stage.
+Do not label ordinary two-point baskets as signature moments.
+16.2 Save the event context
+Each moment must store:
+- Game ID.
+- Date.
+- Competition.
+- Teams.
+- Player(s) involved.
+- Statistical context.
+- Score context.
+- Event type.
+- Why it was significant.
+- Optional replay/timeline reference.
+16.3 Personal highlight archive
+Create a Highlights & Memories page that lets the user filter moments by:
+- Career season.
+- Team.
+- Competition.
+- Moment type.
+- Player involved.
+- Career chapter.
+Allow users to pin favorite moments and export a career highlight list.
+17. OFF-COURT LIFE SHOULD ADD CONTEXT, NOT TURN THE GAME INTO A SOAP OPERA
+Create a grounded life-management layer that makes a long career feel human without overwhelming the basketball experience.
+17.1 Personal priorities
+Allow the user to choose broad priorities:
+- Basketball development.
+- Education.
+- Family and personal time.
+- Community involvement.
+- Brand building.
+- Financial planning.
+- Recovery and wellbeing.
+These should influence calendar allocation, opportunity choices, and a few relevant outcomes. Do not punish the user for not selecting every activity.
+17.2 Calendar balance
+The weekly planner should help balance:
+- Games.
+- Team practice.
+- Individual training.
+- Recovery.
+- Travel.
+- Academic obligations where applicable.
+- Media appearances.
+- Community events.
+- Personal time.
+Do not require the user to micro-manage every hour. Provide sensible recommended schedules and optional detailed control.
+17.3 Education and post-playing preparation
+For college players, maintain the academic/eligibility systems already created, with realistic workloads and support resources.
+
+For professional players, optionally track financial literacy, career planning, mentorship, coaching education, media training, and post-playing interests.
+17.4 Personal support network
+Track relevant, non-invasive relationships such as:
+- Family support as an optional user-defined profile element.
+- Mentor.
+- Agent.
+- Coach.
+- Teammates.
+- Trainer.
+- Academic advisor.
+- Community contacts.
+Do not invent sensitive details about real athletes. For the created player, let the user control what personal details exist in the game.
+18. A MORE BELIEVABLE PROGRESSION AND CAREER-ARC MODEL
+Part 6 established player development and potential. Part 7 should make progression more realistic over long careers and prevent the entire league from becoming 99 overall.
+18.1 Separate development dimensions
+Track separately:
+- Technical skill.
+- Physical ability.
+- Athleticism.
+- Basketball IQ.
+- Tactical experience.
+- Role mastery.
+- Consistency.
+- Durability.
+- Professional habits.
+- Leadership.
+A player can improve decision-making without gaining speed. A player can lose explosiveness while becoming a better shooter or passer.
+18.2 Age and career-stage curves
+Use position-aware and player-profile-aware career curves.
+
+Do not give every player the same peak age or decline speed.
+
+A player whose game depends heavily on athleticism may age differently from a player whose value comes from shooting, passing, anticipation, and positioning.
+18.3 Development uncertainty
+Potential is probabilistic, not destiny.
+
+Use:
+- Initial potential range.
+- Development environment.
+- Playing time.
+- Coaching quality.
+- Practice quality.
+- Health and availability.
+- Role fit.
+- Work ethic.
+- Age and experience.
+- Individual skill ceilings.
+Prevent every young player from becoming an All-Star through automatic progression.
+18.4 Regression and reinvention
+Allow players to:
+- Lose athleticism.
+- Improve shooting late in a career.
+- Change positions.
+- Become specialists.
+- Adapt to reduced minutes.
+- Develop as leaders.
+- Decline due to age or injury history.
+- Experience temporary slumps.
+- Recover from poor seasons.
+Regression should be gradual and explainable, not a random punishment.
+18.5 Career outcomes distribution
+The simulated player population should contain a believable range:
+- All-time greats.
+- Superstars.
+- All-Stars.
+- High-level starters.
+- Role players.
+- Specialists.
+- Developmental prospects.
+- Fringe professionals.
+- Short-career players.
+- International stars.
+- Coaches and other basketball professionals after retirement.
+Do not generate a league where everyone is a superstar.
+19. THE WORLDWIDE PLAYER AND TEAM NETWORK
+Make the global basketball ecosystem feel connected without forcing every player into the NBA.
+19.1 Player movement map
+Create an optional visual history showing a player's path through:
+- High school.
+- Club circuits.
+- Prep programs.
+- College divisions.
+- Junior college.
+- Academies.
+- G League.
+- NBA/WNBA.
+- International professional leagues.
+- National teams.
+Show seasons, teams, countries, competition levels, and transaction types.
+19.2 Global opportunity graph
+AI players should evaluate opportunities across countries and competitions based on:
+- Skill level.
+- Age.
+- Role availability.
+- Contract opportunity.
+- Development quality.
+- Exposure.
+- Nationality and eligibility.
+- Language/cultural adaptation as a simplified optional factor.
+- Family/personal preferences only when represented in the player's profile.
+Do not assume every international player wants to reach the NBA.
+19.3 Global scouting map
+Show regions producing talent and let users follow prospects across competitions.
+
+Use real-world regional facts only when sourced. For simulated future seasons, generated talent should be marked as generated.
+19.4 Cross-competition player availability
+A player may be part of a domestic club, national team, reserve team, or development program. Model availability and overlapping schedules without duplicating the player's identity or allowing impossible simultaneous appearances.
+20. FRANCHISE, COACHING, AND MyPLAYER MUST SHARE THE SAME WORLD
+Parts 1–6 introduced multiple modes. Part 7 should ensure they are genuinely interconnected.
+20.1 Shared universe state
+A single universe should have one authoritative:
+- Player database.
+- Team database.
+- Competition registry.
+- Schedule and result history.
+- Transaction history.
+- Award history.
+- Player development model.
+- Historical record system.
+Different modes can provide different interfaces and controls, but must not create duplicate universes by accident.
+20.2 Actions in one mode affect other modes
+Examples:
+- Franchise Mode trades a player; the MyPLAYER world sees the updated roster.
+- Coach Mode changes a team's scheme; simulation results and player roles respond.
+- A college manager recruits a generated player; the recruiting database and league history update.
+- A player transfers; the old roster, new roster, schedule, and career history all update.
+- A national-team call-up affects club availability during the relevant window.
+- A player retires; their team roster, records, awards, and Hall of Fame eligibility update.
+20.3 Safe separate save modes
+Allow the user to create independent universes, but make it obvious when an action affects the current save versus a separate sandbox.
+20.4 Shared identity and statistics
+A player must not have one identity in Franchise Mode and another in MyPLAYER. Keep one canonical record and mode-specific views.
+21. REALISM SETTINGS AND PLAYER AGENCY
+Different users want different levels of realism. Add meaningful settings without allowing hidden systems to contradict each other.
+21.1 Preset profiles
+Offer presets such as:
+- Authentic Career.
+- Balanced Simulation.
+- Story-Driven Career.
+- Sandbox.
+- Historical Simulation.
+- Hardcore Front Office.
+- Custom.
+Explain what each preset changes.
+21.2 Individual sliders
+Where useful, expose controls for:
+- Injury frequency.
+- Fatigue impact.
+- Development speed.
+- Aging speed.
+- AI trade frequency.
+- Transfer frequency.
+- Player progression variance.
+- Upset frequency.
+- Home-court impact.
+- Financial difficulty.
+- Academic difficulty.
+- Media/storyline frequency.
+- Simulation detail.
+Use sensible defaults. Avoid providing 100 sliders that the player cannot understand.
+21.3 Attribute sandbox versus competitive realism
+Preserve the original unlimited attribute upgrade concept. Let users choose whether the created player's unlimited upgrades are available in every mode or restricted to a sandbox/commissioner setting.
+
+Never silently change a user's settings. Clearly show when a career has realism restrictions, optional sandbox rules, or altered competition balance.
+21.4 Consequence preview
+Before major choices, summarize likely impacts and uncertainty:
+- Transfer.
+- Declare for draft.
+- Sign contract.
+- Change role.
+- Request trade.
+- Accept a national-team call-up.
+- Change training plan.
+- Retire.
+Do not reveal hidden simulation outcomes as guaranteed facts. Show a range or qualitative assessment when appropriate.
+22. ACCESSIBILITY, QUALITY OF LIFE, AND USABILITY
+Make the experience easier to navigate as the game becomes bigger.
+
+Include:
+- Global player search.
+- Global team search.
+- Competition search.
+- Recently viewed profiles.
+- Favorites/watchlists.
+- Contextual links between player, team, game, competition, and season.
+- Breadcrumb navigation.
+- Compare drawer for two or three players/teams.
+- Customizable dashboard widgets.
+- Keyboard navigation.
+- Clear focus states.
+- Screen-reader labels for interactive controls.
+- Text-size options.
+- Color-contrast options.
+- Reduced-motion option.
+- Tooltips explaining basketball metrics.
+- Table column customization.
+- Filter presets.
+- Exportable statistics.
+Provide a Basketball Encyclopedia that explains:
+- Statistical metrics.
+- Competition formats.
+- Awards.
+- Positions and roles.
+- Contracts and roster statuses.
+- Eligibility rules.
+- International competition structures.
+- Simulation settings.
+Use the exact ruleset and season relevant to the current universe.
+23. TECHNICAL QUALITY: PERFORMANCE, DATA INTEGRITY, AND LONG-TERM STABILITY
+23.1 Browser performance
+The project runs in a browser and may contain tens of thousands of records. Optimize accordingly:
+- Virtualize long roster tables.
+- Paginate large histories.
+- Lazy-load images.
+- Cache data and assets.
+- Use indexes for player/team/competition lookups.
+- Avoid recalculating whole leagues after every UI interaction.
+- Use background workers for heavy non-UI tasks where supported.
+- Keep game simulation deterministic when a seed is provided.
+- Show progress during large batch simulations or data imports.
+- Allow cancellation safely where feasible.
+23.2 Deterministic debugging
+Every simulated game should be reproducible when the same game state and random seed are used.
+
+Store a simulation seed or equivalent replay metadata for key games. This is useful for debugging, auditing, and reproducing unusual outcomes.
+23.3 Transactional updates
+Roster changes, trades, transfers, drafts, and retirements must update all related records atomically or through a recoverable transaction.
+
+Avoid situations where a player is on two teams in the same competition at the same time without a valid registration explanation.
+23.4 Data validation rules
+Validate:
+- Player IDs are unique.
+- Team IDs are unique.
+- Competition IDs are unique.
+- Season IDs are valid.
+- Roster membership references valid entities.
+- Effective dates do not conflict impossibly.
+- Player statistics refer to valid player/game/team records.
+- Game participants belong to the correct competition.
+- Logo paths or URLs resolve.
+- Save schema versions are supported.
+23.5 Error handling
+When a logo fails to load, show a branded fallback. When a roster source is unavailable, show the last verified snapshot and its date. When an import fails, preserve the prior data. When a save migration fails, recover from backup.
+
+Do not silently drop records or return an empty roster without explanation.
+23.6 Test coverage
+Add unit, integration, and end-to-end tests for the new systems and all critical existing systems touched by this expansion.
+24. DEVELOPMENT PLAN — THIS IS A LARGE PROJECT; COMPLETE IT IN PHASES
+Do not attempt to implement everything in one uncontrolled change. Create a persistent execution plan, complete a phase, validate it, and proceed.
+Phase 0 — Full existing-project audit
+- Inspect the repository and actual application architecture.
+- Inventory every feature from Parts 1–6.
+- Inspect existing league, team, player, roster, and logo datasets.
+- Identify incomplete leagues and missing assets.
+- Identify duplicate player records.
+- Identify stale season data.
+- Identify broken screens and unused code.
+- Record the current save schema and create backups.
+- Produce a gap report.
+Exit gate: The project architecture and data gaps are documented. No existing save or feature is damaged.
+Phase 1 — Unified data model and season snapshot
+- Establish or refine canonical IDs.
+- Normalize players, teams, competitions, seasons, and roster memberships.
+- Add source provenance.
+- Add roster completeness states.
+- Add logo asset metadata.
+- Define the initial real-world snapshot date.
+- Create migration scripts.
+Exit gate: Every existing data record can be mapped safely into the canonical model, or explicitly queued for review.
+Phase 2 — Competition registry and expected team lists
+- Enumerate every active competition already represented.
+- Verify active teams for the selected snapshot.
+- Create the expected-team manifest per competition.
+- Add team and competition status checks.
+- Identify missing team records.
+Exit gate: The game can show the expected team list and current data coverage per competition.
+Phase 3 — NBA, WNBA, and G League roster completion
+- Verify all active teams.
+- Capture every official published roster member.
+- Verify two-way, reserve, inactive, and other statuses.
+- Complete official logos.
+- Resolve duplicate players.
+- Validate player-team-season relationships.
+Exit gate: Each competition has a complete coverage report and documented exceptions.
+Phase 4 — NCAA and other college roster completion
+- Complete men's and women's competitions already in scope.
+- Cover every supported division and association.
+- Capture full published rosters for each included team.
+- Verify school identities and logos.
+- Resolve transfers and season-specific affiliations.
+Exit gate: No college program is marked complete without matching its official published roster.
+Phase 5 — International competition roster completion
+- Work by league and country.
+- Verify active clubs.
+- Capture first-team rosters.
+- Separate reserve and youth sides.
+- Verify official club logos and competition marks.
+- Track foreign-player and registration status when published.
+- Document sources and data limitations.
+Exit gate: All supported international competitions have a team-by-team completion report.
+Phase 6 — High-school, prep, grassroots, and academy completion
+- Work through the high-school programs already in scope.
+- Verify school identities and varsity team rosters.
+- Separate school, club, academy, and prep teams.
+- Complete available logos.
+- Track graduating class and season membership.
+- Avoid mixing age groups or competition levels.
+Exit gate: Every included program has a valid identity and an honest roster completeness status.
+Phase 7 — National-team and historical roster reconciliation
+- Verify active national-team datasets already in scope.
+- Verify historical season and era rosters.
+- Distinguish real historical lineups from generated all-time/custom teams.
+- Ensure historical assets match the era.
+Exit gate: Historical and national-team records are not mixed into current-season rosters.
+Phase 8 — Asset completion and verification
+- Download/store permitted official assets.
+- Normalize image dimensions only when needed.
+- Validate file formats and transparency.
+- Complete primary-logo coverage.
+- Verify every UI reference.
+- Generate missing-asset reports.
+Exit gate: Every active real-world team has a working verified primary logo or a documented, clearly labelled exception.
+Phase 9 — Roster Completion Studio
+- Build the dashboard.
+- Build team-level roster audits.
+- Build source comparison tools.
+- Add discrepancy queues.
+- Add safe import and rollback.
+- Add exportable coverage reports.
+Exit gate: Developers can see and repair all remaining data gaps without manually searching every JSON file.
+Phase 10 — Immutable baseline and mutable universe separation
+- Preserve baseline snapshots.
+- Ensure simulated transactions affect only the active universe.
+- Add snapshot selection and metadata.
+- Test independent saves.
+Exit gate: One alternate universe cannot corrupt the verified baseline or another career save.
+Phase 11 — Career Documentary and Basketball Memory Engine
+- Add career chapters.
+- Add evidence-backed signature moments.
+- Add season reviews.
+- Add career documentary export.
+- Add matchup/rivalry memory.
+- Add timeline navigation.
+Exit gate: All story and memory outputs are generated from actual saved career events.
+Phase 12 — Player identity DNA and role mastery
+- Add player identity cards.
+- Add signature strengths and weaknesses.
+- Add tendency tracking.
+- Add tactical role mastery.
+- Add role-fit analysis.
+Exit gate: Player identity affects and reflects the simulation without duplicating or overriding core attributes.
+Phase 13 — Media and atmosphere improvements
+- Add distinct fictional media voices.
+- Add evidence-based headlines.
+- Add media attention logic.
+- Add contextual press interactions.
+- Add competition-specific presentation.
+- Add crowd/venue atmosphere.
+Exit gate: Media and presentation respond to real events and appropriate competition context.
+Phase 14 — Long-career progression calibration
+- Add role-aware aging and decline.
+- Calibrate career outcomes distribution.
+- Add reinvention and skill adaptation.
+- Validate AI player career arcs.
+Exit gate: Multi-decade simulations produce varied, believable player careers without runaway overall inflation.
+Phase 15 — Cross-mode integration
+- Connect MyPLAYER, Franchise, Manager, Coach, and global competition modes.
+- Verify one shared identity per real/simulated player.
+- Verify transfers, trades, call-ups, retirements, and coaching changes.
+Exit gate: Actions in one mode correctly affect the same shared universe.
+Phase 16 — Accessibility and quality-of-life improvements
+- Global search.
+- Player/team favorites.
+- Comparison tools.
+- Basketball encyclopedia.
+- Keyboard/screen-reader improvements.
+- Reduced motion and scaling options.
+Exit gate: Large datasets remain navigable and accessible.
+Phase 17 — Full data and gameplay validation
+Run the complete validation suite described below. Fix all critical issues before proceeding.
+Phase 18 — Final integration, documentation, and release
+- Update README and data documentation.
+- Document each competition's coverage.
+- Document data snapshot dates.
+- Document remaining unavailable public data.
+- Document asset licenses/attribution notes.
+- Document save migration.
+- Create a release changelog.
+- Verify a clean production browser build.
+Exit gate: The project builds, launches, loads existing saves, and passes core acceptance tests.
+25. REQUIRED VALIDATION AND ACCEPTANCE TESTS
+Do not call Part 7 complete based on visual appearance alone.
+25.1 Real-world roster validation
+For every supported competition:
+- Expected active teams are enumerated.
+- Every team has a canonical ID.
+- Every team has the correct competition membership.
+- Every team has a current-season roster record.
+- Every published player is captured or appears in an explicit discrepancy report.
+- No duplicate player identities remain unresolved without a review flag.
+- Roster status is recorded where published.
+- Missing fields are explicitly unknown/unpublished rather than guessed.
+- Sources and dates are retained.
+25.2 Logo validation
+- Every real team has a verified primary logo or documented exception.
+- Logo assets load locally or from approved sources.
+- No broken image references remain unnoticed.
+- No fake/generated marks are labelled as real.
+- Dark/light backgrounds are tested.
+- Logos preserve aspect ratio.
+- Attribution and usage notes are retained.
+25.3 Identity validation
+- One real player has one canonical ID across the database.
+- Transfers do not duplicate players.
+- Historical team memberships remain intact.
+- Same-name players are not incorrectly merged.
+- Player profiles and team rosters link correctly.
+25.4 Baseline/universe isolation tests
+- Simulated trades do not modify baseline rosters.
+- Simulated free agency does not modify baseline rosters.
+- Simulated transfers do not rewrite real-world source snapshots.
+- Alternate universes remain isolated.
+- Loading one career cannot mutate another save.
+25.5 Career documentary tests
+- Milestones reference real game/event IDs.
+- Career chapters have a factual basis.
+- Season reviews match saved statistics.
+- Highlights can be opened from the original game.
+- Exported reports preserve correct season/team history.
+25.6 Player identity and progression tests
+- Tendencies remain within valid ranges.
+- Small samples do not cause extreme permanent changes.
+- Role mastery has a measurable but bounded effect.
+- Attribute ratings remain distinct from form and reputation.
+- Player archetypes can evolve without corrupting the base player.
+- Aging and regression are gradual and profile-dependent.
+25.7 Cross-mode integration tests
+- Trades update rosters and contracts.
+- Transfers update team membership and history.
+- Drafting assigns players correctly.
+- Retirements remove players from active rotations.
+- Coaching changes update team strategy.
+- MyPLAYER and Franchise Mode read the same player identity.
+25.8 Performance tests
+Test with:
+- Full supported roster datasets.
+- Large player search results.
+- Long career histories.
+- Multiple universe saves.
+- Large logo/image libraries.
+- Full league season simulation.
+The UI must remain responsive on an ordinary Windows laptop and modern desktop browser.
+26. REQUIRED FINAL DELIVERABLES
+Do not deliver only a plan. Implement the systems and provide the following artifacts in the project:
+1. Updated browser-based application source.
+2. Unified real-world player/team/competition data model.
+3. Competition registry for every supported league.
+4. Season-aware real-world roster datasets.
+5. Verified primary logo assets for every supported active team, or documented exceptions.
+6. Source/provenance records.
+7. Roster completion manifest.
+8. Logo completion manifest.
+9. Roster Completion Studio.
+10. Immutable baseline snapshot system.
+11. Mutable universe separation.
+12. Career Documentary System.
+13. Basketball Memory Engine.
+14. Player Identity DNA and Role Mastery systems.
+15. Evidence-based media and signature moments.
+16. Competition-specific presentation upgrades.
+17. Save migration and backup support.
+18. Automated tests and validation reports.
+19. Updated README and data documentation.
+20. Final implementation report.
+The final report must state:
+- Which competitions were fully audited.
+- Number of expected teams by competition.
+- Number of teams represented.
+- Number of rosters verified complete.
+- Number of partial rosters.
+- Number of teams without a publicly verifiable roster.
+- Number of verified players imported.
+- Number of unresolved duplicate candidates.
+- Number of verified primary logos.
+- Number of teams with missing/unusable logo assets.
+- Data snapshot date for each competition.
+- Tests run and their results.
+- Features newly implemented.
+- Features still incomplete.
+- Known limitations.
+Do not report 100% completion unless the underlying team-by-team and roster-by-roster validation supports it.
+27. FINAL PRODUCT VISION — WHAT SHOULD MAKE THIS GAME SPECIAL
+The finished project should have a combination of qualities rarely found together in a browser-based basketball simulator:
+- The factual depth of a serious basketball database.
+- The player progression and emotional investment of a career mode.
+- The team-building depth of a franchise simulator.
+- The global breadth of an international basketball database.
+- The statistical credibility of a basketball analytics tool.
+- The historical continuity of a sports almanac.
+- The moment-to-moment excitement of a broadcast-style game center.
+- The freedom of a modifiable sandbox.
+But its defining characteristic should be continuity.
+
+A high-school player should remain the same person when they enter college. A college player should remain the same person when they transfer. An international prospect should remain the same person when they join a G League team or get drafted. A player should not disappear from history when their career ends. A coach should remember the players they developed. A franchise should remember its draft mistakes and championship teams. A fanbase should remember rivalries. A record should remain attached to the game in which it was achieved.
+
+The world should have memory.
+
+The database should have integrity.
+
+The simulation should have consequences.
+
+The presentation should make important moments feel important.
+
+The user's story should emerge from the actual career they build, not from a sequence of forced cutscenes.
+
+Most importantly: finish the real-world data. Every active team in every supported league needs to be audited. Every available official roster member needs to be represented. Every team's real primary logo needs to be found and integrated when a legitimate usable asset is available. Missing or unavailable information must be documented, never hidden behind invented data.
+
+Do not settle for a game where the Lakers and Duke have full rosters while smaller colleges, international clubs, women's teams, and less-famous leagues remain empty. Complete the declared scope methodically and show the evidence of completion.
+
+Build a basketball universe that is authentic before simulation, believable during simulation, and memorable after every season.
+
+Part 7 is successful only when the user can trust the basketball world, recognize the players and teams, follow a coherent career, and look back at a history that feels genuinely earned.

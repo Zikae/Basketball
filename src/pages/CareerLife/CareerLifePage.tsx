@@ -4,24 +4,38 @@ import {
   Briefcase,
   Calendar,
   CheckCircle2,
+  Download,
   Dumbbell,
+  Film,
   Flame,
   GraduationCap,
   HeartHandshake,
   MessageSquare,
+  Newspaper,
+  Pin,
   Sparkles,
+  Swords,
   Target,
   Users,
 } from 'lucide-react';
-import { CareerState, TrainingFocus } from '../../types/basketball';
+import { CareerState, PersonalPriorityId, TrainingFocus } from '../../types/basketball';
 import {
   CoachConversationTopic,
   ensureCareerLife,
   TeammateInteractionType,
   WeeklyActivityType,
 } from '../../engine/career/careerLifeEngine';
+import {
+  buildBasketballMemory,
+  buildEvidenceMediaFeed,
+  computeMultidimensionalReputation,
+  deriveCareerChapters,
+  exportCareerDocumentaryMarkdown,
+  extractSignatureMoments,
+  PERSONAL_PRIORITIES,
+} from '../../engine/career/documentaryEngine';
 
-type LifeTab = 'weekly' | 'locker' | 'offcourt' | 'storylines';
+type LifeTab = 'weekly' | 'locker' | 'offcourt' | 'storylines' | 'documentary' | 'rivalries' | 'media';
 
 interface CareerLifePageProps {
   state: CareerState;
@@ -31,6 +45,7 @@ interface CareerLifePageProps {
   onTeammateInteract: (personId: string, action: TeammateInteractionType) => string;
   onResolveStoryline: (storylineId: string, choiceId: string) => string;
   onSignBrandDeal: (dealId: string) => { message: string; signed: boolean };
+  onSetPersonalPriority?: (priority: PersonalPriorityId) => void;
 }
 
 const TRAINING_FOCUSES: TrainingFocus[] = [
@@ -51,16 +66,56 @@ export const CareerLifePage: React.FC<CareerLifePageProps> = ({
   onTeammateInteract,
   onResolveStoryline,
   onSignBrandDeal,
+  onSetPersonalPriority,
 }) => {
   const [tab, setTab] = useState<LifeTab>('weekly');
   const [feedback, setFeedback] = useState<string | null>(null);
   const [coachReply, setCoachReply] = useState<string | null>(null);
+  const [pinnedMomentIds, setPinnedMomentIds] = useState<string[]>([]);
+  const [momentFilter, setMomentFilter] = useState<string>('ALL');
+  const [localPriority, setLocalPriority] = useState<PersonalPriorityId>(
+    state.personalPriorities?.[0] ?? 'Basketball Development',
+  );
 
   const life = useMemo(() => ensureCareerLife(state), [state]);
   const user = state.players[state.myPlayer.playerId];
   const isCollege = user?.league === 'NCAA';
   const activeStorylines = life.storylines.filter((s) => s.status === 'Active');
   const resolvedStorylines = life.storylines.filter((s) => s.status === 'Resolved');
+
+  const chapters = useMemo(() => deriveCareerChapters(state), [state]);
+  const moments = useMemo(
+    () => extractSignatureMoments(state, pinnedMomentIds),
+    [state, pinnedMomentIds],
+  );
+  const filteredMoments = useMemo(
+    () => (momentFilter === 'ALL' ? moments : moments.filter((m) => m.eventType === momentFilter)),
+    [moments, momentFilter],
+  );
+  const { rivalries, seasonReview } = useMemo(() => buildBasketballMemory(state), [state]);
+  const mediaFeed = useMemo(() => buildEvidenceMediaFeed(state), [state]);
+  const reputation11 = useMemo(
+    () => computeMultidimensionalReputation({ ...state, personalPriorities: [localPriority] }),
+    [state, localPriority],
+  );
+
+  const togglePinMoment = (id: string) => {
+    setPinnedMomentIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  };
+
+  const handleExportDocumentary = () => {
+    const md = exportCareerDocumentaryMarkdown(state, pinnedMomentIds);
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `career-documentary-${state.seasonLabel}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setFeedback('Exported Career Documentary & Highlights Archive (.md).');
+  };
 
   const allActivities: {
     id: WeeklyActivityType;
@@ -156,25 +211,28 @@ export const CareerLifePage: React.FC<CareerLifePageProps> = ({
         </div>
 
         {/* Single-row Tab Bar */}
-        <div className="flex flex-nowrap overflow-x-auto gap-2 mt-4 pt-4 border-t border-slate-800/80">
+        <div className="flex flex-wrap items-center gap-1.5 mt-4 pt-4 border-t border-slate-800/80">
           {[
-            { id: 'weekly' as const, label: `Weekly Prep (${life.weeklyActionsRemaining} Left)`, icon: Calendar },
-            { id: 'locker' as const, label: 'Coach & Locker Room', icon: Users },
+            { id: 'weekly' as const, label: `Weekly Prep (${life.weeklyActionsRemaining})`, icon: Calendar },
+            { id: 'locker' as const, label: 'Locker Room', icon: Users },
             {
               id: 'offcourt' as const,
-              label: isCollege ? 'Academics & NIL' : 'Agent & Endorsements',
+              label: isCollege ? 'Academics & NIL' : 'Endorsements',
               icon: isCollege ? GraduationCap : Briefcase,
             },
             {
               id: 'storylines' as const,
-              label: `Storylines & Goals${activeStorylines.length > 0 ? ` (${activeStorylines.length})` : ''}`,
+              label: `Storylines${activeStorylines.length > 0 ? ` (${activeStorylines.length})` : ''}`,
               icon: Flame,
             },
+            { id: 'documentary' as const, label: 'Documentary', icon: Film },
+            { id: 'rivalries' as const, label: `Rivalries (${rivalries.length})`, icon: Swords },
+            { id: 'media' as const, label: 'Media & Reputation', icon: Newspaper },
           ].map(({ id, label, icon: Icon }) => (
             <button
               key={id}
               onClick={() => setTab(id)}
-              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
                 tab === id
                   ? 'bg-amber-500 text-slate-950'
                   : 'bg-[#090B10] text-slate-300 hover:bg-slate-800 border border-slate-800'
@@ -650,6 +708,321 @@ export const CareerLifePage: React.FC<CareerLifePageProps> = ({
                   </div>
                 );
               })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 5: CAREER DOCUMENTARY & HIGHLIGHTS ARCHIVE */}
+      {tab === 'documentary' && (
+        <div className="space-y-5">
+          <div className="bg-[#11151E] border border-slate-800 rounded-xl p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="text-[11px] uppercase tracking-widest text-amber-400 font-bold">
+                  Living Basketball Documentary
+                </div>
+                <h2 className="font-display text-xl font-bold text-white mt-0.5">
+                  Career Chapters &amp; Season Review Package
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={handleExportDocumentary}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 hover:bg-amber-400 whitespace-nowrap shrink-0"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Export Documentary (.md)
+              </button>
+            </div>
+
+            <div className="grid md:grid-cols-3 gap-3">
+              {chapters.map((ch) => (
+                <div
+                  key={ch.id}
+                  className="bg-[#090B10] border border-slate-800 rounded-xl p-4 space-y-2"
+                >
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-mono text-amber-400 font-bold">
+                      CHAPTER {ch.chapterNumber}
+                    </span>
+                    <span
+                      className={`font-mono text-[10px] font-bold ${
+                        ch.status === 'ACTIVE' ? 'text-emerald-400' : 'text-slate-400'
+                      }`}
+                    >
+                      {ch.status}
+                    </span>
+                  </div>
+                  <div className="text-sm font-bold text-white">{ch.title}</div>
+                  <div className="text-[11px] text-slate-400">{ch.eraLabel}</div>
+                  <p className="text-xs text-slate-300 leading-relaxed">{ch.summary}</p>
+                  <div className="pt-2 border-t border-slate-800 font-mono text-[11px] text-amber-300 tabular-nums">
+                    {ch.keyStatsLine}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="bg-[#090B10] border border-slate-800 rounded-xl p-4 grid sm:grid-cols-3 gap-3 text-xs">
+              <div>
+                <div className="text-[10px] uppercase text-slate-400">Season Line ({seasonReview.seasonLabel})</div>
+                <div className="font-mono tabular-nums text-white font-bold mt-1">{seasonReview.statLine}</div>
+              </div>
+              <div>
+                <div className="text-[10px] uppercase text-slate-400">Best Verified Game</div>
+                <div className="text-amber-300 font-semibold mt-1">{seasonReview.bestGameSummary}</div>
+              </div>
+              <div>
+                <div className="text-[10px] uppercase text-slate-400">Documentary Takeaway</div>
+                <div className="text-slate-300 mt-1 leading-relaxed">{seasonReview.headlineTakeaway}</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-[#11151E] border border-slate-800 rounded-xl p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-display text-base font-bold uppercase tracking-wider text-white">
+                Evidence-Backed Signature Moments ({filteredMoments.length})
+              </h3>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {['ALL', 'FORTY_POINT_GAME', 'THIRTY_POINT_GAME', 'GAME_WINNER', 'TRIPLE_DOUBLE', 'BREAKOUT_PERFORMANCE'].map(
+                  (cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setMomentFilter(cat)}
+                      className={`px-2.5 py-1 rounded text-[11px] font-semibold ${
+                        momentFilter === cat
+                          ? 'bg-amber-500 text-slate-950'
+                          : 'bg-[#090B10] text-slate-400 border border-slate-800'
+                      }`}
+                    >
+                      {cat.replace(/_/g, ' ')}
+                    </button>
+                  ),
+                )}
+              </div>
+            </div>
+
+            {filteredMoments.length === 0 ? (
+              <p className="text-xs text-slate-400">
+                Play games in your career to automatically record verified Signature Moments linked to real box scores.
+              </p>
+            ) : (
+              <div className="grid md:grid-cols-2 gap-3">
+                {filteredMoments.slice(0, 12).map((m) => (
+                  <div
+                    key={m.id}
+                    className={`p-4 rounded-xl border ${
+                      m.pinned
+                        ? 'bg-amber-500/10 border-amber-500/40'
+                        : 'bg-[#090B10] border-slate-800'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="text-[10px] font-mono uppercase text-amber-400">
+                          {m.date} · {m.scoreContext} · Game {m.gameId}
+                        </div>
+                        <div className="text-sm font-bold text-white mt-0.5">{m.title}</div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => togglePinMoment(m.id)}
+                        className={`p-1.5 rounded border text-xs ${
+                          m.pinned
+                            ? 'border-amber-500 text-amber-400'
+                            : 'border-slate-700 text-slate-400 hover:text-white'
+                        }`}
+                        title={m.pinned ? 'Unpin Moment' : 'Pin to Documentary'}
+                      >
+                        <Pin className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <div className="font-mono text-[11px] text-emerald-400 mt-1.5 tabular-nums">
+                      {m.statContext}
+                    </div>
+                    <p className="text-xs text-slate-300 mt-1.5">{m.significanceReason}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 6: RIVALRIES, MATCHUP MEMORY & PERSONAL PRIORITIES */}
+      {tab === 'rivalries' && (
+        <div className="grid lg:grid-cols-12 gap-5">
+          <div className="lg:col-span-7 bg-[#11151E] border border-slate-800 rounded-xl p-5 space-y-4">
+            <div>
+              <h2 className="font-display text-base font-bold uppercase tracking-wider text-white">
+                Earned Rivalries &amp; Head-to-Head Matchup Memory
+              </h2>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Rivalries grow organically from repeated head-to-head games, close margins, and verified box scores.
+              </p>
+            </div>
+            {rivalries.length === 0 ? (
+              <p className="text-xs text-slate-400 py-6">
+                No completed head-to-head matchups logged yet. Play games to build player &amp; franchise rivalry history.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {rivalries.map((r) => (
+                  <div
+                    key={r.id}
+                    className="p-4 rounded-xl bg-[#090B10] border border-slate-800 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <div className="text-sm font-bold text-white">
+                          vs {r.opponentName}{' '}
+                          <span className="font-mono text-xs text-amber-400">{r.opponentTeamName}</span>
+                        </div>
+                        <div className="text-[11px] text-slate-400">
+                          Last Meeting: {r.lastMeetingDate} · {r.gamesFaced} Game(s)
+                        </div>
+                      </div>
+                      <div className="text-right font-mono tabular-nums">
+                        <div className="text-sm font-bold text-white">
+                          {r.userWins}–{r.opponentWins}
+                        </div>
+                        <div className="text-[10px] text-amber-400">Intensity {r.intensity}/99</div>
+                      </div>
+                    </div>
+                    {r.memorableHeadline && (
+                      <div className="text-[11px] font-mono tabular-nums text-emerald-400">
+                        {r.memorableHeadline}
+                      </div>
+                    )}
+                    <p className="text-xs text-slate-400">{r.reason}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="lg:col-span-5 bg-[#11151E] border border-slate-800 rounded-xl p-5 space-y-3">
+            <div>
+              <h2 className="font-display text-base font-bold uppercase tracking-wider text-white">
+                Personal Priorities &amp; Calendar Balance
+              </h2>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Choose your off-court priority to shape skill progression, fatigue recovery, and reputation trajectory.
+              </p>
+            </div>
+            <div className="space-y-2.5">
+              {PERSONAL_PRIORITIES.map((opt) => {
+                const active = localPriority === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      setLocalPriority(opt.id);
+                      onSetPersonalPriority?.(opt.id);
+                      setFeedback(`Personal Priority updated to ${opt.label}.`);
+                    }}
+                    className={`w-full text-left p-3.5 rounded-xl border transition-colors ${
+                      active
+                        ? 'bg-amber-500/15 border-amber-500/60'
+                        : 'bg-[#090B10] border-slate-800 hover:border-slate-700'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-white">{opt.label}</span>
+                      {active && (
+                        <span className="font-mono text-[10px] font-bold text-amber-400">ACTIVE</span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-slate-400 mt-1">{opt.tagline}</p>
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-[10px] font-mono">
+                      <span className="text-emerald-400">{opt.skillFocus}</span>
+                      <span className="text-slate-400">{opt.fatigueImpact}</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 7: EVIDENCE-BASED MEDIA & 11-AXIS REPUTATION */}
+      {tab === 'media' && (
+        <div className="grid lg:grid-cols-12 gap-5">
+          <div className="lg:col-span-7 bg-[#11151E] border border-slate-800 rounded-xl p-5 space-y-4">
+            <div>
+              <h2 className="font-display text-base font-bold uppercase tracking-wider text-white">
+                Evidence-Based Basketball Media &amp; Simulated Social Feed
+              </h2>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Every media column and simulated fan reaction cites real played statistics or current roster snapshots.
+              </p>
+            </div>
+            <div className="space-y-3">
+              {mediaFeed.map((story) => (
+                <div
+                  key={story.id}
+                  className={`p-4 rounded-xl border space-y-1.5 ${
+                    story.isSimulatedSocial
+                      ? 'bg-sky-500/5 border-sky-500/30'
+                      : 'bg-[#090B10] border-slate-800'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="font-semibold text-amber-400">
+                      {story.voiceName} · {story.outlet} ({story.voicePersona})
+                    </span>
+                    <span className="font-mono text-[10px] text-slate-400">{story.evidenceTag}</span>
+                  </div>
+                  <div className="text-sm font-bold text-white">{story.headline}</div>
+                  <p className="text-xs text-slate-300 leading-relaxed">{story.body}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 bg-[#11151E] border border-slate-800 rounded-xl p-5 space-y-3">
+            <div>
+              <h2 className="font-display text-base font-bold uppercase tracking-wider text-white">
+                11-Dimension Reputation Ledger
+              </h2>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Separate reputation pillars evaluated independently across locker room, front office, scouts, and fans.
+              </p>
+            </div>
+            <div className="space-y-2.5">
+              {(
+                [
+                  ['Basketball Reputation', reputation11.basketballRep],
+                  ['Recruiting Reputation', reputation11.recruitingRep],
+                  ['Pro League Credibility', reputation11.proRep],
+                  ['Coach Trust', reputation11.coachTrust],
+                  ['Teammate Trust', reputation11.teammateTrust],
+                  ['Fan Popularity', reputation11.fanPopularity],
+                  ['Media Visibility', reputation11.mediaVisibility],
+                  ['Leadership Reputation', reputation11.leadershipRep],
+                  ['Reliability & Durability', reputation11.reliability],
+                  ['Marketability', reputation11.marketability],
+                  ['International Standing', reputation11.internationalRep],
+                ] as [string, number][]
+              ).map(([label, val]) => (
+                <div key={label} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-slate-300">{label}</span>
+                    <span className="font-mono tabular-nums font-bold text-amber-400">{val}</span>
+                  </div>
+                  <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-amber-500"
+                      style={{ width: `${val}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         </div>

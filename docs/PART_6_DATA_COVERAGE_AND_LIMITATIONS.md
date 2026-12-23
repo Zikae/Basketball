@@ -1,0 +1,23 @@
+# Court Legacy — Part 6 Data Coverage & Known Limitations
+
+## 1. Provenance Classification Discipline
+All Part 6 entities explicitly distinguish between:
+- `verified_real_world`: Active real-world organizations, circuits, affiliations, and governing-body frameworks (e.g., 31 active NBA G League teams and their NBA affiliates, verified NCAA D2/D3/NAIA/NJCAA/CCCAA flagship programs, verified prep academies, verified international club youth academies, and active grassroots circuits).
+- `estimated_reconstructed`: Simulation-derived player attributes, tactical tendencies, scouting uncertainty bands, and simplified CBA/NCAA/NJCAA transfer/two-way rule models.
+- `generated_simulation`: Procedural players, regional travel clubs, simulated box scores, event evaluations, and fictional post-playing staff transitions.
+
+## 2. Part 6 Data Coverage Summary
+| Ecosystem | Coverage Status | Verified Organizations Included | Roster & Stats Provenance | Known Gaps & Notes |
+|---|---|---|---|---|
+| **NBA G League (2025–26)** | Verified Complete (Team & Affiliate Registry) | All 30 NBA-affiliated G League teams + Mexico City Capitanes (31 active clubs) | Simulated/estimated rosters (`G_LEAGUE_SIM_OVR`) with verified NBA affiliate links | Live daily two-way call-up logs and exhibit-10 waiver wire feeds are modeled via a transparent, documented simplified ruleset (50-game active cap, 3 two-way slots). |
+| **NBA Summer League** | Verified Partial (Format & Flagship Teams) | Las Vegas Summer League 4×10m (10-foul) format across NBA summer squads | Simulated summer rosters with separate Summer League stat lines | California Classic & Salt Lake City mini-slates are abstracted into the unified Summer League window. |
+| **Grassroots & Amateur Circuits** | Verified Partial (Active Circuits & Flagship Programs) | Nike EYBL, Adidas 3SSB, Under Armour Association, Girls EYBL + 12 verified flagship programs & regional travel clubs | Simulated youth rosters explicitly tagged `generated_simulation` | Full multi-thousand-team national AAU directory is not statically bundled; regional clubs are generated cleanly on demand with explicit fictional tags. |
+| **Prep & Postgraduate Programs** | Verified Partial (National Flagships) | 8 verified national prep/academy programs (Montverde, IMG, Brewster, Oak Hill, Link, Sunrise Christian, Overtime/Academy models) | Simulated prep rosters; PG eligibility flagged only on programs offering postgraduate years | Local independent day prep schools outside the curated tier use procedural regional entries. |
+| **JUCO (NJCAA & CCCAA)** | Verified Partial (Flagship Programs) | 8 verified Men's & Women's JUCO programs (Hutchinson, South Plains, NW Florida State, Chipola, Indian Hills, Fullerton, Salt Lake, Trinity Valley) | Simulated rosters (`JUCO_SIM_OVR`); NJCAA 2-year eligibility tracked | Full ~400+ NJCAA/CCCAA national membership is represented via flagship conferences rather than claiming complete census coverage. |
+| **NCAA D2, NCAA D3 & NAIA** | Verified Partial (Flagship Programs) | 18 verified programs across NCAA D2, NCAA D3 (0 athletic scholarships enforced), and NAIA (Men's & Women's) | Simulated rosters with authentic level-specific scholarship, depth, and travel rules | Full ~1,000+ lower-division national membership is clearly labeled `Verified Partial` in the in-app Data Coverage Registry. |
+| **International Youth Academies & Reserves** | Verified Partial (Verified Real Pipelines) | Real Madrid Cantera, FC Barcelona B, Mega Basket, ASVEL Espoirs, INSEP Paris, NBL Next Stars, Bourges/Fenerbahçe Women's Youth | Connected directly to senior club pipelines with FIBA registration checks | Transfer fees and buyout figures are never fabricated for real athletes; contract estimates are clearly marked. |
+| **Women's Player Pathways** | Verified Partial | Girls EYBL/GUAA, Women's Prep/JUCO/D2/D3/NAIA, NCAAW D1, EuroLeague Women/WNBL, WNBA Draft/Camp/Training Roster | Strictly isolated women's rulesets (4×10m, 12-player WNBA active roster, separate awards/records) | WNBA CBA roster expansion adjustments are modeled with transparent configuration constants. |
+
+## 3. Known Simplifications
+- **CBA / Transfer Rules**: Two-way active-game limits (50 games), 10-day windows, NCAA/NJCAA/D3 scholarship rules (D3 = zero athletic scholarships), and FIBA registration windows are modeled using transparent, season-configurable ruleset constants rather than full legal text parsers.
+- **Logos**: Real organizations use authentic team colors and verified official abbreviations/emblems without fabricating fake official trademarked image files; custom/fictional clubs use branded vector fallbacks clearly marked as placeholders.

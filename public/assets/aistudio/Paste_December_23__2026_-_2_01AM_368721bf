@@ -1,0 +1,1845 @@
+BASKETBALL MyPLAYER — PART 6
+THE COMPLETE PLAYER PATHWAYS & DEVELOPMENT ECOSYSTEM
+MASTER EXPANSION PROMPT — GRASSROOTS BASKETBALL, AMATEUR COMPETITIONS, PLAYER DEVELOPMENT, TALENT DISCOVERY, ALTERNATIVE ROUTES TO THE PROS, AND A LIVING GLOBAL PLAYER PIPELINE
+Project: Existing Basketball MyPLAYER browser-based basketball simulation platform
+Expansion: Part 6 — Player Pathways & Development Ecosystem
+Relationship to previous parts: This is an additive expansion to Parts 1–5. It is not a replacement, rewrite, or permission to remove existing systems.
+0. THE ASSIGNMENT
+You are continuing development of an already implemented, large-scale browser-based basketball simulation project. The existing project includes a MyPLAYER career, NCAA and NBA environments, high-school and international basketball coverage, Franchise/Manager Mode, and a broader living basketball universe.
+
+Your job in Part 6 is to add the missing connective tissue between those environments: the complete journey through which basketball players are discovered, developed, evaluated, recruited, transferred, signed, promoted, released, overlooked, rediscovered, and eventually remembered.
+
+Do not treat basketball as a simple sequence of high school → NCAA Division I → NBA. Real player careers follow many different routes. Some players attend prep schools, play junior college, transfer between college programs, play in lower college divisions, join a professional academy, enter a domestic league, compete in the G League, sign a two-way contract, spend time overseas, play in Summer League, go undrafted, or develop slowly before receiving a professional opportunity.
+
+The game should model those pathways as connected, meaningful systems.
+
+The goal is to make the basketball world feel like a living talent ecosystem in which:
+- A young prospect can be discovered by a local coach and gradually rise through increasingly competitive levels.
+- A highly recruited prospect can disappoint, lose minutes, transfer, and have to rebuild their reputation.
+- An overlooked player can become a late bloomer through real performance and development.
+- A college player can choose between returning to school, transferring, entering the draft, or pursuing another professional route when eligible.
+- An undrafted player can fight for a G League opportunity, attend an NBA training camp, receive a two-way deal, or sign overseas.
+- A professional player can move between a parent club and its affiliate, earn a promotion, be loaned where rules permit, or rebuild their career in another country.
+- AI-controlled players can experience all of these events without the user needing to trigger them manually.
+- Every route feeds into the same persistent player identity, statistics, reputation, scouting history, career timeline, and historical database.
+This part is not another menu expansion. It is a deep simulation-system expansion. Build the underlying data models, AI decision-making, calendar integration, movement rules, player development logic, scouting systems, and interfaces needed to make these pathways work.
+
+The game must continue to run in a modern browser using the existing project's architecture. Do not force a single-file format. Do not replace the established stack merely because a new architecture seems fashionable.
+1. NON-NEGOTIABLE PROJECT INTEGRATION RULES
+1.1 Audit before implementation
+Before writing code, inspect the complete existing codebase and understand the systems already delivered in Parts 1–5.
+
+Identify and document:
+- Existing player, team, school, club, league, and competition schemas.
+- Existing unique player and team ID conventions.
+- Existing player profile and career-history systems.
+- Existing high-school, NCAA, international, NBA, G League, WNBA, national-team, and historical data coverage.
+- Existing recruiting, transfer, scouting, draft, contract, training, badge, progression, and statistics systems.
+- Existing simulation calendar and date-advancement logic.
+- Existing game simulation and box-score structures.
+- Existing save format, IndexedDB/local database structure, migrations, and import/export behavior.
+- Existing franchise and manager systems.
+- Existing UI navigation and design tokens.
+- Existing automated tests and known limitations.
+Create a Part 6 integration audit that maps each proposed system to existing modules. Reuse working systems. Extend them only where the new requirements need more depth.
+
+Do not build a second player database, a second calendar, a duplicate recruiting engine, or an incompatible career-history format. There must be one authoritative player identity and one authoritative set of competition records.
+1.2 Preserve existing features
+The following must remain functional:
+- Existing MyPLAYER career saves.
+- Character creation and unlimited attribute-upgrade settings.
+- College and NBA career progression.
+- College and NBA rosters, ratings, teams, schedules, and statistics.
+- High-school and international basketball data already implemented.
+- Franchise/Manager Mode.
+- Women's basketball and national-team systems where already present.
+- Historical eras and alternate universes.
+- Custom leagues, creation tools, and mod support.
+- Existing career histories, awards, records, and news.
+Do not silently reset existing saves or replace existing data with sample content.
+1.3 Use one identity across the entire basketball world
+A player must keep a permanent internal ID throughout their career. The player's team affiliation, league registration, competition, role, contract, and eligibility may change, but their identity must not.
+
+A player who attends a high school, plays on a club circuit, transfers to a different college, joins the G League, signs overseas, and later reaches the NBA must remain the same player record.
+
+All statistics must be attributed to the correct team, competition, season, and level. A player's high-school points must never accidentally be counted as NBA points. A player who transfers must not lose previous seasons. A player who changes name presentation or jersey number must not become a duplicate record.
+1.4 Browser performance
+The full player ecosystem could contain many thousands of records. Use efficient data loading, indexing, lazy rendering, search, filtering, pagination or virtualization, and cached calculations. Do not load every historical player, every amateur game, and every scouting report into the active UI at once.
+1.5 No pretend data
+Distinguish clearly between:
+- Verified real-world organizations and competition structures.
+- Verified real players and rosters.
+- Verified historical statistics.
+- Estimated player attributes.
+- Simulated statistics generated by this game.
+- Fictional generated players and organizations.
+- User-created or mod-imported content.
+Never label generated content as an actual real roster, actual recruit, actual statistic, or verified transaction. When information is missing, track the gap and label it honestly.
+2. THE GLOBAL PLAYER PATHWAY MAP
+Build a unified Player Pathway Map that visualizes the many ways a player can progress through basketball.
+
+This is a core feature of Part 6.
+
+The map should not be a static infographic. It must be driven by the player's actual career state and available opportunities.
+2.1 Main pathway categories
+Support the following route families, adapting to real eligibility and league rules for the selected season:
+Scholastic and amateur routes
+- Local youth basketball.
+- Middle-school or community basketball, where represented.
+- High-school freshman, junior varsity, and varsity basketball.
+- School-based club programs.
+- Amateur club circuits.
+- Regional and national showcases.
+- Prep schools.
+- Postgraduate prep programs.
+- Basketball academies.
+- Junior college programs.
+- Community-college basketball.
+- NJCAA, CCCAA, and other applicable junior-college structures.
+- NCAA Division I.
+- NCAA Division II.
+- NCAA Division III.
+- NAIA.
+- Other verified national collegiate structures.
+Professional development routes
+- NBA G League.
+- NBA G League affiliate assignments.
+- NBA two-way contracts.
+- NBA training camps.
+- NBA preseason and roster cuts.
+- NBA Summer League.
+- Domestic professional leagues.
+- Overseas professional clubs.
+- Professional reserve teams.
+- Club academies and development squads.
+- Loans or temporary registrations where the relevant competition's rules allow them.
+- National-team youth and senior programs.
+- FIBA competitions.
+- 3x3 professional pathways.
+- Regional development leagues and verified showcase competitions.
+Alternative career routes
+- College walk-on.
+- Preferred walk-on or non-scholarship route where applicable.
+- Redshirt or delayed participation where permitted.
+- Transfer portal.
+- JUCO-to-four-year transfer.
+- Division II or Division III-to-professional route.
+- NAIA-to-professional route.
+- Undrafted professional route.
+- G League-to-NBA route.
+- Overseas-to-NBA route.
+- NBA-to-overseas route.
+- Late-bloomer route.
+- Comeback after release or injury absence.
+- Retired-player comeback only when the simulation's rules and player state make it plausible.
+Do not imply that all players must pass through every level. Routes should branch, overlap, and sometimes end.
+2.2 Player pathway graph
+Each player's profile should include a visual timeline or node graph showing:
+- Current stage.
+- Previous stages.
+- Current organization.
+- Current competition.
+- Eligibility status.
+- Next possible stages.
+- Known interest or offers.
+- Required conditions for a transition.
+- Important milestones.
+- Career decisions already made.
+A pathway node should contain the organization, level, dates, role, season statistics, and status. Selecting a node opens the associated school, team, league, or player-season page.
+
+Use different visual states for:
+- Completed stage.
+- Current stage.
+- Available opportunity.
+- Locked or ineligible opportunity.
+- Expired offer.
+- Rejected offer.
+- Career milestone.
+The system must explain why an option is unavailable. Do not show a button for a player to enter a competition for which they are not eligible.
+2.3 Pathway decision moments
+At meaningful points, present the user with real choices instead of automatically forcing the next stage.
+
+Examples:
+- Stay at the current high school or transfer to a prep school.
+- Continue with the current club circuit or attend a different program.
+- Accept a four-year college offer or pursue another eligible route.
+- Transfer, remain at the current college, or explore a lower-division opportunity.
+- Return to college or declare for the professional draft when eligible.
+- Accept a G League opportunity or consider overseas offers.
+- Attend an NBA training camp or sign with a foreign club.
+- Accept a two-way contract, standard contract, or another available offer.
+- Take a development assignment or request a different opportunity.
+Show the advantages, risks, uncertainties, and eligibility consequences of each choice. Do not make every decision have one obvious optimal answer.
+3. GRASSROOTS AND CLUB BASKETBALL ECOSYSTEM
+High-school basketball is not the only amateur environment. Build a connected club and grassroots basketball system that exists alongside school competition.
+3.1 Club programs and circuits
+Create a flexible model for:
+- Local travel basketball clubs.
+- Regional club teams.
+- National club programs.
+- Elite youth circuits.
+- Tournament-based club competitions.
+- Independent academies.
+- School-affiliated club programs.
+Research active real organizations and competition names for the selected season. Examples of circuits or organizations to investigate may include Nike EYBL, Adidas 3SSB, Under Armour's youth circuits, and other active regional or national events. Verify current branding, age groups, team membership, schedule, and status before presenting any as current.
+
+Do not hardcode old circuit participants or assume a historical program remains active.
+3.2 Club team data
+Where reliable public data exists, include:
+- Official club name.
+- City and region.
+- Age divisions.
+- Club logo.
+- Official colors.
+- Head coach or director, when verified.
+- Team roster.
+- Player positions and heights, when verified.
+- Tournament schedule.
+- Results.
+- League or circuit.
+- Recruiting visibility.
+- Historical achievements.
+Use real logos from official sources or properly licensed public assets. Create a branded fallback only when an authentic image cannot be obtained, and label the fallback as a placeholder rather than implying it is an official logo.
+3.3 Club season structure
+Support:
+- Tryouts.
+- Roster selection.
+- Club commitments.
+- Tournament registration.
+- Regional qualifiers.
+- National events.
+- Showcase weekends.
+- Club rankings.
+- End-of-season evaluations.
+A club season should have its own schedule and statistics. Club statistics must remain separate from high-school and college statistics.
+3.4 School season versus club season
+A player may be associated with both a school team and a club team during different periods. Do not merge their rosters or create duplicate players.
+
+Create a rules-aware calendar that identifies conflicts. If real-world rules for the selected season limit participation or recruiting contact, model those restrictions only after verifying them. In a sandbox setting, allow fictional or modified rules but clearly identify the alternate ruleset.
+
+The player profile should show separate school and club statistics, along with a combined career summary that avoids double-counting games.
+3.5 Club reputation and player exposure
+Club programs should have:
+- Competitive level.
+- Coaching quality.
+- Player-development reputation.
+- Recruiting visibility.
+- Tournament access.
+- Regional strength.
+- Alumni network.
+A strong club can increase exposure, but club prestige must not guarantee a player's development or recruiting success. Performance, skill, role, consistency, and actual opportunities matter more than the logo on the jersey.
+4. SHOWCASES, CAMPS, COMBINES, AND EXPOSURE EVENTS
+Create an event ecosystem that gives players additional ways to be evaluated.
+4.1 Event types
+Support configurable events such as:
+- Regional showcases.
+- National showcases.
+- Position-specific camps.
+- Elite invitation camps.
+- Skills competitions.
+- Three-point competitions.
+- Dunk contests.
+- High-school all-star events.
+- Club circuit showcases.
+- College prospect camps.
+- Junior-college showcases.
+- Professional tryouts.
+- Draft combines.
+- Team workouts.
+- G League open tryouts, when officially available.
+Each real event must be checked for current existence, name, eligibility requirements, and format. Do not reproduce proprietary event branding or logos without a valid source and permission.
+4.2 Event invitations
+The AI should decide which players receive invitations based on:
+- Current performance.
+- Scout interest.
+- Position demand.
+- Competition level.
+- Recent development.
+- Reputation.
+- Previous event performances.
+- Eligibility.
+A player should not be invited to every event automatically.
+4.3 Event performance model
+Generate event statistics and evaluations that are distinct from normal season statistics.
+
+Examples:
+- Shooting drill results.
+- Timed agility results.
+- Vertical reach results.
+- Finishing drill evaluation.
+- Passing and decision-making drill evaluation.
+- Defensive movement evaluation.
+- Scrimmage performance.
+- Interview assessment.
+- Coachability observation.
+- Competitive intensity.
+Keep athletic testing separate from game performance. A player who tests well should not automatically become a good basketball player. A player with average combine numbers may still be highly effective because of skill, positioning, instincts, or decision-making.
+4.4 Event reports
+After an event, produce a detailed report:
+- Overall event evaluation.
+- Best skill areas.
+- Weaknesses exposed.
+- Performance relative to peers.
+- Scout observations.
+- Changes in verified or estimated interest.
+- Potential recruiting or contract consequences.
+The report should be grounded in generated event results, not generic praise.
+5. EXPAND COLLEGE BASKETBALL BEYOND DIVISION I
+Parts 1–3 establish a broad NCAA and college foundation. Part 6 should make the broader college pathway genuinely playable rather than treating Division I as the only meaningful destination.
+5.1 Additional college levels
+Research and support the active structures relevant to the chosen season, including where applicable:
+- NCAA Division I.
+- NCAA Division II.
+- NCAA Division III.
+- NJCAA divisions.
+- California Community College Athletic Association or other state-level community-college systems.
+- NAIA.
+- Other verified collegiate governing bodies or national systems where useful.
+Do not assume every organization has identical eligibility, scholarship, roster, or tournament rules.
+5.2 Data coverage for each program
+For every school included, store as much verified information as reasonably available:
+- Official name and short name.
+- School ID.
+- City, state, and country.
+- Governing body and division.
+- Conference or regional association.
+- Official colors and logo source.
+- Arena or gym.
+- Head coach, when verified.
+- Current roster and class year.
+- Schedule and results.
+- Standings.
+- Postseason qualification format.
+- Historical results.
+- Data retrieval date and source provenance.
+Do not state that the database includes every institution unless coverage has been validated against the governing body's official membership list.
+5.3 Different levels must feel different
+Do not simply copy Division I teams and lower every player overall.
+
+Competition levels should have meaningful differences in:
+- Roster depth.
+- Athletic profile.
+- Player experience.
+- Coaching resources.
+- Facilities.
+- Travel budgets.
+- Recruiting reach.
+- Scholarship availability.
+- Team pace and play style.
+- Development opportunities.
+- Media exposure.
+There can be excellent players at smaller schools and weaker players at prestigious schools. Program prestige should influence opportunity, not replace player quality.
+5.4 College season and postseason systems
+Implement the appropriate regular season, conference or regional standings, qualifiers, conference tournaments, national tournaments, and championship formats where applicable.
+
+Research each governing body's current structure and do not force every level into the NCAA Division I March Madness format.
+5.5 Transfer bridges
+Support realistic player movement between:
+- Junior college and four-year colleges.
+- Division I and Division II.
+- Division II and Division I.
+- Division III and other eligible opportunities.
+- NAIA and NCAA programs.
+- Other verified college systems.
+Eligibility, academic standing, transfer windows, residency requirements, and participation restrictions must be ruleset-aware and season-specific. The game should not invent a universal transfer rule.
+6. JUNIOR COLLEGE, PREP, AND POSTGRADUATE PATHWAYS
+Build these as real career stages, not decorative labels.
+6.1 Junior-college experience
+A junior-college player should have:
+- A school and conference or region.
+- A roster position.
+- Playing-time competition.
+- A schedule.
+- Individual and team statistics.
+- A team role.
+- Recruiting interest from four-year programs.
+- Postseason opportunities.
+- Eligibility tracking.
+- Transfer decisions.
+Add JUCO-specific player development and scouting. Coaches may recruit players because of immediate roster needs, eligibility, experience, or a need for a particular skill set.
+6.2 Prep school and postgraduate programs
+Support verified prep schools and basketball academies. Model postgraduate programs as a separate stage only when that program actually offers one.
+
+Track:
+- Enrollment or commitment.
+- Program type.
+- Previous school.
+- Eligibility or classification.
+- Roster role.
+- Season statistics.
+- Recruiting interest.
+- Graduation or program completion.
+Do not automatically grant an extra year of eligibility. Eligibility must be checked against the selected ruleset and the player's exact history.
+6.3 Player outcomes
+A prep or JUCO season can:
+- Improve recruiting visibility.
+- Help a player earn a four-year offer.
+- Demonstrate development.
+- Reveal weaknesses.
+- Improve draft evaluation.
+- Lead to a professional opportunity in unusual cases.
+It should not guarantee a better offer. Some players may remain at the same level, transfer laterally, or leave competitive basketball.
+7. THE COMPLETE NBA G LEAGUE ECOSYSTEM
+Create a deep and functional NBA G League environment connected to the NBA, but do not make it a simple list of affiliate teams.
+7.1 Current league research
+Research the G League's active teams, branding, affiliations, rosters, competition format, schedule, and rules for the selected season.
+
+For every active team, include when verified:
+- Official name.
+- City and arena.
+- Logo and colors.
+- NBA affiliate.
+- Head coach and staff where available.
+- Roster.
+- Player roles.
+- Schedule and results.
+- Standings.
+- Playoff format.
+- Historical franchise information.
+Do not assume historical teams or programs remain active. Verify current membership and affiliations.
+7.2 G League season simulation
+Include:
+- Regular season.
+- Standings.
+- Conference or division structure where applicable.
+- Playoffs.
+- Championship.
+- Individual awards.
+- Statistical leaders.
+- All-star or showcase events if the current season uses them.
+The G League must use its own rules and schedule configuration where they differ from the NBA.
+7.3 NBA affiliate relationship
+Build an explicit NBA-to-G-League affiliate relationship.
+
+An NBA organization should be able to:
+- Assign eligible players to its affiliate under applicable rules.
+- Recall or promote players.
+- Track development assignments.
+- Evaluate affiliate coaching and player progress.
+- Coordinate development plans.
+- Monitor minutes and role.
+Use the applicable current rules for assignment, recall, roster eligibility, and two-way players. Do not assume that every player can move freely at any time.
+7.4 G League player roles
+Create roles such as:
+- NBA prospect on assignment.
+- Two-way player.
+- Returning professional.
+- Rookie prospect.
+- Veteran mentor.
+- International prospect.
+- Showcase or tryout player.
+- Developmental specialist.
+These are simulation roles, not necessarily official contract classifications. Keep official contract status separate from internal coaching role.
+7.5 G League to NBA promotion logic
+AI teams should promote players based on:
+- NBA roster needs.
+- Injuries and availability.
+- Player performance.
+- Player development plan.
+- Contract status.
+- Positional fit.
+- Organizational evaluation.
+- Current rules.
+A player averaging strong numbers in the G League should attract attention, but promotion should not be automatic. The NBA team may value defense, role fit, shooting, decision-making, or availability more than raw points per game.
+7.6 G League career route
+The user's player should be able to pursue an eligible G League route when the rules and career stage permit it. Include tryouts or workouts where available, contract discussions, roster decisions, playing-time competition, development assignments, and possible NBA opportunities.
+
+An undrafted player must not be forced into a single generic outcome. They might receive a G League offer, an overseas offer, a training-camp invitation, or no immediate professional offer.
+8. NBA SUMMER LEAGUE, TRAINING CAMP, AND ROSTER CUTS
+Create a continuous professional transition system between the draft, Summer League, training camp, preseason, and the regular season.
+8.1 Summer League
+Research the active Summer League events and formats for the selected season. Model:
+- Team rosters.
+- Rookie participation.
+- Sophomore participation where applicable.
+- Undrafted invitees.
+- G League prospects.
+- International players.
+- Game schedule.
+- Statistics.
+- Standings or tournament format.
+- Individual awards where used.
+Summer League statistics must be stored separately from regular-season NBA statistics.
+8.2 Summer League roster decisions
+Teams should use Summer League to evaluate:
+- Drafted rookies.
+- Two-way candidates.
+- Training-camp invitees.
+- Undrafted prospects.
+- Young players needing development.
+- Returning players testing new roles.
+A player's performance should influence interest, but a short sample should not completely rewrite their long-term ability.
+8.3 Training camp
+Create training-camp roster competition with:
+- Invitations.
+- Contract status.
+- Player evaluations.
+- Position competition.
+- Team workouts.
+- Scrimmages.
+- Coaching feedback.
+- Rotation projections.
+- Final roster decisions.
+8.4 Preseason and final cuts
+Teams must decide who makes the active roster, who receives a two-way opportunity, who is waived, who goes to the G League, and who receives another offer where permitted.
+
+The user should receive clear feedback if cut:
+- Why the team made the decision.
+- Which roster factors mattered.
+- Whether the organization remains interested.
+- What alternative opportunities exist.
+- Whether the player has a contract or waiver status that affects options.
+Do not treat being cut as the end of a career. It should be a meaningful branch in the pathway system.
+9. TWO-WAY CONTRACTS, TEN-DAY DEALS, AND PROFESSIONAL CONTRACT PATHS
+Expand professional roster movement without duplicating Part 4's general contract system.
+9.1 Contract status model
+Represent distinct states such as:
+- Draft rights held.
+- Unsigned draft pick.
+- Training-camp contract.
+- Standard NBA contract.
+- Two-way contract.
+- G League contract.
+- Ten-day contract, where permitted.
+- Exhibit or camp arrangement, only where accurately represented.
+- Waived.
+- Free agent.
+- Overseas professional contract.
+- Retired.
+These states must be separate from the player's current team role.
+9.2 Rules-aware transaction logic
+Research current collective bargaining and league rules before implementing contract and roster mechanics. Track season, contract type, eligibility, days, service time, assignment limits, roster limits, and any relevant restrictions when required.
+
+If a full legal rules model is too complex, implement a clearly labeled simplified ruleset with explicit limits and settings. Do not present a simplified rule as an exact real-world rule.
+9.3 Offer comparison
+When the user receives multiple opportunities, compare:
+- Contract type.
+- Salary or compensation, where supported.
+- Length.
+- Team or club.
+- League level.
+- Expected role.
+- Competition quality.
+- Development plan.
+- Coaching staff.
+- Location.
+- Roster competition.
+- Opportunity for promotion.
+- Contract security.
+Avoid a single "best offer" score that hides trade-offs. Let the user inspect the details.
+9.4 Career uncertainty
+A player may receive a short-term deal and still have to prove themselves. A good performance can increase interest; poor performance may reduce the chance of an extension. Contract decisions should use both ability and organizational needs.
+10. INTERNATIONAL PLAYER PATHWAYS AND CROSS-BORDER MOVEMENT
+Part 3 establishes the international basketball world. Part 6 should deepen the connection between international clubs, youth academies, domestic leagues, and professional opportunities.
+10.1 International career stages
+Represent possible stages such as:
+- Local youth club.
+- National youth academy.
+- Club academy.
+- Reserve or development team.
+- Domestic junior league.
+- Senior domestic professional club.
+- Continental competition club.
+- National senior team.
+- Overseas contract.
+- NBA or G League opportunity.
+The exact route varies by country and must not be forced into one template.
+10.2 Club depth structures
+Where real clubs have verified youth, reserve, or development teams, connect them to their senior sides.
+
+A player may move from an academy or reserve team to the senior roster when:
+- The player meets eligibility requirements.
+- The club has a roster need.
+- The coaching staff believes the player is ready.
+- Registration rules permit the move.
+Do not invent reserve teams for clubs that do not have them. Fictional generated reserve structures must be labeled as simulation content.
+10.3 International recruitment
+Clubs should scout and recruit across borders based on:
+- Position needs.
+- Skill profile.
+- Age and eligibility.
+- Contract status.
+- Transfer restrictions.
+- Budget and wage structure.
+- Foreign-player or locally trained player rules where applicable.
+- Player preference.
+- Development plan.
+- Competition ambitions.
+Keep each competition's rules configurable and season-aware.
+10.4 Contract and transfer details
+For an international move, track:
+- Current club.
+- New club.
+- Contract start and end dates.
+- Transfer or release terms where known.
+- Loan status where applicable.
+- Registration status.
+- Nationality and passport data only where relevant and properly sourced.
+- Competition eligibility.
+- Statistical continuity.
+Do not invent a transfer fee, buyout, or release clause for a real player. Use estimates only when clearly labeled.
+10.5 International player profiles
+Show career movement across leagues with competition-specific statistics. The same player may have different roles, minutes, and production in each country. Preserve the context of every season.
+11. PLAYER DEVELOPMENT: FROM RAW PROSPECT TO COMPLETE PLAYER
+Create a much deeper player-development model for user-controlled and AI-controlled players.
+
+The existing unlimited attribute points for the user's MyPLAYER must remain available as a sandbox feature. Part 6 does not remove that option. Natural development is primarily for NPCs and for users who choose a progression-focused mode.
+11.1 Development is not just overall growth
+Players should improve in specific areas rather than receiving a generic overall increase each season.
+
+Track distinct development dimensions:
+- Technical skill.
+- Shooting mechanics and shot selection.
+- Ball handling.
+- Passing and decision-making.
+- Finishing skill.
+- Defensive technique.
+- Rebounding technique.
+- Spatial awareness.
+- Tactical understanding.
+- Physical athletic profile.
+- Consistency.
+- Role understanding.
+- Experience under pressure.
+A player can become more effective without increasing every attribute. Basketball IQ, positioning, decision-making, and role mastery can improve independently of raw athletic tools.
+11.2 Training focus plans
+Create configurable training paths, for example:
+
+Guard Development
+- Ball security.
+- Pick-and-roll reads.
+- Pull-up shooting.
+- Spot-up shooting.
+- Passing angles.
+- Point-of-attack defense.
+Wing Development
+- Catch-and-shoot.
+- Closeout attacks.
+- Off-ball movement.
+- Switch defense.
+- Finishing through contact.
+- Rebounding from the perimeter.
+Big Development
+- Screening technique.
+- Roll timing.
+- Short-roll passing.
+- Post footwork.
+- Rim protection positioning.
+- Defensive rebounding.
+- Free throws.
+Modern Big / Stretch Development
+- Pick-and-pop shooting.
+- Face-up decisions.
+- Perimeter mobility.
+- Defensive switching.
+- Passing from the elbow.
+These are templates, not position restrictions. Players should be able to develop unusual skill combinations.
+11.3 Training staff and facility quality
+Development quality should depend on:
+- Coaching skill.
+- Training staff quality.
+- Facility resources.
+- Individual plan quality.
+- Player effort.
+- Practice consistency.
+- Competitive repetitions.
+- Available minutes.
+- Role fit.
+- Age and development stage.
+A great facility is an advantage, not a guarantee. A talented player can stagnate under poor development conditions, while a lower-profile player can improve through excellent coaching and consistent opportunities.
+11.4 Individual development plans
+Each player should have an individualized plan with:
+- Current strengths.
+- Development needs.
+- Primary training focus.
+- Secondary training focus.
+- Short-term objectives.
+- Long-term objectives.
+- Progress indicators.
+- Staff assessment.
+- Review date.
+For NPCs, AI coaches should automatically create and revise plans. The user should be able to inspect the plans for relevant teammates and prospects.
+11.5 Skill gains and diminishing returns
+Use controlled progression curves. Improvement should depend on age, potential, work habits, training quality, performance, role, health availability, and coaching. Higher attributes should generally become harder to improve. A player who is already elite at a skill should not gain several points every month without an exceptional reason.
+11.6 Development outcomes
+Support different player arcs:
+- Early bloomer who peaks young.
+- Late bloomer who improves gradually.
+- Elite prospect who fulfills potential.
+- High-potential prospect who stagnates.
+- Specialist who becomes valuable through one elite skill.
+- Role player who becomes a starter.
+- Starter who becomes an All-Star.
+- Athlete who develops technique later.
+- Skilled player whose physical profile limits certain roles.
+- Player who changes position as their skills evolve.
+The system must not decide a player's future at character creation. It should evolve from evidence.
+12. PLAYER POTENTIAL, DEVELOPMENTAL CEILINGS, AND UNCERTAINTY
+Build a sophisticated potential model for AI players and scouting.
+12.1 Potential is not a guaranteed overall rating
+Potential should represent a range of plausible outcomes, not a fixed promise. A player may exceed expectations or fail to reach their projected ceiling.
+
+Store separately:
+- Current ability.
+- Internal development ceiling estimate.
+- Current scouting projection.
+- Development probability.
+- Skill-specific growth potential.
+- Athletic development uncertainty.
+- Role projection.
+- Confidence level.
+Do not display hidden internal variables to the user as certain facts.
+12.2 Multiple potential profiles
+Create varied player-development profiles:
+- High floor, limited ceiling.
+- Low floor, high ceiling.
+- High floor, high ceiling.
+- Raw athlete.
+- Polished technician.
+- Late developer.
+- Ready-now role player.
+- Specialist with narrow skill growth.
+- Versatile player with several plausible positions.
+These profiles should affect scouting, development, and AI decisions.
+12.3 Scouting uncertainty
+The scouting screen should show a range or confidence band rather than a falsely exact prediction.
+
+Example: a scout may estimate that a prospect currently plays between a certain rating band and has a broad range of possible outcomes. The exact numbers should come from the game's internal model and must not be copied from a real scouting service unless licensed and sourced.
+
+Scouting accuracy should improve with:
+- More live observations.
+- More game samples.
+- Better scout quality.
+- Better statistical coverage.
+- Better competition quality.
+- Interviews and workouts.
+- Age-appropriate longitudinal evidence.
+12.4 Player development reports
+At regular intervals, generate reports showing:
+- Attributes that improved.
+- Skills that regressed or plateaued.
+- Role effectiveness.
+- Practice participation.
+- Performance trends.
+- Comparison with previous projection.
+- Revised development outlook.
+Do not make every report positive. A credible simulation must be able to identify stagnation and failed development.
+13. SCOUTING NETWORK AND TALENT DISCOVERY
+Create a connected scouting network for college programs, professional clubs, NBA organizations, and international teams.
+13.1 Scout database
+Each scout should have attributes such as:
+- Scouting experience.
+- Regional knowledge.
+- Competition knowledge.
+- Position expertise.
+- Player evaluation skill.
+- Statistical analysis skill.
+- Eye-test evaluation skill.
+- Potential projection skill.
+- Network reach.
+- Reliability.
+- Evaluation consistency.
+Scouts should have a distinct evaluation style. One scout may value defensive instincts, another may identify shooting potential, and another may focus on physical tools.
+13.2 Scouting regions
+Create configurable scouting regions:
+- U.S. states and regions.
+- Canada.
+- Latin America and the Caribbean.
+- Europe by country or region.
+- Africa by country or region.
+- Asia by country or region.
+- Oceania.
+- Other regions supported by the data.
+Do not assume every scout has global access. Regional knowledge and travel budgets should matter in manager modes.
+13.3 Scouting assignments
+Allow users and AI organizations to assign scouts to:
+- Specific players.
+- Schools.
+- Club circuits.
+- Tournaments.
+- Countries.
+- Regions.
+- Positions.
+- Draft classes.
+- Junior-college prospects.
+- International leagues.
+- G League players.
+Assignments should consume in-game time and possibly budget. Do not require real-world background activity; all results are part of the simulated game world.
+13.4 Scouting reports
+A report should include:
+- Player identity.
+- Current organization.
+- Position and physical profile.
+- Current ability range.
+- Skill breakdown.
+- Strengths.
+- Weaknesses.
+- Role projection.
+- Positional fit.
+- Potential range.
+- Confidence level.
+- Sample size.
+- Competition context.
+- Scout notes.
+- Date of last observation.
+Scouts can disagree. Preserve each scout's report instead of overwriting all opinions with one aggregate number.
+13.5 Hidden and emerging prospects
+A great feature: implement an Unknown Prospect Discovery System.
+
+The game should create or identify players who are not yet nationally recognized. These players may emerge through:
+- Smaller schools.
+- Regional tournaments.
+- Lower college divisions.
+- Junior college.
+- International academies.
+- G League performances.
+- Strong late-season stretches.
+- Improved roles after injuries or roster changes.
+A user-managed organization can discover these players before the rest of the league. AI organizations should also discover players independently.
+
+Do not make every hidden prospect turn into a star. Some are legitimate rotation prospects; others are simply good at their current level.
+13.6 Scouting board and watchlists
+Add:
+- Shortlists.
+- Watchlists.
+- Priority rankings.
+- Scout assignments.
+- Notes.
+- Comparisons.
+- Offer status.
+- Evaluation history.
+- Prospect availability.
+A player should remain on a list when their team changes. The watchlist should reference the permanent player ID, not the old roster entry.
+14. TALENT GENERATION AND AI PLAYER LIFE SIMULATION
+A living player ecosystem needs believable people, not anonymous overall ratings.
+14.1 AI player identity
+Every generated player should have a coherent identity containing:
+- Name and stable ID.
+- Age and birth year.
+- Nationality and hometown, where generated or verified.
+- Position and secondary position.
+- Height and physical profile.
+- Skill profile.
+- Tendencies.
+- Development profile.
+- Personality and competitive style.
+- Career preferences.
+- Current goals.
+- Previous organizations.
+- Career statistics.
+Clearly mark fictional generated players in the database. Generated players should use plausible, diverse naming and player profiles without copying real athletes or misrepresenting generated biography as factual.
+14.2 Player goals and priorities
+AI players should have individual goals, such as:
+- Earn a starting role.
+- Improve a specific skill.
+- Get recruited by a stronger program.
+- Play closer to home.
+- Pursue a professional opportunity.
+- Win a championship.
+- Earn a larger contract.
+- Return from a difficult season.
+- Become a team leader.
+- Find a better role.
+- Stay with a successful organization.
+Goals should influence transfer, contract, and career decisions. They should not override logic or make every player constantly unhappy.
+14.3 AI career decisions
+At appropriate career windows, AI players should evaluate:
+- Current role.
+- Playing time.
+- Development progress.
+- Competition level.
+- Coach relationship.
+- Team success.
+- Contract security.
+- Career stage.
+- Available offers.
+- Family or location preference only as a fictional decision factor, not as an inferred real-world personal fact.
+- Financial and professional opportunity.
+The decision model should be weighted and explainable enough to debug. Avoid arbitrary transfers every offseason.
+14.4 Career arcs
+Generate long-term career stories from actual events:
+- Highly ranked prospect who becomes a star.
+- Five-star recruit who struggles to find a role.
+- Bench player who earns a starting job.
+- College transfer who finds the right system.
+- Lower-division player who earns a pro contract.
+- Undrafted guard who develops into a rotation player.
+- G League veteran who finally receives an NBA opportunity.
+- Overseas scorer who becomes a national-team regular.
+- Former NBA player who becomes a respected overseas veteran.
+- Player who retires after a long career.
+The system should create stories but never fabricate results that contradict the simulated history.
+14.5 Player aging and career stages
+Use a nuanced model for:
+- Early development.
+- Prime years.
+- Skill maintenance.
+- Athletic decline.
+- Veteran adaptation.
+- Retirement decisions.
+Do not make every player decline at the same age or at the same speed. Shooting, passing, positioning, and experience may remain valuable after athletic attributes decline.
+14.6 Retirement and post-playing pathways
+Add AI career transitions for players who retire:
+- Retire from professional play.
+- Join a coaching staff.
+- Become a scout.
+- Work in player development.
+- Enter broadcasting or media inside the simulation.
+- Become a front-office staff member.
+- Return to a college or club organization in another role.
+These are fictional career outcomes and should be used only where appropriate to the game's simulation. Do not imply that a real retired player took a job they did not take.
+15. PLAYER ROLE EVOLUTION AND POSITIONAL DEVELOPMENT
+A player's role should be allowed to change as their skills, body profile, team needs, and competition level evolve.
+15.1 Role taxonomy
+Create flexible role tags such as:
+- Primary creator.
+- Secondary creator.
+- Lead guard.
+- Combo guard.
+- Movement shooter.
+- Spot-up shooter.
+- Slashing wing.
+- 3-and-D wing.
+- Point forward.
+- Stretch big.
+- Roll big.
+- Post scorer.
+- Rim protector.
+- Switch defender.
+- Rebounding specialist.
+- Connector.
+- Sixth-player scorer.
+- Defensive specialist.
+A player can have more than one role and should not be permanently locked into one.
+15.2 Role fit
+Calculate how well a player fits a tactical role using:
+- Attributes.
+- Tendencies.
+- Skill package.
+- Position.
+- Team scheme.
+- Teammate strengths.
+- Opponent matchups.
+- Coach philosophy.
+The highest overall player is not always the best fit for a specific lineup.
+15.3 Position changes
+Allow position labels to evolve, but maintain a clear distinction between:
+- Listed position.
+- Primary simulation position.
+- Secondary position.
+- Lineup role.
+- Defensive matchup role.
+A 6'7" player may function as a point forward in one lineup and as a wing defender in another. Do not force the game into rigid position labels.
+15.4 Role-based development
+A player should improve in the role they actually practice and play. A point guard who moves to shooting guard may develop off-ball movement and catch-and-shoot skills while retaining playmaking ability.
+16. PLAYER TENDENCIES, SKILL SIGNATURES, AND SCOUTING IDENTITY
+Go beyond attributes and badges.
+16.1 Tendencies
+Give players a detailed tendency profile, such as:
+- Shot frequency by zone.
+- Catch-and-shoot frequency.
+- Pull-up frequency.
+- Rim attack frequency.
+- Mid-range preference.
+- Three-point attempt rate.
+- Transition involvement.
+- Isolation frequency.
+- Pick-and-roll ball-handler frequency.
+- Pick-and-roll screener frequency.
+- Post-up frequency.
+- Cut frequency.
+- Offensive rebound pursuit.
+- Passing risk.
+- Defensive gamble frequency.
+- Switch willingness.
+- Help-defense aggressiveness.
+- Take-charge or contest preference.
+Tendencies are behavioral preferences, not ability ratings. A player with a high three-point attribute may still rarely attempt threes if their tendencies and role are different.
+16.2 Signature skill packages
+Create player-specific style descriptors, for example:
+- Deep-range pull-up threat.
+- Corner movement shooter.
+- High-screen manipulator.
+- Transition rim runner.
+- Short-roll playmaker.
+- Weak-side shot blocker.
+- Physical downhill guard.
+- Mid-post creator.
+- Off-ball cutter.
+- Defensive quarterback.
+Generate these from attributes and observed behavior. Do not copy a real player's unique branded animation package or protected identity. Player comparisons should remain descriptive rather than claiming exact equivalence.
+16.3 Tendencies evolve through evidence
+Use simulated behavior over multiple games to adjust tendencies gradually. Do not rewrite a player's profile after one unusual game. Track sample size and confidence.
+16.4 Player scouting identity card
+Create a compact profile card summarizing:
+- Primary role.
+- Secondary role.
+- Best skills.
+- Most-used actions.
+- Preferred zones.
+- Defensive style.
+- Development focus.
+- Scouting confidence.
+17. THE PLAYER CAREER DECISION SYSTEM
+Build a career decision layer that makes transitions meaningful without forcing the user into a predetermined story.
+17.1 Opportunity inbox
+Create one central inbox for:
+- Recruiting offers.
+- Club invitations.
+- Showcase invitations.
+- Camp invitations.
+- Transfer interest.
+- College offers.
+- Draft feedback.
+- Training-camp invitations.
+- G League opportunities.
+- Overseas contract offers.
+- National-team call-ups.
+- Development assignments.
+- Contract decisions.
+Every offer should include its source, date, expiration, conditions, role, and any relevant eligibility rules.
+17.2 Offer states
+Track:
+- New.
+- Viewed.
+- Interested.
+- Negotiating.
+- Accepted.
+- Rejected.
+- Expired.
+- Withdrawn.
+- No longer eligible.
+Offers should never remain available forever unless their rules allow it.
+17.3 Compare opportunities
+Let the player compare multiple opportunities in a side-by-side interface. Use meaningful factors rather than a hidden arbitrary rating.
+
+For a college offer:
+- Academic or eligibility information only when sourced or simplified transparently.
+- Program level.
+- Conference or competition.
+- Expected role.
+- Position competition.
+- Scholarship or financial arrangement where supported.
+- Coaching philosophy.
+- Development staff.
+- Team performance.
+- Location preferences.
+For a professional offer:
+- League level.
+- Team quality.
+- Role.
+- Contract terms.
+- Competition.
+- Development plan.
+- Promotion probability.
+- Roster security.
+17.4 Meaningful consequences
+A decision should affect future opportunities. Accepting a strong role at a smaller program may be better than sitting on a bench at a prestigious one. Declining an offer may cause it to expire. A transfer may improve role fit but reset relationships or create a new competition for minutes.
+
+Avoid punishing the user simply for choosing a non-optimal route. All routes should be playable and capable of producing satisfying careers.
+18. CAREER ORIGIN MODES AND ALTERNATE STARTS
+Add selectable career origins that use the same underlying world.
+
+The user can still create a normal MyPLAYER career. Part 6 adds more starting scenarios.
+18.1 Origin presets
+Create presets such as:
+1. Nationally Ranked Prospect — begins with strong recruiting attention and high expectations.
+2. Underrated Local Prospect — begins with limited exposure and must build a reputation.
+3. Late-Blooming Senior — skills are promising but scouts have limited information.
+4. Prep School Transfer — begins after moving to a new program.
+5. Club Circuit Standout — has club exposure but must earn a school role.
+6. JUCO Route — begins at junior college and pursues a four-year opportunity.
+7. Division II Star — begins outside the Division I spotlight.
+8. NAIA Prospect — begins in a different college structure.
+9. International Academy Prospect — begins in a verified or clearly fictional academy pathway.
+10. International Professional Prospect — begins in an overseas club system.
+11. Undrafted Guard — begins after the draft without an NBA selection.
+12. G League Prospect — begins with a professional development opportunity.
+13. Training-Camp Invitee — begins with a chance but no guaranteed roster spot.
+14. Overseas Free Agent — begins with offers from international clubs.
+15. Comeback Prospect — begins after an extended period away from competitive basketball.
+Each preset should have configurable age, eligibility, starting attributes, reputation, and career history. Do not create contradictory histories such as a player being both a high-school junior and a four-year college graduate.
+18.2 Custom origin builder
+Allow the user to select:
+- Starting age.
+- Country or region.
+- Starting level.
+- Previous experience.
+- Recruiting visibility.
+- Player skill profile.
+- Starting organization.
+- Career difficulty.
+- Historical or current universe.
+- Simulation ruleset.
+Validate selections to prevent impossible combinations.
+18.3 Sandbox versus challenge modes
+Support:
+- Sandbox: user can manually choose an eligible route and retain unlimited attribute upgrades.
+- Standard: progression and opportunities follow the normal simulation model.
+- Challenge: stricter starting conditions and fewer guaranteed opportunities.
+- Custom: player can configure constraints.
+Do not remove the user's existing infinite-upgrade setting. This is an additional choice, not a nerf to the established system.
+19. WOMEN'S PLAYER PATHWAYS
+Part 5 introduces women's basketball. Part 6 should ensure the new pathway systems do not work only for men's basketball.
+
+Where the project includes women's competitions, support equivalent career pathways appropriate to the real structure:
+- Youth and club basketball.
+- High-school basketball.
+- College levels.
+- Women's professional leagues.
+- WNBA draft and roster routes.
+- Training camps and preseason roster decisions.
+- International women's clubs.
+- National teams.
+- Women's development and reserve structures where verified.
+Do not simply reuse men's roster sizes, contract rules, eligibility systems, event calendars, or competition formats. Research the relevant women's rules and organizations separately.
+
+Keep women's player identity, statistics, and career histories linked to the same overall data architecture without conflating competitions.
+20. THE BASKETBALL CALENDAR AND CROSS-COMPETITION SCHEDULER
+The pathway ecosystem depends on a reliable calendar.
+20.1 Unified world calendar
+Create a calendar capable of representing:
+- High-school seasons.
+- Club circuits.
+- Prep and postgraduate seasons.
+- Junior-college seasons.
+- NCAA and other college seasons.
+- Professional leagues.
+- G League.
+- NBA Summer League.
+- NBA training camps.
+- International club competitions.
+- National-team windows.
+- Youth national-team events.
+- Professional transfer and registration windows.
+- Draft and recruiting events.
+- Showcases and combines.
+Each competition should have its own schedule while remaining synchronized with the master simulation date.
+20.2 Calendar conflict detection
+Detect conflicts such as:
+- A player registered to two teams in incompatible competitions.
+- A player scheduled for two games at once.
+- A player accepting an offer after the relevant deadline.
+- A transfer recorded before its effective date.
+- A national-team call-up overlapping a club game when the ruleset prohibits it.
+- A player participating after their eligibility or contract has expired.
+When a conflict occurs, the simulation should resolve it using the applicable rules or produce a clear validation error. Never silently simulate both games.
+20.3 Simulation speed
+Allow the world to advance by:
+- One day.
+- One week.
+- Until the next user event.
+- Until the next offer deadline.
+- Until the next scheduled game.
+- Through a selected competition.
+- Through the offseason.
+The user should be able to choose what gets simulated in detail and what can be processed in the background simulation layer. The user's own games and major career decisions must not be skipped without permission.
+20.4 Fast simulation versus detailed simulation
+For performance, create a deterministic fast-simulation mode for distant games. It must use the same underlying ratings, availability, team strengths, and statistical logic as the detailed engine, with calibrated outputs. Fast simulation must not produce contradictory player stats or different standings merely because a game was processed off-screen.
+21. PLAYER DEVELOPMENT, SCOUTING, AND ORGANIZATION MANAGEMENT UI
+Add interfaces that make these deeper systems understandable.
+21.1 Player Pathway Hub
+A page with:
+- Career pathway graph.
+- Current level.
+- Previous organizations.
+- Next possible opportunities.
+- Eligibility status.
+- Offers and invitations.
+- Career milestones.
+- Upcoming decision deadlines.
+21.2 Development Center
+A page with:
+- Player development plan.
+- Training focus.
+- Skill progress.
+- Attribute history.
+- Badge eligibility.
+- Tendencies.
+- Role fit.
+- Coach feedback.
+- Development staff reports.
+21.3 Scouting Central
+A page with:
+- Prospect search.
+- Region filters.
+- Competition filters.
+- Position filters.
+- Age filters.
+- Current-level filters.
+- Watchlists.
+- Scout assignments.
+- Reports.
+- Uncertainty bands.
+- Offer status.
+21.4 Opportunity Inbox
+A page with:
+- New offers.
+- Invitations.
+- Transfer interest.
+- Professional contracts.
+- Deadline warnings.
+- Comparison tools.
+- Accept/reject/negotiation actions.
+21.5 Competition browser
+A page that lets users explore:
+- Club circuits.
+- Prep leagues.
+- Junior-college systems.
+- Lower college divisions.
+- G League.
+- Summer League.
+- International development teams.
+- Reserve teams.
+- Youth and senior national teams where present.
+Every page must connect to the real team and player profiles. Do not create an isolated database browser with dead links.
+21.6 Career history timeline
+Display every career move with dates and meaningful events:
+- School enrollment.
+- Club participation.
+- Transfers.
+- Recruitment offers.
+- Commitments.
+- Draft declarations.
+- Draft selections.
+- Contracts.
+- Assignments.
+- Promotions.
+- Releases.
+- Awards.
+- Championships.
+- Retirements.
+The timeline must use actual event records from the save data.
+22. DATA ARCHITECTURE AND REQUIRED ENTITIES
+Extend the existing data architecture carefully. Prefer migration-safe schema additions over breaking changes.
+
+Potential entities include:
+- PlayerIdentity
+- PlayerCareerStage
+- PlayerAffiliation
+- PlayerRegistration
+- PlayerEligibilityRecord
+- PlayerPathwayNode
+- PlayerPathwayEdge
+- PlayerDevelopmentProfile
+- PlayerDevelopmentPlan
+- PlayerSkillHistory
+- PlayerTendencyProfile
+- PlayerRoleHistory
+- ScoutingOrganization
+- ScoutProfile
+- ScoutAssignment
+- ScoutingObservation
+- ScoutingReport
+- ProspectWatchlist
+- RecruitingOffer
+- ProfessionalOffer
+- ContractStatus
+- TryoutInvitation
+- ShowcaseEvent
+- CombineEvent
+- EventParticipation
+- GrassrootsClub
+- ClubRoster
+- ClubCompetition
+- DevelopmentAcademy
+- ReserveTeam
+- AffiliationRelationship
+- LeagueRegistration
+- CompetitionCalendarEvent
+- CareerDecision
+- PlayerMilestone
+These are suggested concepts, not a requirement to duplicate an existing type. Reuse existing equivalents and extend them.
+22.1 Data rules
+- Use stable IDs.
+- Use explicit season IDs.
+- Store dates in a consistent format.
+- Store source provenance for real-world data.
+- Store confidence for estimated data.
+- Store generated-content flags.
+- Keep real and fictional organizations distinct.
+- Keep player identity separate from team membership.
+- Keep contracts separate from player roles.
+- Keep eligibility separate from roster registration.
+- Keep season statistics separate by competition.
+- Prevent duplicate affiliations and overlapping registrations.
+22.2 Versioned data imports
+Create import tooling for new rosters and competition seasons. A data import should:
+1. Validate the file or source structure.
+2. Resolve stable team IDs.
+3. Resolve stable player IDs.
+4. Detect potential duplicate players.
+5. Validate roster memberships.
+6. Check dates and seasons.
+7. Record source provenance.
+8. Present a preview of changes.
+9. Apply changes only after validation.
+10. Keep a change log and rollback option.
+Do not overwrite an existing player profile just because two sources use slightly different name spellings.
+23. REAL DATA RESEARCH AND VERIFICATION PLAN
+This part involves many organizations and seasons. Treat data acquisition as a formal project with measurable coverage instead of assuming the coding agent can retrieve every roster in one pass.
+23.1 Source hierarchy
+Prioritize:
+1. Official league and governing-body websites.
+2. Official school, college, club, and team athletics websites.
+3. Official roster, schedule, statistics, and transaction pages.
+4. Official event and competition websites.
+5. Reputable statistical databases.
+6. Properly licensed public repositories.
+Avoid scraping sites in ways that violate their terms, bypass authentication, defeat CAPTCHAs, or access restricted data.
+23.2 Data coverage registry
+Create a registry with:
+- Organization or competition.
+- Season.
+- Dataset type.
+- Number of expected records, if known.
+- Number of verified records.
+- Number of incomplete records.
+- Number of estimated records.
+- Retrieval date.
+- Source URLs.
+- Coverage status.
+- Notes and known gaps.
+Coverage states:
+- Verified complete.
+- Verified partial.
+- In progress.
+- Estimated.
+- Unavailable.
+- Historical archive.
+Do not use a vague statement like "all rosters added" without a coverage report.
+23.3 Roster verification
+For each real roster:
+- Confirm the team belongs to the competition and season.
+- Confirm player identity.
+- Confirm player-team membership.
+- Confirm position and jersey number where available.
+- Confirm whether the player is active, reserve, injured, or otherwise unavailable when that status is sourced.
+- Record the roster capture date.
+- Keep old roster snapshots for historical seasons.
+A roster should represent a dated snapshot, not an endlessly changing list that rewrites history.
+23.4 Logos and image assets
+Use official team and school media resources where reuse is permitted, or public assets with compatible licenses. Preserve source and license notes. Avoid embedding low-quality hotlinked images as the only source of team identity. Provide local cached assets when permitted and text/color fallbacks when not.
+
+Do not use generated logos as a substitute for real logos in a real-team database. Generated branding is acceptable for fictional organizations and custom teams.
+23.5 Data updates
+Provide a data-update workflow that can refresh rosters and organization membership without overwriting user-created alternate-universe history. The user should be able to choose whether an update affects only new careers, a new season, or an existing sandbox universe.
+24. AI ORGANIZATION BEHAVIOR AND TALENT MARKET SIMULATION
+The pathway system must work when the user is not looking at it.
+24.1 Organization philosophies
+Every college, club, academy, G League team, and professional organization should have a configurable approach to talent:
+- Recruit high-upside prospects.
+- Prefer experienced players.
+- Develop local talent.
+- Sign international players.
+- Prioritize defense.
+- Prioritize shooting.
+- Develop young players.
+- Win immediately.
+- Rebuild and accumulate prospects.
+- Use a strong academy pipeline.
+- Promote from reserve teams.
+These should influence recruiting and roster decisions.
+24.2 Roster needs
+Organizations should evaluate:
+- Position depth.
+- Age distribution.
+- Skill balance.
+- Player availability.
+- Contract status.
+- Development needs.
+- Graduation or expected departures.
+- Transfer activity.
+- Financial limits.
+- Competition demands.
+A team should not recruit five starting point guards when it already has a full roster at that position unless there is a believable reason.
+24.3 Talent market dynamics
+The game should have a living market where:
+- Prospects gain or lose attention.
+- Schools and teams compete for players.
+- Offers expire.
+- Players commit.
+- Players enter portals or transfer markets.
+- Clubs promote academy players.
+- Teams release or waive players.
+- G League players receive NBA interest.
+- Overseas players receive offers from other countries.
+Do not generate a transaction just to make the world look active. Every movement must have a reason and valid conditions.
+24.4 AI evaluation disagreements
+Two organizations may value the same player differently. One may see a starter; another may see a specialist. This creates realistic market variation.
+
+Use organization-specific scheme fit, scout opinions, role needs, development resources, and player preferences.
+24.5 Avoid league-wide talent inflation
+Do not let every generated player become a star. Maintain plausible distributions of ability, potential, roles, and outcomes. The world should have elite prospects, solid professionals, role players, fringe players, and people who do not advance to the next level.
+25. PLAYER MILESTONES, PATHWAY AWARDS, AND RECOGNITION
+Add milestones that recognize the journey, not only major championships.
+
+Examples:
+- First club selection.
+- First showcase invitation.
+- First national ranking.
+- First varsity start.
+- First prep-school season.
+- First junior-college offer.
+- First four-year college offer.
+- First college start.
+- First transfer.
+- First all-conference selection.
+- First lower-division national tournament appearance.
+- First professional contract.
+- First G League game.
+- First NBA training-camp invitation.
+- First NBA preseason appearance.
+- First two-way contract.
+- First NBA call-up.
+- First international transfer.
+- First national-team call-up.
+- First professional championship.
+- First contract extension.
+- First player-development award or recognition where appropriate.
+Create a Pathway Honors section for notable development stories, such as:
+- Breakout player of the year.
+- Most improved prospect.
+- Best development story.
+- Top junior-college transfer.
+- Top lower-division prospect.
+- G League breakout player.
+- Best academy graduate.
+Only make these awards official game-created awards. Do not confuse them with real-world league awards.
+26. NEW PLAY MODES BUILT AROUND PLAYER PATHWAYS
+Add several optional modes using the same underlying career systems.
+26.1 Road to the League
+Start as an unknown prospect and attempt to reach a top professional level. The user chooses a realistic or sandbox route. Progress depends on skill, opportunity, eligibility, and decisions.
+26.2 The Long Route
+Start outside the traditional spotlight: junior college, lower college division, academy, or international club. The goal is to build a career through performance and smart decisions.
+26.3 Undrafted
+Begin after the NBA Draft without being selected. Explore tryouts, G League contracts, overseas offers, and training-camp invitations. The user must compete for a real opportunity.
+26.4 International Prospect
+Begin in a non-U.S. academy or professional club system. Navigate domestic competition, youth development, senior roster promotion, national teams, and overseas interest.
+26.5 Player Development Challenge
+Control a developing player with a defined skill gap and attempt to become a reliable professional. The challenge should measure improvement, role fit, and performance rather than only overall rating.
+26.6 Scouting Director Career
+A separate manager-style scenario focused on finding hidden prospects, building scouting coverage, managing a board, and recommending signings or draft selections. This should integrate with Part 4's Franchise/Manager Mode rather than creating an unrelated management save structure.
+26.7 Academy Builder Scenario
+Manage a youth academy or development program. Recruit age-appropriate prospects, hire coaches, create development plans, schedule events, and promote players to senior teams. Use verified age categories and appropriate fictional safeguards in the simulation. Do not turn this into an unrelated financial-management mini-game.
+27. USER EXPERIENCE AND PRESENTATION QUALITY
+The new systems should feel like part of the same polished sports game.
+27.1 Visual style
+Continue the established UI design system. Use strong hierarchy, real team identity, clean statistics, restrained animation, readable tables, and clear status indicators.
+
+Do not create a second visual language for Part 6.
+27.2 Player journey map
+The Pathway Map should feel like a high-quality sports career screen. It should support:
+- Horizontal or vertical timeline view.
+- Zoom or focus on a particular career period.
+- Team logos and competition logos.
+- Season labels.
+- Player role and statistics.
+- Hover or click details.
+- Clear route branches.
+- Current stage indicator.
+27.3 Scouting presentation
+Scouting reports should look like real front-office documents, with confidence ranges, strengths, weaknesses, role fit, sample size, and scout notes. Avoid giant walls of unstructured text.
+27.4 Development presentation
+Use skill progression charts, attribute-history timelines, training focus cards, coach feedback, and player tendency visuals. Do not use misleading graphs that imply more data than exists.
+27.5 Empty states
+If a player has no offers, no scouting reports, or no development history, show a useful explanation and appropriate next actions. Do not fill the screen with fake sample records.
+27.6 Accessibility and usability
+Ensure readable text, keyboard navigation, focus indicators, responsive layout, accessible chart labels, and clear confirmation dialogs for irreversible career decisions.
+28. SAVE DATA, MIGRATIONS, AND BACKWARD COMPATIBILITY
+Part 6 introduces a substantial amount of new career data. Preserve existing saves.
+28.1 Save migration
+Before changing the save schema:
+- Identify current save versions.
+- Create migration steps.
+- Back up saves before migration.
+- Test migration on copies.
+- Preserve existing player IDs.
+- Preserve career histories and statistics.
+- Preserve alternate universes and custom content.
+- Provide rollback or recovery when possible.
+28.2 New data to persist
+Save:
+- Player pathway nodes and edges.
+- School, club, academy, and professional affiliations.
+- Registrations and eligibility records.
+- Development plans and skill history.
+- Tendencies and role history.
+- Scout profiles and reports.
+- Watchlists and assignments.
+- Offers and invitations.
+- Event participation.
+- Tryout and combine results.
+- Career decisions.
+- G League and affiliate assignments.
+- Summer League participation.
+- Player movement history.
+- AI career goals and decisions.
+- Data source and coverage metadata where needed.
+28.3 Import/export
+Career exports should contain references or snapshots for the new data as appropriate. Do not create enormous redundant exports by embedding the same static real-world database in every save. Keep static game data and personal career state separate where the architecture allows it.
+29. PERFORMANCE AND SIMULATION SCALE
+The expanded player ecosystem can generate many events. Optimize before adding excessive volume.
+
+Requirements:
+- Use indexed queries for player ID, team ID, competition ID, and season ID.
+- Cache frequently used roster and player summaries.
+- Simulate distant events in batches.
+- Avoid recalculating every player's full career every day.
+- Store only necessary event detail for off-screen simulation.
+- Preserve complete box scores for user-relevant games and competitions.
+- Use background workers only if compatible with the current architecture and they provide a real performance benefit.
+- Avoid blocking the UI during long simulations.
+- Provide progress and cancel controls for bulk processing where safe.
+- Ensure cancellation does not leave half-applied transactions or corrupt standings.
+29.1 Scalable simulation detail
+Use different simulation detail levels:
+- Full detail for user games and major events.
+- Standard detail for competitions the user follows.
+- Fast detail for distant competitions.
+- Summary-level processing for unimportant historical or background events.
+All modes must remain statistically coherent and respect the same underlying player identities, ratings, availability, and rules.
+30. IMPLEMENTATION ROADMAP — DO NOT TRY TO BUILD EVERYTHING IN ONE UNTESTED PASS
+This expansion is intentionally large. Work through the phases below, maintaining a working build after every phase.
+Phase 0 — Repository audit and safety baseline
+1. Inspect the existing app and data architecture.
+2. Identify which features from Parts 1–5 already exist.
+3. Map current player, team, league, schedule, save, and career-history schemas.
+4. Create a feature overlap report.
+5. Create a dependency map.
+6. Identify current bugs and fragile modules.
+7. Create a safe backup or version-control checkpoint.
+8. Write a Part 6 implementation plan based on the actual codebase.
+9. Do not begin large-scale changes before confirming the existing project still builds and tests.
+Exit criteria: Existing features are understood, the project baseline is reproducible, and the Part 6 plan identifies reuse versus new work.
+Phase 1 — Unified player pathway data model
+1. Extend the player identity model if needed.
+2. Add career-stage and affiliation records.
+3. Add registration and eligibility records.
+4. Add pathway graph structures.
+5. Add event and career-decision records.
+6. Add migration-safe persistence.
+7. Write duplicate-player and overlapping-registration validators.
+Exit criteria: One player can move across several test organizations while retaining one ID and correct career history.
+Phase 2 — Grassroots and club foundation
+1. Research active club circuits and organizations.
+2. Build verified organization records.
+3. Add club team and roster models.
+4. Add club competition schedules.
+5. Add club statistics separate from school statistics.
+6. Add logo and source provenance.
+7. Add school/club affiliation and conflict validation.
+Exit criteria: A test player can belong to a school and club at appropriate times without duplicate identity or double-counted stats.
+Phase 3 — Showcases and events
+1. Add event types.
+2. Add event eligibility.
+3. Add invitations.
+4. Add event rosters and participation.
+5. Add skills and scrimmage evaluation models.
+6. Add reports and scouting consequences.
+Exit criteria: A prospect can receive an invitation, participate, generate a report, and have their recruiting profile updated in a controlled manner.
+Phase 4 — Expanded college levels
+1. Research governing bodies and active membership.
+2. Add Division II, Division III, junior-college, NAIA, and other selected college datasets.
+3. Add level-specific competition models.
+4. Add schedules and postseason formats.
+5. Add eligibility and transfer bridges.
+6. Add team and player profile connections.
+Exit criteria: A player can complete a season at a non-Division I institution and move to an eligible next stage without losing records.
+Phase 5 — Prep, JUCO, and alternative academic pathways
+1. Add prep and postgraduate program records.
+2. Add JUCO career stages.
+3. Add recruitment and offer workflows.
+4. Add transfer and eligibility validation.
+5. Add career-origin presets.
+Exit criteria: At least three distinct career routes work end-to-end: prep-to-college, JUCO-to-four-year college, and lower-division-to-professional scouting.
+Phase 6 — G League ecosystem
+1. Verify current G League teams and affiliations.
+2. Build team and roster data.
+3. Add schedules, standings, playoffs, and statistics.
+4. Add NBA affiliate relationships.
+5. Add assignment and recall rules.
+6. Add player promotion logic.
+Exit criteria: A player can enter a G League team, play games, receive an NBA opportunity, and retain separate G League and NBA statistics.
+Phase 7 — Summer League, camps, and roster competition
+1. Add current Summer League structures.
+2. Add rosters and separate stats.
+3. Add training-camp invitations.
+4. Add camp evaluations.
+5. Add preseason roster decisions.
+6. Add cut and waiver pathways.
+Exit criteria: A drafted or undrafted prospect can play Summer League, attend camp, make a roster, be waived, or pursue another opportunity.
+Phase 8 — Professional contract and opportunity bridge
+1. Extend contract status handling.
+2. Add two-way and other relevant statuses.
+3. Implement season-aware eligibility and transaction checks.
+4. Add multi-offer comparison.
+5. Add career consequences for accepting or rejecting offers.
+Exit criteria: A player can receive and accept a valid professional opportunity without violating roster or eligibility constraints.
+Phase 9 — International development pathways
+1. Verify selected academy and reserve-team structures.
+2. Connect youth and senior clubs when evidence supports the link.
+3. Add cross-border recruitment and transfer constraints.
+4. Add international offers.
+5. Add overseas-to-NBA and NBA-to-overseas career transitions.
+Exit criteria: A player can move between an international club and a professional opportunity with preserved statistics and accurate affiliation dates.
+Phase 10 — Development and potential engine
+1. Add development profiles.
+2. Add skill-specific progress.
+3. Add training plans and staff effects.
+4. Add potential ranges and uncertainty.
+5. Add role evolution.
+6. Add tendency evolution.
+7. Add stagnation and late-bloomer outcomes.
+Exit criteria: Two players with equal starting overall can develop differently based on skill profile, training, opportunity, role, and simulated performance.
+Phase 11 — Scouting network and talent discovery
+1. Add scout profiles.
+2. Add regions and competition knowledge.
+3. Add assignments.
+4. Add observations and reports.
+5. Add watchlists.
+6. Add hidden prospect discovery.
+7. Add organization-specific evaluation differences.
+Exit criteria: A manager can discover a prospect before other organizations, scout them over time, and make a decision using uncertain but useful information.
+Phase 12 — AI player lifecycle and market simulation
+1. Add AI player goals.
+2. Add career decision logic.
+3. Add role and development evaluation.
+4. Add recruiting and offer behavior.
+5. Add transfers and professional movement.
+6. Add aging and retirement transitions.
+7. Add organization philosophies and roster needs.
+Exit criteria: The ecosystem continues changing while the user is not interacting with every organization, but AI decisions remain explainable and plausible.
+Phase 13 — UI integration and career modes
+1. Add Player Pathway Hub.
+2. Add Development Center.
+3. Add Scouting Central.
+4. Add Opportunity Inbox.
+5. Add competition browser integrations.
+6. Add pathway origin presets.
+7. Add challenge modes.
+8. Add accessibility and responsive behavior.
+Exit criteria: Every major new system is accessible through the existing UI and connected to player/team pages.
+Phase 14 — Data coverage, regression, and performance
+1. Generate data coverage reports.
+2. Validate real organization membership.
+3. Validate roster snapshots and player IDs.
+4. Run full career route tests.
+5. Run multi-season AI simulations.
+6. Run save migration tests.
+7. Run performance tests on ordinary desktop hardware.
+8. Fix regressions in Parts 1–5.
+9. Produce final technical documentation.
+Exit criteria: All required acceptance tests pass and existing features remain operational.
+31. REQUIRED END-TO-END TEST SCENARIOS
+Do not test only individual buttons. Run complete player journeys.
+Scenario A — Local prospect to college standout
+1. Create an underrated local prospect.
+2. Assign them to a verified or clearly fictional local club.
+3. Simulate club events.
+4. Generate scouting interest.
+5. Add the player to a real or clearly identified fictional high-school roster.
+6. Simulate the school season.
+7. Generate college interest.
+8. Accept an eligible offer.
+9. Preserve high-school and club statistics.
+10. Begin the college season.
+Expected: one player ID, separate competition statistics, a complete pathway graph, and no duplicate roster identity.
+Scenario B — Prep school to NCAA
+1. Start a player at a high school.
+2. Transfer to a verified prep program.
+3. Track the previous school and transfer date.
+4. Simulate the prep season.
+5. Generate recruitment updates.
+6. Commit to a college.
+7. Validate eligibility and season records.
+Expected: the player's previous season remains intact and the system does not invent eligibility benefits.
+Scenario C — JUCO to four-year program
+1. Start at a junior college.
+2. Compete for a role.
+3. Record season statistics.
+4. Receive offers from eligible four-year programs.
+5. Compare role, competition, and development opportunities.
+6. Transfer.
+7. Preserve prior season records and apply the selected eligibility rules.
+Expected: correct transfer path and no Division I-only assumptions.
+Scenario D — Lower-division player to professional opportunity
+1. Start at a lower college level.
+2. Develop through training and performance.
+3. Receive scouting attention.
+4. Attend an eligible showcase or workout.
+5. Generate a professional evaluation.
+6. Receive a legitimate simulated contract opportunity.
+7. Move to the selected professional league.
+Expected: professional evaluation is possible without falsely implying a guaranteed draft route.
+Scenario E — Undrafted player to NBA opportunity
+1. Generate or select an eligible draft prospect.
+2. Simulate the draft with no selection.
+3. Generate several plausible opportunities.
+4. Accept a G League, overseas, or camp opportunity.
+5. Simulate games and development.
+6. Trigger NBA interest only when justified.
+7. Process contract and roster rules.
+Expected: being undrafted is a branch, not an automatic end to the career.
+Scenario F — G League assignment and recall
+1. Place an eligible player on a G League roster.
+2. Connect them to an NBA affiliate.
+3. Simulate a development assignment.
+4. Generate strong or weak performance.
+5. Apply NBA roster needs.
+6. Recall or retain the player based on rules and evaluation.
+7. Preserve both competition histories.
+Expected: correct affiliate link, assignment status, and separate statistics.
+Scenario G — International-to-NBA route
+1. Start a player in a verified or clearly fictional international academy.
+2. Promote them to a senior team when eligible.
+3. Simulate domestic and continental competitions.
+4. Generate NBA scouting.
+5. Present a valid professional opportunity.
+6. Transfer the player while preserving club history.
+7. Process NBA roster status.
+Expected: no fake team affiliation, no duplicate player, and no loss of international statistics.
+Scenario H — Women's basketball pathway
+1. Create a women's player.
+2. Start in an appropriate youth, high-school, or club stage.
+3. Move through college or an international pathway.
+4. Enter a women's professional opportunity.
+5. Verify separate competition rules and records.
+Expected: no men's roster, eligibility, or contract rules incorrectly applied.
+Scenario I — Late bloomer
+1. Create a player with modest initial visibility.
+2. Simulate several seasons.
+3. Give the player a role change or stronger coaching environment.
+4. Allow skill-specific improvement.
+5. Generate increased scouting interest after sustained performance.
+6. Produce a new opportunity.
+Expected: gradual, evidence-based progression rather than a sudden random overall jump.
+Scenario J — AI player career without user involvement
+1. Select several AI-controlled prospects.
+2. Simulate multiple seasons.
+3. Track their transfers, development, contracts, promotions, and retirements.
+4. Inspect their career histories.
+Expected: believable independent careers with no user interaction required.
+32. VALIDATION AND BALANCE TESTS
+32.1 Identity tests
+- A player never receives a new permanent ID because they transfer.
+- No two players share the same internal ID.
+- Similar names do not cause accidental merges.
+- Team affiliation dates do not overlap incompatibly.
+- A player may have multiple valid competition affiliations when the rules permit it.
+32.2 Statistics tests
+- Club stats remain separate from school stats.
+- School stats remain separate from college stats.
+- College stats remain separate by division and competition.
+- G League stats remain separate from NBA stats.
+- Summer League stats remain separate from NBA regular-season stats.
+- International statistics are attributed to the correct league and season.
+- Combined career summaries do not double-count the same game.
+32.3 Eligibility and transaction tests
+- A player cannot join an ineligible competition.
+- Expired offers cannot be accepted.
+- Roster registrations are valid for the event date.
+- Assignments and recalls follow the configured ruleset.
+- Transfer dates and player-team affiliations are consistent.
+- Contract status matches the player's actual roster state.
+32.4 Development tests
+- Players do not all develop at the same rate.
+- Potential is not a guaranteed outcome.
+- Attribute changes are gradual and traceable.
+- Training has measurable but bounded effects.
+- Role changes influence tendencies and skill development appropriately.
+- AI players can stagnate, improve, or decline.
+32.5 Scouting tests
+- Scout reports preserve their author and date.
+- Scout quality influences accuracy.
+- More observations improve confidence.
+- Scouts can disagree.
+- Hidden prospects can be discovered.
+- Scouting does not reveal exact hidden potential as certainty.
+32.6 World simulation tests
+Run multiple simulated years with the user inactive. Inspect:
+- Talent distribution.
+- College roster turnover.
+- Club and academy promotion.
+- G League movement.
+- NBA call-ups.
+- Overseas signings.
+- Career longevity.
+- Retirement rates.
+- AI transaction volume.
+- League competitive balance.
+Avoid excessive transfers, unrealistic roster churn, universal player development, or an ecosystem where every prospect becomes a professional star.
+33. FINAL ACCEPTANCE CRITERIA
+Part 6 is not complete merely because the new screens render.
+
+The following must be demonstrably functional:
+1. Existing player identity is reused across all new pathways.
+2. Club, high-school, college, professional, and international records remain distinct and linked.
+3. Club competitions have schedules, rosters, results, and statistics where implemented.
+4. Showcase and camp events create meaningful evaluations.
+5. Additional college levels have distinct structures and rulesets.
+6. Prep and junior-college pathways work end-to-end.
+7. The G League is connected to its NBA affiliates.
+8. Summer League and training-camp roster decisions work.
+9. Undrafted players have multiple career opportunities.
+10. Professional contract statuses are rules-aware.
+11. International career moves preserve team and competition history.
+12. Player development is skill-specific and individualized.
+13. Potential is represented with uncertainty.
+14. Scouts have different expertise and can disagree.
+15. Hidden prospects can emerge through performance.
+16. AI players make independent career decisions.
+17. Player roles and tendencies evolve based on evidence.
+18. Career-origin modes are playable.
+19. Women's pathways use the appropriate separate structures.
+20. The world calendar prevents invalid overlaps.
+21. Save migrations preserve all pre-Part-6 data.
+22. New interfaces are integrated with existing team and player profiles.
+23. Real and generated data remain clearly distinguished.
+24. The system performs acceptably on ordinary desktop hardware.
+25. All major features from Parts 1–5 continue to work.
+34. FINAL DEVELOPMENT INSTRUCTIONS
+Treat this as a serious sports simulation project. Do not implement only the easiest visible parts. The value of Part 6 comes from the systems connecting to one another.
+
+Do not:
+- Restart the application.
+- Replace existing working features.
+- Remove the user's unlimited upgrade-point option.
+- Create a duplicate player database.
+- Hardcode every player into one competition.
+- Treat Division I as the only college route.
+- Treat the NBA as the only professional destination.
+- Make every prospect a future superstar.
+- Make every player transfer every offseason.
+- Invent real-world rosters or logos.
+- Apply one league's rules to every other league.
+- Generate statistics that do not reconcile with game results.
+- Create dead-end interfaces or nonfunctional buttons.
+- Claim that coverage is complete without a validation report.
+Do:
+- Inspect the current implementation first.
+- Reuse existing systems wherever possible.
+- Keep the architecture modular and browser-based.
+- Preserve backward compatibility.
+- Build one phase at a time.
+- Test every phase before continuing.
+- Use verified data and transparent estimates.
+- Create rich, connected player histories.
+- Make the AI world evolve independently.
+- Give the user meaningful career decisions.
+- Make alternate routes viable and rewarding.
+- Track why every player moved, developed, or received an opportunity.
+THE FINAL VISION
+When this expansion is finished, basketball should feel like a true worldwide talent ecosystem.
+
+A player should be able to begin as an unknown local prospect, play for a grassroots club, attend a high school, transfer to a prep school, compete in a lower college division, become a breakout prospect, receive a professional opportunity, spend time in the G League, make an NBA roster, move overseas later in their career, return to the NBA, and eventually retire as a respected veteran.
+
+Another player might take a completely different path and become a professional star without ever playing NCAA Division I basketball.
+
+The user should be able to follow one career in detail while thousands of AI-controlled players pursue their own goals throughout the same world.
+
+Scouts should find players. Coaches should develop them. Organizations should compete for them. Players should make decisions. Opportunities should appear and disappear. Some careers should become legendary; others should be short, difficult, or unexpected.
+
+Part 1 created the basketball world. Part 2 deepened the MyPLAYER experience. Part 3 expanded high-school and international basketball. Part 4 created franchise management. Part 5 expanded the universe. Part 6 must connect every level of basketball through a believable, persistent player-development and career-pathway system.
+
+Do not just add more teams to a database. Build the living network that allows basketball players to move through the world.

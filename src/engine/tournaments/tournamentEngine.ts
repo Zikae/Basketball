@@ -14,7 +14,7 @@ import {
   TournamentMatchup,
 } from '../../types/basketball';
 import { simulateBasketballGame } from '../simulation/matchEngine';
-import { applyBoxScoreToStats, updateLeagueRecordsFromBoxScore } from '../statistics/statsEngine';
+import { applyBoxScoreToPlayer, updateLeagueRecordsFromBoxScore } from '../statistics/statsEngine';
 
 function getTeamRoster(players: Record<string, Player>, teamId: string): Player[] {
   return Object.values(players).filter((p) => p.teamId === teamId);
@@ -226,12 +226,22 @@ export function simulateTournamentMatchup(
     state.boxScores[box.gameId] = box;
   }
 
-  // Apply stats to players
-  for (const line of [...box.home.players, ...box.away.players]) {
-    const p = state.players[line.playerId];
-    if (p) {
-      applyBoxScoreToStats(p.seasonStats, line);
-      applyBoxScoreToStats(p.careerStats, line);
+  // Apply stats cleanly with competition separation (NBA Cup knockout NEVER inflates NBA regular-season 82 GP!)
+  for (const [sideTeamId, sideLines] of [
+    [box.home.teamId, box.home.players],
+    [box.away.teamId, box.away.players],
+  ] as const) {
+    for (const line of sideLines) {
+      const p = state.players[line.playerId];
+      if (p) {
+        applyBoxScoreToPlayer(p, line, {
+          gameId: box.gameId,
+          teamId: sideTeamId,
+          league: isNBA ? 'NBA' : 'NCAA',
+          competitionType,
+          isCupKnockout: competitionType === 'NBA Cup',
+        });
+      }
     }
   }
   updateLeagueRecordsFromBoxScore(state, box);
@@ -764,6 +774,23 @@ export function runAllStarWeekend(state: CareerState): AllStarWeekendState {
     },
   });
   state.boxScores[asgBox.gameId] = asgBox;
+  // Record All-Star Game strictly in ALL_STAR competition bucket (never seasonStats or careerStats)
+  for (const [sideTeamId, sideLines] of [
+    [asgBox.home.teamId, asgBox.home.players],
+    [asgBox.away.teamId, asgBox.away.players],
+  ] as const) {
+    for (const line of sideLines) {
+      const p = state.players[line.playerId];
+      if (p) {
+        applyBoxScoreToPlayer(p, line, {
+          gameId: asgBox.gameId,
+          teamId: sideTeamId,
+          league: 'NBA',
+          competitionType: 'All-Star Game',
+        });
+      }
+    }
+  }
 
   // 3-Point Contest (top 6 shooters)
   const shooters = [...nbaPlayers]
@@ -852,6 +879,23 @@ export function buildAndRunNBAPlayIn(state: CareerState): NBAPlayoffsState {
       },
     });
     state.boxScores[box.gameId] = box;
+    // Record NBA Play-In strictly in NBA_PLAY_IN competition bucket (never regular-season GP!)
+    for (const [sideTeamId, sideLines] of [
+      [box.home.teamId, box.home.players],
+      [box.away.teamId, box.away.players],
+    ] as const) {
+      for (const line of sideLines) {
+        const p = state.players[line.playerId];
+        if (p) {
+          applyBoxScoreToPlayer(p, line, {
+            gameId: box.gameId,
+            teamId: sideTeamId,
+            league: 'NBA',
+            competitionType: 'NBA Play-In',
+          });
+        }
+      }
+    }
     const winnerId = box.home.points >= box.away.points ? teamA.id : teamB.id;
     const loserId = winnerId === teamA.id ? teamB.id : teamA.id;
     return {
@@ -999,9 +1043,21 @@ export function simulatePlayoffSeriesToCompletion(
       boxScoreId: box.gameId,
     });
 
-    for (const line of [...box.home.players, ...box.away.players]) {
-      const p = state.players[line.playerId];
-      if (p) applyBoxScoreToStats(p.careerStats, line);
+    for (const [sideTeamId, sideLines] of [
+      [box.home.teamId, box.home.players],
+      [box.away.teamId, box.away.players],
+    ] as const) {
+      for (const line of sideLines) {
+        const p = state.players[line.playerId];
+        if (p) {
+          applyBoxScoreToPlayer(p, line, {
+            gameId: box.gameId,
+            teamId: sideTeamId,
+            league: 'NBA',
+            competitionType: series.round === 4 ? 'NBA Finals' : 'NBA Playoffs',
+          });
+        }
+      }
     }
     updateLeagueRecordsFromBoxScore(state, box);
   }

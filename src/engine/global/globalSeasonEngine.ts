@@ -11,7 +11,7 @@ import {
   TournamentMatchup,
 } from '../../types/basketball';
 import { simulateBasketballGame } from '../simulation/matchEngine';
-import { applyBoxScoreToStats, computePlayerAverages } from '../statistics/statsEngine';
+import { applyBoxScoreToPlayer, computePlayerAverages } from '../statistics/statsEngine';
 
 function formatDateOffset(seasonYear: number, monthStart: number, dayStart: number, offsetDays: number): string {
   const dt = new Date(Date.UTC(seasonYear - 1, monthStart - 1, dayStart + offsetDays));
@@ -368,11 +368,20 @@ export function simulateHSPlayoffRound(state: CareerState, full: boolean): HighS
         },
       });
 
-      for (const line of [...box.home.players, ...box.away.players]) {
-        const p = state.players[line.playerId];
-        if (!p) continue;
-        applyBoxScoreToStats(p.seasonStats, line);
-        applyBoxScoreToStats(p.careerStats, line);
+      for (const [sideTeamId, sideLines] of [
+        [box.home.teamId, box.home.players],
+        [box.away.teamId, box.away.players],
+      ] as const) {
+        for (const line of sideLines) {
+          const p = state.players[line.playerId];
+          if (!p) continue;
+          applyBoxScoreToPlayer(p, line, {
+            gameId: box.gameId,
+            teamId: sideTeamId,
+            league: 'HS',
+            competitionType: 'HS Playoffs',
+          });
+        }
       }
 
       m.scoreA = box.home.points;
@@ -606,11 +615,20 @@ export function simulateIntlPlayoffsRound(state: CareerState, full: boolean): In
         },
       });
 
-      for (const line of [...box.home.players, ...box.away.players]) {
-        const p = state.players[line.playerId];
-        if (!p) continue;
-        applyBoxScoreToStats(p.seasonStats, line);
-        applyBoxScoreToStats(p.careerStats, line);
+      for (const [sideTeamId, sideLines] of [
+        [box.home.teamId, box.home.players],
+        [box.away.teamId, box.away.players],
+      ] as const) {
+        for (const line of sideLines) {
+          const p = state.players[line.playerId];
+          if (!p) continue;
+          applyBoxScoreToPlayer(p, line, {
+            gameId: box.gameId,
+            teamId: sideTeamId,
+            league: 'INTL',
+            competitionType: 'International Playoffs',
+          });
+        }
       }
 
       m.scoreA = box.home.points;

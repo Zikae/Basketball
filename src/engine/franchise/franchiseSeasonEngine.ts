@@ -13,9 +13,9 @@ import {
   TournamentMatchup,
 } from '../../types/basketball';
 import { FranchiseState, TeamTacticalProfile } from '../../types/franchise';
-import { createEmptyStats } from '../../data/nba/rosters';
 import { applyArchetype } from '../../data/archetypes';
 import { createSeededRng, simulateBasketballGame, SimTeamInput } from '../simulation/matchEngine';
+import { applyBoxScoreToPlayer, resetPlayerSeasonTracking } from '../statistics/statsEngine';
 import { generateCollegeSchedule, generateNBASchedule } from '../scheduling/scheduleEngine';
 import { generateInternationalSchedule } from '../global/globalSeasonEngine';
 import {
@@ -53,35 +53,6 @@ import {
   recordHomeGameBusinessImpact,
   refreshOwnerObjectives,
 } from './franchiseBusinessSandboxEngine';
-
-function applyPlayerBoxScoreToTotals(player: Player, line: PlayerBoxScore): void {
-  const applyTarget = (t: Player['seasonStats']) => {
-    t.gamesPlayed += 1;
-    if (line.started) t.gamesStarted += 1;
-    t.minutes += line.minutes;
-    t.points += line.points;
-    t.rebounds += line.rebounds;
-    t.offensiveRebounds += line.offensiveRebounds;
-    t.defensiveRebounds += line.defensiveRebounds;
-    t.assists += line.assists;
-    t.steals += line.steals;
-    t.blocks += line.blocks;
-    t.turnovers += line.turnovers;
-    t.fouls += line.fouls;
-    t.fgm += line.fgm;
-    t.fga += line.fga;
-    t.tpm += line.tpm;
-    t.tpa += line.tpa;
-    t.ftm += line.ftm;
-    t.fta += line.fta;
-    t.plusMinus += line.plusMinus;
-    const cats10 = [line.points, line.rebounds, line.assists, line.steals, line.blocks].filter((v) => v >= 10).length;
-    if (cats10 >= 2) t.doubleDoubles += 1;
-    if (cats10 >= 3) t.tripleDoubles += 1;
-  };
-  applyTarget(player.seasonStats);
-  applyTarget(player.careerStats);
-}
 
 function updateTeamRecordFromScore(
   rec: TeamRecord,
@@ -125,11 +96,16 @@ function buildSimTeamInput(
   state: FranchiseState,
   teamId: string,
   tacticalOverride?: TeamTacticalProfile,
+  enforceNba82Cap = false,
 ): SimTeamInput {
   const meta = getUnifiedTeamMeta(state, teamId);
   const dc = state.depthCharts[teamId];
   const inactiveSet = new Set([...(dc?.inactiveIds ?? []), ...(dc?.affiliateIds ?? [])]);
   let roster = getTeamRosterPlayers(state, teamId).filter((p) => !inactiveSet.has(p.id) && !p.injury);
+  if (enforceNba82Cap && state.activeLeague === 'NBA') {
+    const underCap = roster.filter((p) => p.seasonStats.gamesPlayed < 82);
+    if (underCap.length >= 7) roster = underCap;
+  }
   if (roster.length < 7) {
     roster = getTeamRosterPlayers(state, teamId).filter((p) => !p.injury);
   }
@@ -163,11 +139,13 @@ function simulateScheduledGameInternal(
     state,
     game.homeTeamId,
     game.homeTeamId === state.controlledTeamId ? userTacticalOverride : undefined,
+    true,
   );
   const awayInput = buildSimTeamInput(
     state,
     game.awayTeamId,
     game.awayTeamId === state.controlledTeamId ? userTacticalOverride : undefined,
+    true,
   );
 
   const box = simulateBasketballGame({
@@ -197,16 +175,26 @@ function simulateScheduledGameInternal(
     state.boxScores[box.gameId] = box;
   }
 
-  // Update player season & career stats + fatigue/injuries
+  // Update player season & career stats with competition separation & trade splits + fatigue/injuries
   const rng = createSeededRng(state.seed + game.day * 31 + box.home.points);
-  for (const line of [...box.home.players, ...box.away.players]) {
-    const p = state.players[line.playerId];
-    if (!p) continue;
-    applyPlayerBoxScoreToTotals(p, line);
-    p.fatigue = Math.min(85, Math.round(p.fatigue + line.minutes * 0.45));
+  for (const [sideTeamId, sideLines] of [
+    [box.home.teamId, box.home.players],
+    [box.away.teamId, box.away.players],
+  ] as const) {
+    for (const line of sideLines) {
+      const p = state.players[line.playerId];
+      if (!p) continue;
+      applyBoxScoreToPlayer(p, line, {
+        gameId: box.gameId,
+        teamId: sideTeamId,
+        league: state.activeLeague,
+        competitionType: game.competitionType,
+        isCupGroupGame: Boolean(game.isCupGame),
+      });
+      p.fatigue = Math.min(85, Math.round(p.fatigue + line.minutes * 0.45));
 
-    // Small realistic injury risk when enabled
-    if (state.settings.injuriesEnabled && line.minutes >= 20 && !p.injury) {
+      // Small realistic injury risk when enabled
+      if (state.settings.injuriesEnabled && line.minutes >= 20 && !p.injury) {
       const medFac =
         p.teamId === state.controlledTeamId
           ? state.finances[state.controlledTeamId]?.facilities.find((f) => f.category === 'Recovery')?.level ?? 2
@@ -239,6 +227,7 @@ function simulateScheduledGameInternal(
       }
     }
   }
+}
 
   // Update team standings records
   const homeWon = box.home.points > box.away.points;
@@ -571,6 +560,23 @@ function simSinglePlayoffMatch(
     detailed: homeId === state.controlledTeamId || awayId === state.controlledTeamId,
     seed: state.seed + gameId.length * 73 + state.currentDay * 19,
   });
+
+  // Record postseason stats into isolated competition buckets (never inflating NBA 82-GP regular-season stats)
+  for (const [sideTeamId, sideLines] of [
+    [box.home.teamId, box.home.players],
+    [box.away.teamId, box.away.players],
+  ] as const) {
+    for (const line of sideLines) {
+      const p = state.players[line.playerId];
+      if (!p) continue;
+      applyBoxScoreToPlayer(p, line, {
+        gameId: box.gameId,
+        teamId: sideTeamId,
+        league: state.activeLeague,
+        competitionType,
+      });
+    }
+  }
 
   if (homeId === state.controlledTeamId || awayId === state.controlledTeamId || competitionType === 'NBA Finals') {
     state.boxScores[box.gameId] = box;
@@ -972,8 +978,8 @@ export function advanceToNextFranchiseSeason(state: FranchiseState): FranchiseSt
     const facLv = p.teamId === next.controlledTeamId ? practiceFac : 2;
     const { retired } = applyOffseasonDevelopmentAndAging(p, next.developmentPlans[p.id], coachDev, facLv, rng);
 
-    // Reset seasonStats (careerStats stays 100% intact!)
-    p.seasonStats = createEmptyStats();
+    // Reset seasonStats + competition/team split tracking (careerStats stays 100% intact!)
+    resetPlayerSeasonTracking(p);
 
     if (retired) {
       retiredNames.push(`${playerFullName(p)} (${p.age})`);

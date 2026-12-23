@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
-import { Database, Download, ExternalLink, Home, RotateCcw, Save, Settings, Upload } from 'lucide-react';
+import { Database, Download, ExternalLink, FlaskConical, Home, RotateCcw, Save, Settings, Upload } from 'lucide-react';
 import { DATA_SOURCES_REGISTRY } from '../../data/dataSources';
+import { SIM_ENGINE_VERSION } from '../../engine/simulation/simConfig';
 import { exportCareerJson } from '../../services/saves/saveManager';
 import { CareerState, GameSettings } from '../../types/basketball';
 
@@ -12,6 +13,7 @@ interface SettingsAndDataPageProps {
   onManualSave?: () => void;
   onRestoreBackup?: () => Promise<boolean>;
   onImportSave?: (jsonText: string) => string | null;
+  onOpenSimLab?: () => void;
   onReturnToMenu: () => void;
 }
 
@@ -31,6 +33,7 @@ export const SettingsAndDataPage: React.FC<SettingsAndDataPageProps> = ({
   onManualSave,
   onRestoreBackup,
   onImportSave,
+  onOpenSimLab,
   onReturnToMenu,
 }) => {
   const [subTab, setSubTab] = useState<'settings' | 'saves' | 'datasources'>(defaultTab);
@@ -78,10 +81,10 @@ export const SettingsAndDataPage: React.FC<SettingsAndDataPageProps> = ({
       <div className="bg-[#11151E] border border-white/10 rounded-lg p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-400">
-            Configuration, Saves & Transparency
+            Configuration, Saves &amp; Transparency · Sim Engine v{state?.simEngineVersion ?? SIM_ENGINE_VERSION}
           </div>
           <h1 className="font-display text-3xl font-extrabold text-white mt-0.5">
-            Data Sources, Settings & Save Management
+            Data Sources, Settings &amp; Save Management
           </h1>
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -121,6 +124,16 @@ export const SettingsAndDataPage: React.FC<SettingsAndDataPageProps> = ({
             >
               <Save className="w-3.5 h-3.5" />
               Save Slots & JSON
+            </button>
+          )}
+          {onOpenSimLab && (
+            <button
+              type="button"
+              onClick={onOpenSimLab}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[#0D1017] border border-amber-500/40 hover:border-amber-400 text-xs font-semibold text-amber-300"
+            >
+              <FlaskConical className="w-3.5 h-3.5" />
+              Simulation Lab
             </button>
           )}
           <button

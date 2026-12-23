@@ -1,0 +1,60 @@
+{
+  "schemaVersion": "2.1.0",
+  "engineVersion": "2.1.0",
+  "seasonSnapshot": "2025–26 Season",
+  "snapshotDate": "2026-04-15",
+  "provenancePolicy": "Real athletes, official logos, and historical records are never fabricated. Unverified roster slots are explicitly labeled GENERATED_SIMULATION or ROSTER_UNAVAILABLE. Historical season-long injuries are strictly isolated from simulated alternate timelines.",
+  "historicalAvailability202526": [
+    {
+      "playerName": "Damian Lillard",
+      "historicalRosterStatus": "WAIVED",
+      "historicalInjuryStatus": "WAIVED_REHAB",
+      "historicalInjuryStartDate": "2025-04-27",
+      "historicalGamesMissed": 82,
+      "historicalSourceName": "NBA.com — Bucks waive Damian Lillard (July 8, 2025)",
+      "historicalSourceUrl": "https://www.nba.com/news/bucks-waive-damian-lillard",
+      "verifiedAt": "2026-04-15"
+    },
+    {
+      "playerName": "Tyrese Haliburton",
+      "historicalRosterStatus": "INJURED_OUT",
+      "historicalInjuryStatus": "OUT_FOR_SEASON",
+      "historicalInjuryStartDate": "2025-06-22",
+      "historicalGamesMissed": 82,
+      "historicalSourceName": "NBA.com — Tyrese Haliburton Achilles injury & recovery timeline",
+      "historicalSourceUrl": "https://www.nba.com/news/tyrese-haliburton-set-to-return-tuesday",
+      "verifiedAt": "2026-04-15"
+    },
+    {
+      "playerName": "Kyrie Irving",
+      "historicalRosterStatus": "INJURED_OUT",
+      "historicalInjuryStatus": "OUT_FOR_SEASON",
+      "historicalInjuryStartDate": "2025-03-03",
+      "historicalGamesMissed": 82,
+      "historicalSourceName": "NBA.com — Kyrie Irving will not return during 2025–26 season",
+      "historicalSourceUrl": "https://www.nba.com/news/kyrie-irving-wont-return-2025-26-season",
+      "verifiedAt": "2026-04-15"
+    }
+  ],
+  "logoPolicy": {
+    "verifiedOfficialMarks": ["NBA (30/30)", "NCAA Men's D1 (ESPN Asset IDs)", "WNBA (Official Marks)", "NCAA Women's D1 (Official Marks)"],
+    "honestFallbacks": "Competitions without verified redistributable official logo URLs render official team-color SVG monograms with zero fabricated or broken images."
+  },
+  "competitions": [
+    { "competitionId": "comp_nba_2025_26", "shortName": "NBA", "expectedTeams": 30, "rosterCompleteness": "PARTIAL_VERIFIED", "officialSourceUrl": "https://www.nba.com/teams" },
+    { "competitionId": "comp_wnba_2025", "shortName": "WNBA", "expectedTeams": 13, "rosterCompleteness": "PARTIAL_VERIFIED", "officialSourceUrl": "https://www.wnba.com/teams" },
+    { "competitionId": "comp_g_league_2025_26", "shortName": "G League", "expectedTeams": 31, "rosterCompleteness": "DIRECTORY_ONLY", "officialSourceUrl": "https://gleague.nba.com/teams" },
+    { "competitionId": "comp_ncaa_m_d1", "shortName": "NCAA D1 Men", "expectedTeams": 365, "rosterCompleteness": "PARTIAL_VERIFIED", "officialSourceUrl": "https://www.ncaa.com/sports/basketball-men/d1" },
+    { "competitionId": "comp_ncaa_w_d1", "shortName": "NCAA D1 Women", "expectedTeams": 362, "rosterCompleteness": "PARTIAL_VERIFIED", "officialSourceUrl": "https://www.ncaa.com/sports/basketball-women/d1" },
+    { "competitionId": "comp_ncaa_d2", "shortName": "NCAA D2", "expectedTeams": 290, "rosterCompleteness": "DIRECTORY_ONLY", "officialSourceUrl": "https://www.ncaa.com/sports/basketball-men/d2" },
+    { "competitionId": "comp_ncaa_d3", "shortName": "NCAA D3", "expectedTeams": 420, "rosterCompleteness": "DIRECTORY_ONLY", "officialSourceUrl": "https://www.ncaa.com/sports/basketball-men/d3" },
+    { "competitionId": "comp_naia_juco", "shortName": "NAIA & JUCO", "expectedTeams": 450, "rosterCompleteness": "DIRECTORY_ONLY", "officialSourceUrl": "https://www.njcaa.org/sports/mbkb/index" },
+    { "competitionId": "comp_prep_academies", "shortName": "Prep & Academies", "expectedTeams": 40, "rosterCompleteness": "DIRECTORY_ONLY", "officialSourceUrl": "https://nikeeyblscholastic.com/" },
+    { "competitionId": "comp_us_hs_varsity", "shortName": "U.S. High School", "expectedTeams": 18500, "rosterCompleteness": "PARTIAL_VERIFIED", "officialSourceUrl": "https://www.nfhs.org/state-associations/" },
+    { "competitionId": "comp_grassroots_aau", "shortName": "Grassroots / AAU", "expectedTeams": 80, "rosterCompleteness": "GENERATED_SIMULATION", "officialSourceUrl": "https://nikeeyb.com/" },
+    { "competitionId": "comp_intl_men_pro", "shortName": "International Men Pro", "expectedTeams": 120, "rosterCompleteness": "PARTIAL_VERIFIED", "officialSourceUrl": "https://www.euroleaguebasketball.net/euroleague/teams/" },
+    { "competitionId": "comp_intl_women_pro", "shortName": "International Women Pro", "expectedTeams": 40, "rosterCompleteness": "PARTIAL_VERIFIED", "officialSourceUrl": "https://www.fiba.basketball/en/events/euroleague-women-24-25" },
+    { "competitionId": "comp_fiba_national_teams", "shortName": "FIBA National Teams", "expectedTeams": 64, "rosterCompleteness": "PARTIAL_VERIFIED", "officialSourceUrl": "https://www.fiba.basketball/en/ranking/men" },
+    { "competitionId": "comp_historical_eras", "shortName": "Historical Eras", "expectedTeams": 24, "rosterCompleteness": "HISTORICAL_CURATED", "officialSourceUrl": "https://www.basketball-reference.com/leagues/" }
+  ]
+}

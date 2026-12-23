@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { Award, Flame, Infinity as InfinityIcon, RotateCcw, Sliders, TrendingUp, Users } from 'lucide-react';
+import { Award, Compass, Flame, Infinity as InfinityIcon, RotateCcw, Sliders, TrendingUp, Users } from 'lucide-react';
 import { applyArchetype, ARCHETYPES_BY_POSITION } from '../../data/archetypes';
 import { BADGE_DEFINITIONS } from '../../data/badges';
+import { PlayerIdentityDNASection } from '../../components/players/PlayerIdentityDNASection';
 import { formatHeight, getTopWeightedAttributesForPosition } from '../../engine/ratings/overall';
 import { computePlayerAverages, findPlayerComparisons } from '../../engine/statistics/statsEngine';
 import { AttributeKey, CareerState, CollegeRole, NBARole, PlayerAttributes } from '../../types/basketball';
@@ -131,7 +132,7 @@ const NBA_ROLES: NBARole[] = [
   'League Legend',
 ];
 
-type SubTab = 'upgrades' | 'badges' | 'stats' | 'gamelog' | 'comparisons';
+type SubTab = 'upgrades' | 'dna' | 'badges' | 'stats' | 'gamelog' | 'comparisons';
 
 export const MyPlayerPage: React.FC<MyPlayerPageProps> = ({
   state,
@@ -163,10 +164,15 @@ export const MyPlayerPage: React.FC<MyPlayerPageProps> = ({
   if (!user || !seasonAvg || !careerAvg) return null;
 
   const badgeTierMap = Object.fromEntries(user.badges.map((b) => [b.badgeId, b.tier]));
+  const currentTeamObj =
+    user.league === 'NBA' ? state.nbaTeams[user.teamId] : state.collegeTeams[user.teamId];
   const currentTeamName =
     user.league === 'NBA'
       ? state.nbaTeams[user.teamId]?.fullName ?? 'Free Agent'
       : state.collegeTeams[user.teamId]?.commonName ?? 'Uncommitted';
+  const currentTeammates = Object.values(state.players).filter(
+    (p) => p.teamId === user.teamId && p.league === user.league,
+  );
 
   const currentRole = user.league === 'NBA' ? state.myPlayer.nbaRole : state.myPlayer.collegeRole;
   const currentCategory = ATTR_CATEGORIES.find((c) => c.id === activeCat) ?? ATTR_CATEGORIES[0];
@@ -261,6 +267,7 @@ export const MyPlayerPage: React.FC<MyPlayerPageProps> = ({
           {(
             [
               ['upgrades', '∞ Infinite Upgrades', Sliders],
+              ['dna', 'Identity DNA & Arc', Compass],
               ['badges', `Badges (${user.badges.length}/38)`, Award],
               ['stats', 'Career Stats & Role', TrendingUp],
               ['gamelog', `Game Log (${state.myPlayer.gameLog.length})`, Flame],
@@ -441,6 +448,17 @@ export const MyPlayerPage: React.FC<MyPlayerPageProps> = ({
               })}
             </div>
           </div>
+        </div>
+      )}
+
+      {/* TAB 1B: IDENTITY DNA, 14-ROLE MASTERY & CAREER ARC */}
+      {subTab === 'dna' && (
+        <div className="bg-[#11151E] border border-white/10 rounded-lg p-6">
+          <PlayerIdentityDNASection
+            player={user}
+            teamCoachingStyle={currentTeamObj?.coachingStyle ?? 'Balanced'}
+            teammates={currentTeammates}
+          />
         </div>
       )}
 

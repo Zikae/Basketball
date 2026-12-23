@@ -1,11 +1,17 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import { BADGE_DEFINITIONS } from '../../data/badges';
 import { formatHeight } from '../../engine/ratings/overall';
 import { getRatingContextForLeague, getRatingContextLabel } from '../../engine/rulesets/competitionRulesets';
-import { computePlayerAverages, findPlayerComparisons } from '../../engine/statistics/statsEngine';
+import {
+  computePer100Rates,
+  computePer36Rates,
+  computePlayerAverages,
+  findPlayerComparisons,
+} from '../../engine/statistics/statsEngine';
 import { AttributeKey, CareerState, LeagueType, Player } from '../../types/basketball';
 import { TeamLogo } from '../common/TeamLogo';
+import { PlayerIdentityDNASection } from './PlayerIdentityDNASection';
 
 interface PlayerProfileModalProps {
   player: Player;
@@ -87,7 +93,10 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
   onSelectPlayer,
   onSelectTeam,
 }) => {
+  const [rateMode, setRateMode] = useState<'PER_GAME' | 'PER_36' | 'PER_100'>('PER_GAME');
   const avg = computePlayerAverages(player.seasonStats);
+  const per36 = computePer36Rates(player.seasonStats);
+  const per100 = computePer100Rates(player.seasonStats);
   const comps = findPlayerComparisons(player, state.players, 4);
 
   const nbaTeam = player.league === 'NBA' ? state.nbaTeams[player.teamId] : undefined;
@@ -95,6 +104,9 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
   const hsTeam = player.league === 'HS' ? state.highSchoolTeams?.[player.teamId] : undefined;
   const intlTeam = player.league === 'INTL' ? state.intlClubs?.[player.teamId] : undefined;
   const team = nbaTeam ?? collegeTeam ?? hsTeam ?? intlTeam;
+  const teammates = Object.values(state.players).filter(
+    (p) => p.teamId === player.teamId && p.league === player.league,
+  );
   const teamLogoUrl =
     nbaTeam?.logoUrl ??
     collegeTeam?.logoUrl ??
@@ -282,22 +294,73 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
 
           {/* Season Stats Strip */}
           <div>
-            <h3 className="text-sm font-semibold text-slate-200 mb-2">
-              {state.seasonLabel} Season Statistics ({player.seasonStats.gamesPlayed} GP)
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <h3 className="text-sm font-semibold text-slate-200">
+                {state.seasonLabel} Season Statistics ({player.seasonStats.gamesPlayed} GP)
+              </h3>
+              <div className="flex items-center gap-1">
+                {(
+                  [
+                    ['PER_GAME', 'Per Game'],
+                    ['PER_36', 'Per 36'],
+                    ['PER_100', 'Per 100'],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setRateMode(id)}
+                    className={`px-2.5 py-1 rounded text-[11px] font-medium whitespace-nowrap shrink-0 ${
+                      rateMode === id
+                        ? 'bg-amber-500 text-slate-950 font-semibold'
+                        : 'bg-[#0D1017] border border-white/10 text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="grid grid-cols-5 sm:grid-cols-10 gap-2 bg-[#0D1017] border border-white/10 rounded-md p-3 font-mono tabular-nums text-center">
-              {[
-                ['MPG', avg.mpg],
-                ['PPG', avg.ppg],
-                ['RPG', avg.rpg],
-                ['APG', avg.apg],
-                ['SPG', avg.spg],
-                ['BPG', avg.bpg],
-                ['FG%', `${avg.fgPct}%`],
-                ['3P%', `${avg.tpPct}%`],
-                ['FT%', `${avg.ftPct}%`],
-                ['TS%', `${avg.tsPct}%`],
-              ].map(([label, val]) => (
+              {(rateMode === 'PER_GAME'
+                ? [
+                    ['MPG', avg.mpg],
+                    ['PPG', avg.ppg],
+                    ['RPG', avg.rpg],
+                    ['APG', avg.apg],
+                    ['SPG', avg.spg],
+                    ['BPG', avg.bpg],
+                    ['FG%', `${avg.fgPct}%`],
+                    ['3P%', `${avg.tpPct}%`],
+                    ['FT%', `${avg.ftPct}%`],
+                    ['TS%', `${avg.tsPct}%`],
+                  ]
+                : rateMode === 'PER_36'
+                ? [
+                    ['MPG', avg.mpg],
+                    ['PTS/36', per36.pts36],
+                    ['REB/36', per36.reb36],
+                    ['AST/36', per36.ast36],
+                    ['STL/36', per36.stl36],
+                    ['BLK/36', per36.blk36],
+                    ['TOV/36', per36.tov36],
+                    ['3PA/36', per36.tpa36],
+                    ['FTA/36', per36.fta36],
+                    ['TS%', `${avg.tsPct}%`],
+                  ]
+                : [
+                    ['MPG', avg.mpg],
+                    ['PTS/100', per100.pts100],
+                    ['REB/100', per100.reb100],
+                    ['AST/100', per100.ast100],
+                    ['STL/100', per100.stl100],
+                    ['BLK/100', per100.blk100],
+                    ['TOV/100', per100.tov100],
+                    ['FG%', `${avg.fgPct}%`],
+                    ['3P%', `${avg.tpPct}%`],
+                    ['TS%', `${avg.tsPct}%`],
+                  ]
+              ).map(([label, val]) => (
                 <div key={String(label)}>
                   <div className="text-[11px] text-slate-400 font-sans">{label}</div>
                   <div className="text-sm font-semibold text-white mt-0.5">{val}</div>
@@ -305,6 +368,14 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
               ))}
             </div>
           </div>
+
+          {/* Identity DNA, 14-Role Mastery & Career Arc */}
+          <PlayerIdentityDNASection
+            player={player}
+            teamCoachingStyle={nbaTeam?.coachingStyle ?? collegeTeam?.coachingStyle ?? 'Balanced'}
+            teammates={teammates}
+            compact
+          />
 
           {/* Badges */}
           <div>

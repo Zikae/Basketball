@@ -69,12 +69,14 @@ import {
 } from '../recruiting/recruitingEngine';
 import { generateCollegeSchedule, generateNBASchedule } from '../scheduling/scheduleEngine';
 import { simulateBasketballGame } from '../simulation/matchEngine';
+import { SIM_ENGINE_VERSION } from '../simulation/simConfig';
 import {
-  applyBoxScoreToStats,
+  applyBoxScoreToPlayer,
   applyGameToTeamRecord,
   computePlayerAverages,
   createBaselineRecords,
   gradeBoxScore,
+  resetPlayerSeasonTracking,
   updateLeagueRecordsFromBoxScore,
 } from '../statistics/statsEngine';
 import {
@@ -317,6 +319,7 @@ export function createCareerFromCharacter(
 
   const state: CareerState = {
     version: CURRENT_SAVE_VERSION,
+    simEngineVersion: SIM_ENGINE_VERSION,
     slotId,
     saveName: `${userPlayer.firstName} ${userPlayer.lastName} Career`,
     lastSavedAt: new Date().toISOString(),
@@ -728,12 +731,21 @@ function buildSimInputForGame(
   const life = involvesUser ? ensureCareerLife(state) : state.careerLife;
   const activePlan = planOverride ?? life?.defaultGamePlan;
 
-  const homeRoster = rosterIndex
+  const rawHomeRoster = rosterIndex
     ? rosterIndex[homeTeam.id] ?? []
     : Object.values(state.players).filter((p) => p.teamId === homeTeam.id);
-  const awayRoster = rosterIndex
+  const rawAwayRoster = rosterIndex
     ? rosterIndex[awayTeam.id] ?? []
     : Object.values(state.players).filter((p) => p.teamId === awayTeam.id);
+
+  // Enforce strict NBA 82-game regular-season player GP cap (e.g., midseason traded players)
+  const filterNbaCap = (roster: Player[]): Player[] => {
+    if (game.league !== 'NBA') return roster;
+    const eligible = roster.filter((p) => p.seasonStats.gamesPlayed < 82);
+    return eligible.length >= 7 ? eligible : roster;
+  };
+  const homeRoster = filterNbaCap(rawHomeRoster);
+  const awayRoster = filterNbaCap(rawAwayRoster);
 
   return {
     homeTeam,
@@ -853,16 +865,26 @@ function applySimulatedGameBoxScore(
   const fatigueScale =
     state.settings.fatigueImpact === 'Low' ? 0.65 : state.settings.fatigueImpact === 'High' ? 1.35 : 1.0;
 
-  // Apply player stats, controlled recent form, fatigue, and injury checks
-  for (const line of [...box.home.players, ...box.away.players]) {
-    const p = state.players[line.playerId];
-    if (!p) continue;
-    applyBoxScoreToStats(p.seasonStats, line);
-    applyBoxScoreToStats(p.careerStats, line);
-    const formDelta = line.gameScore > 16 ? 0.6 : line.gameScore < 6 ? -0.5 : 0;
-    p.recentForm = Math.max(-4, Math.min(4, Number((p.recentForm * 0.75 + formDelta).toFixed(2))));
-    p.fatigue = Math.min(55, p.fatigue + Math.round(line.minutes * 0.45 * fatigueScale));
-    maybeTriggerInjury(p, state.settings, game.date);
+  // Apply player stats with strict competition separation, trade splits, 82-GP cap, fatigue & injuries
+  for (const [sideTeamId, sideLines] of [
+    [box.home.teamId, box.home.players],
+    [box.away.teamId, box.away.players],
+  ] as const) {
+    for (const line of sideLines) {
+      const p = state.players[line.playerId];
+      if (!p) continue;
+      applyBoxScoreToPlayer(p, line, {
+        gameId: box.gameId,
+        teamId: sideTeamId,
+        league: game.league,
+        competitionType: game.competitionType,
+        isCupGroupGame: Boolean(game.isCupGame),
+      });
+      const formDelta = line.gameScore > 16 ? 0.6 : line.gameScore < 6 ? -0.5 : 0;
+      p.recentForm = Math.max(-4, Math.min(4, Number((p.recentForm * 0.75 + formDelta).toFixed(2))));
+      p.fatigue = Math.min(55, p.fatigue + Math.round(line.minutes * 0.45 * fatigueScale));
+      maybeTriggerInjury(p, state.settings, game.date);
+    }
   }
 
   updateLeagueRecordsFromBoxScore(state, box);
@@ -1981,6 +2003,7 @@ function recordHistoricalSeasonSnapshot(state: CareerState): void {
     nbaMvpName: nbaMvp,
     nbaCupChampionName: cupChamp,
     draftNumberOnePick: topPick,
+    simEngineVersion: SIM_ENGINE_VERSION,
   });
 }
 
@@ -2023,7 +2046,7 @@ export function startNextSeason(
 
   for (const p of Object.values(next.players)) {
     p.age += 1;
-    p.seasonStats = createEmptyStats();
+    resetPlayerSeasonTracking(p);
     p.fatigue = 0;
     p.recentForm = 0;
     p.injury = null;
@@ -2243,7 +2266,7 @@ export function graduateHSToCollegeRecruitingAction(state: CareerState): CareerS
   user.classYear = 'FR';
   user.age = Math.max(18, user.age + 1);
   user.ratingContext = 'COLLEGE_SIM_OVR';
-  user.seasonStats = createEmptyStats();
+  resetPlayerSeasonTracking(user);
   next.myPlayer.recruitingProfile = generateRecruitingProfile(user, next.collegeTeams, next.players);
   next.stage = 'RECRUITING';
   pushNews(next, {

@@ -235,6 +235,220 @@ export interface PlayerInjury {
   occurredOn: string;
 }
 
+export interface ShotCategorySplit {
+  fgm: number;
+  fga: number;
+}
+
+export interface PlayerShotBreakdown {
+  restrictedArea: ShotCategorySplit;
+  otherPaint: ShotCategorySplit;
+  shortMid: ShotCategorySplit;
+  longMid: ShotCategorySplit;
+  cornerThree: ShotCategorySplit;
+  aboveBreakThree: ShotCategorySplit;
+  catchAndShoot: ShotCategorySplit;
+  pullUp: ShotCategorySplit;
+  contested: ShotCategorySplit;
+  transition: ShotCategorySplit;
+  post: ShotCategorySplit;
+  putback: ShotCategorySplit;
+}
+
+export type PlayerOffensiveRole =
+  | 'Heliocentric Engine'
+  | 'Lead Point Guard'
+  | 'Scoring Point Guard'
+  | 'Primary Ball Handler'
+  | 'Primary Scoring Option'
+  | 'Secondary Creator'
+  | 'Point Forward'
+  | 'Off-Ball Movement Shooter'
+  | 'Isolation Scorer'
+  | 'Pick-and-Roll Creator'
+  | 'Catch-and-Shoot Specialist'
+  | 'Slasher'
+  | 'Post Scorer'
+  | 'Post Hub'
+  | 'Stretch Big'
+  | 'Playmaking Center'
+  | 'Rim Runner'
+  | 'Connector'
+  | 'Defensive Specialist'
+  | 'Low-Usage Finisher'
+  | 'Low-Usage Role Player';
+
+export type TimelineMode = 'HISTORICAL_ACCURACY' | 'ALTERNATE_UNIVERSE' | 'SANDBOX';
+
+export type CanonicalRosterStatus =
+  | 'Active'
+  | 'Inactive'
+  | 'Injured'
+  | 'Suspended'
+  | 'Reserve'
+  | 'Two-Way'
+  | 'Developmental'
+  | 'Academy'
+  | 'Youth'
+  | 'On Loan'
+  | 'Registered Unavailable'
+  | 'Released'
+  | 'Waived'
+  | 'Transferred'
+  | 'Retired'
+  | 'Unknown';
+
+export interface HistoricalAvailabilityRecord {
+  seasonLabel: string; // e.g. '2025–26'
+  historicalRosterStatus: CanonicalRosterStatus;
+  historicalInjuryStatus: 'HEALTHY' | 'PARTIAL_AVAILABILITY' | 'OUT_FOR_SEASON' | 'WAIVED_REHAB';
+  historicalInjuryDetail?: string;
+  historicalInjuryStartDate?: string;
+  historicalReturnDate?: string | null;
+  historicalGamesMissed?: number;
+  historicalTeamAffiliation?: string;
+  historicalSourceName: string;
+  historicalSourceUrl: string;
+  verifiedAt: string;
+  alternateUniverseNote?: string;
+}
+
+export type RoleMasteryKey =
+  | 'Primary Ball Handler'
+  | 'Secondary Creator'
+  | 'Off-Ball Shooter'
+  | 'Slasher'
+  | 'Pick-and-Roll Handler'
+  | 'Roll Man'
+  | 'Pop Big'
+  | 'Post Scorer'
+  | 'Wing Stopper'
+  | 'Point-of-Attack Defender'
+  | 'Help Defender'
+  | 'Rim Protector'
+  | 'Rebounder'
+  | 'Connector';
+
+export interface MultidimensionalReputation {
+  basketballRep: number;
+  recruitingRep: number;
+  proRep: number;
+  coachTrust: number;
+  teammateTrust: number;
+  fanPopularity: number;
+  mediaVisibility: number;
+  leadershipRep: number;
+  reliability: number;
+  marketability: number;
+  internationalRep: number;
+}
+
+export type PersonalPriorityId =
+  | 'Basketball Development'
+  | 'Education'
+  | 'Family & Personal Time'
+  | 'Community Involvement'
+  | 'Brand Building'
+  | 'Financial Planning'
+  | 'Recovery & Wellbeing';
+
+export type RealismPresetId =
+  | 'AUTHENTIC_CAREER'
+  | 'BALANCED_SIMULATION'
+  | 'STORY_DRIVEN'
+  | 'SANDBOX'
+  | 'HISTORICAL_SIMULATION'
+  | 'HARDCORE_FRONT_OFFICE'
+  | 'CUSTOM';
+
+export interface SignatureMomentRecord {
+  id: string;
+  gameId: string;
+  date: string;
+  seasonLabel: string;
+  competition: string;
+  teamId: string;
+  teamName: string;
+  opponentName: string;
+  playerIds: string[];
+  eventType:
+    | 'GAME_WINNER'
+    | 'CAREER_HIGH'
+    | 'THIRTY_POINT_GAME'
+    | 'FORTY_POINT_GAME'
+    | 'TRIPLE_DOUBLE'
+    | 'MAJOR_UPSET'
+    | 'RIVALRY_WIN'
+    | 'CHAMPIONSHIP_CLINCHER'
+    | 'BREAKOUT_PERFORMANCE'
+    | 'DRAFT_NIGHT'
+    | 'RECORD_MILESTONE';
+  title: string;
+  statContext: string;
+  scoreContext: string;
+  significanceReason: string;
+  chapterTitle: string;
+  pinned?: boolean;
+}
+
+export interface PlayerRivalryMemory {
+  id: string;
+  opponentPlayerId: string;
+  opponentName: string;
+  opponentTeamName: string;
+  opponentPosition: Position;
+  gamesFaced: number;
+  userWins: number;
+  opponentWins: number;
+  playoffMeetings: number;
+  intensity: number; // 0..100
+  reason: string;
+  memorableGameId?: string;
+  memorableHeadline?: string;
+  lastMeetingDate: string;
+}
+
+export interface SimPlayerTendencies {
+  rimRate: number;
+  paintRate: number;
+  shortMidRate: number;
+  longMidRate: number;
+  cornerThreeRate: number;
+  aboveBreakThreeRate: number;
+  catchAndShootBias: number;
+  pullUpBias: number;
+  passFirst: number;
+  isoTendency: number;
+  pnrTendency: number;
+  postBias: number;
+  transitionBias: number;
+  reboundCrash: number;
+  defensiveGamble: number;
+  usagePreference: number;
+  riskTolerance: number;
+  offBallMovement: number;
+  helpDefenseTendency: number;
+  contestDiscipline: number;
+}
+
+export type CompetitionStatBucket =
+  | 'NBA_REGULAR'
+  | 'NBA_CUP'
+  | 'NBA_PLAY_IN'
+  | 'NBA_PLAYOFFS'
+  | 'ALL_STAR'
+  | 'NCAA_REGULAR'
+  | 'NCAA_CONF_TOURNAMENT'
+  | 'NCAA_TOURNAMENT'
+  | 'HS_REGULAR'
+  | 'HS_PLAYOFFS'
+  | 'INTL_DOMESTIC'
+  | 'INTL_CONTINENTAL'
+  | 'INTL_PLAYOFFS'
+  | 'G_LEAGUE_REGULAR'
+  | 'WNBA_REGULAR'
+  | 'NATIONAL_TEAM';
+
 export interface PlayerSeasonStats {
   gamesPlayed: number;
   gamesStarted: number;
@@ -257,6 +471,42 @@ export interface PlayerSeasonStats {
   plusMinus: number;
   doubleDoubles: number;
   tripleDoubles: number;
+  // Granular Simulation Engine v2.0 tracking
+  reboundChances?: number;
+  contestedRebounds?: number;
+  boxouts?: number;
+  potentialAssists?: number;
+  secondaryAssists?: number;
+  passesLeadingToFoul?: number;
+  onBallSteals?: number;
+  passingLaneSteals?: number;
+  looseBallSteals?: number;
+  badPassTurnovers?: number;
+  lostBallTurnovers?: number;
+  offensiveFoulTurnovers?: number;
+  violationTurnovers?: number;
+  opponentFgm?: number;
+  opponentFga?: number;
+  opponentTpm?: number;
+  opponentTpa?: number;
+  contests?: number;
+  turnoversForced?: number;
+  possessionsOnCourt?: number;
+  teamPointsWhileOn?: number;
+  oppPointsWhileOn?: number;
+  teamReboundsWhileOn?: number;
+  oppReboundsWhileOn?: number;
+  teamFgmWhileOn?: number;
+  // Granular v2.1 playmaking & defensive event separation
+  assistOpportunities?: number;
+  passesLeadingToShots?: number;
+  touches?: number;
+  timeOfPossessionSec?: number;
+  deflections?: number;
+  alteredShots?: number;
+  rimContests?: number;
+  shotBreakdown?: PlayerShotBreakdown;
+  playedGameIds?: string[];
 }
 
 export interface Player {
@@ -298,10 +548,18 @@ export interface Player {
   heightDisplayOverride?: string; // e.g., "Not Listed" when unverified
   isUser?: boolean;
   fatigue: number; // 0..100
-  recentForm: number; // -5..+5 bounded form adjustment
+  recentForm: number; // -5..+5 bounded temporary form adjustment (never mutates base attributes)
   injury: PlayerInjury | null;
   seasonStats: PlayerSeasonStats;
   careerStats: PlayerSeasonStats;
+  competitionStats?: Partial<Record<CompetitionStatBucket, PlayerSeasonStats>>;
+  teamSplits?: Record<string, PlayerSeasonStats>;
+  simRole?: PlayerOffensiveRole;
+  simTendencies?: Partial<SimPlayerTendencies>;
+  rosterStatus?: CanonicalRosterStatus;
+  historicalAvailability?: HistoricalAvailabilityRecord;
+  roleMastery?: Partial<Record<RoleMasteryKey, number>>;
+  tendencyProvenance?: 'verified_real_world' | 'estimated_baseline' | 'generated_fictional' | 'evolved_simulated';
 }
 
 export interface RecruitingOffer {
@@ -341,6 +599,7 @@ export interface CareerSeasonLog {
   awards: string[];
   teamRecord: string;
   postseasonResult: string;
+  simEngineVersion?: string;
 }
 
 export interface MilestoneEntry {
@@ -521,6 +780,40 @@ export interface PlayerBoxScore {
   plusMinus: number;
   usagePct: number;
   gameScore: number;
+  // Granular v2.0 tracking
+  reboundChances?: number;
+  contestedRebounds?: number;
+  boxouts?: number;
+  potentialAssists?: number;
+  secondaryAssists?: number;
+  passesLeadingToFoul?: number;
+  onBallSteals?: number;
+  passingLaneSteals?: number;
+  looseBallSteals?: number;
+  badPassTurnovers?: number;
+  lostBallTurnovers?: number;
+  offensiveFoulTurnovers?: number;
+  violationTurnovers?: number;
+  opponentFgm?: number;
+  opponentFga?: number;
+  opponentTpm?: number;
+  opponentTpa?: number;
+  contests?: number;
+  turnoversForced?: number;
+  possessionsOnCourt?: number;
+  teamPointsWhileOn?: number;
+  oppPointsWhileOn?: number;
+  teamReboundsWhileOn?: number;
+  oppReboundsWhileOn?: number;
+  teamFgmWhileOn?: number;
+  assistOpportunities?: number;
+  passesLeadingToShots?: number;
+  touches?: number;
+  timeOfPossessionSec?: number;
+  deflections?: number;
+  alteredShots?: number;
+  rimContests?: number;
+  shotBreakdown?: PlayerShotBreakdown;
 }
 
 export interface TeamBoxScore {
@@ -538,10 +831,12 @@ export interface TeamBoxScore {
   offensiveRebounds: number;
   defensiveRebounds: number;
   rebounds: number;
+  teamRebounds?: number;
   assists: number;
   steals: number;
   blocks: number;
   turnovers: number;
+  teamTurnovers?: number;
   fouls: number;
   pointsInPaint: number;
   fastBreakPoints: number;
@@ -593,6 +888,7 @@ export interface GameBoxScore {
   largestLeadHome?: number;
   largestLeadAway?: number;
   leadChanges?: number;
+  simEngineVersion?: string;
 }
 
 export type OffensiveActionType =
@@ -655,6 +951,8 @@ export interface ShotEvent {
   points: 0 | 2 | 3;
   shotQuality: number; // 0..100 expected quality
   assistedBy?: string;
+  assistEventId?: string;
+  madeShotEventId?: string;
 }
 
 export interface PlayByPlayEvent {
@@ -1123,6 +1421,7 @@ export interface HistoricalSeasonRecord {
   nbaMvpName: string;
   nbaCupChampionName: string;
   draftNumberOnePick: string;
+  simEngineVersion?: string;
 }
 
 export interface GameSettings {
@@ -1140,6 +1439,8 @@ export interface GameSettings {
   coachStrictness?: 'Relaxed' | 'Balanced' | 'Demanding';
   storylineFrequency?: 'Low' | 'Normal' | 'High';
   audioEnabled?: boolean;
+  realismPreset?: RealismPresetId;
+  timelineMode?: TimelineMode;
 }
 
 export interface CareerLifeState {
@@ -1165,7 +1466,30 @@ export interface CareerLifeState {
   coachPromise: { description: string; targetDate: string; fulfilled: boolean | null } | null;
 }
 
-export type CompetitionRulesetId = 'HS_NFHS' | 'HS_PREP' | 'NCAA_D1' | 'FIBA_PRO' | 'NBA_PRO';
+export type CompetitionRulesetId =
+  | 'HS_NFHS'
+  | 'HS_PREP'
+  | 'GRASSROOTS_CLUB'
+  | 'JUCO_NJCAA'
+  | 'NCAA_D1'
+  | 'NCAA_D2'
+  | 'NCAA_D3'
+  | 'NAIA_COLLEGE'
+  | 'FIBA_PRO'
+  | 'INTL_ACADEMY'
+  | 'G_LEAGUE_PRO'
+  | 'NBA_SUMMER_LEAGUE'
+  | 'NBA_PRO'
+  | 'NCAA_W_D1'
+  | 'WNBA_PRO'
+  | 'FIBA_WOMEN_PRO'
+  | 'FIBA_NATIONAL_TEAM'
+  | 'ERA_1970S_PRE3PT'
+  | 'ERA_1980S_NBA'
+  | 'ERA_1990S_PHYSICAL'
+  | 'ERA_2000S_DEADBALL'
+  | 'ERA_2010S_PACE_SPACE'
+  | 'ERA_2020S_MODERN';
 
 export interface CompetitionRuleset {
   id: CompetitionRulesetId;
@@ -1181,6 +1505,9 @@ export interface CompetitionRuleset {
   avgPossessionsPerTeam: number;
   paceBaseline: number;
   scoringMultiplier: number;
+  threePointEnabled?: boolean;
+  threePointVolumeMultiplier?: number;
+  foulRateMultiplier?: number;
   description: string;
 }
 
@@ -1421,6 +1748,16 @@ export interface CareerState {
   records: LeagueRecordEntry[];
   history: HistoricalSeasonRecord[];
   settings: GameSettings;
+  simEngineVersion?: string;
+  timelineMode?: TimelineMode;
+  realismPreset?: RealismPresetId;
+  dataSnapshotDate?: string;
+  personalPriorities?: PersonalPriorityId[];
+  pinnedMomentIds?: string[];
+  favoritePlayerIds?: string[];
+  favoriteTeamIds?: string[];
+  signatureMoments?: SignatureMomentRecord[];
+  playerRivalries?: PlayerRivalryMemory[];
 }
 
 export interface SaveSlotMeta {

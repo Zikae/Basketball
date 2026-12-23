@@ -575,6 +575,7 @@ export interface FranchiseSaveSlotMeta {
 
 export interface FranchiseState {
   version: number;
+  simEngineVersion?: string;
   slotId: number;
   saveName: string;
   createdAt: string;

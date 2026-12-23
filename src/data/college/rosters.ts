@@ -25,7 +25,7 @@ type VerifiedCollegeStar = [
   string,
 ];
 
-const VERIFIED_COLLEGE_STARS: VerifiedCollegeStar[] = [
+export const VERIFIED_COLLEGE_STARS: VerifiedCollegeStar[] = [
   ['ncaa_byu', 'AJ', 'Dybantsa', 'SF', 3, 'FR', 81, 210, 86, 'two_way_wing'],
   ['ncaa_duke', 'Cameron', 'Boozer', 'PF', 12, 'FR', 81, 235, 86, 'two_way_forward'],
   ['ncaa_duke', 'Cayden', 'Boozer', 'PG', 2, 'FR', 76, 195, 80, 'floor_general'],

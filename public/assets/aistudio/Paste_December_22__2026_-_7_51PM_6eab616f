@@ -1,0 +1,1440 @@
+BASKETBALL MyPLAYER — PART 5
+THE LIVING BASKETBALL UNIVERSE: WOMEN'S BASKETBALL, NATIONAL TEAMS, HISTORICAL ERAS, CUSTOM WORLDS, MODDING & ENDLESS REPLAYABILITY
+MASTER EXPANSION PROMPT
+0. PURPOSE OF PART 5 — EXPAND THE GAME, DO NOT REBUILD IT
+You are continuing development of an existing, already implemented browser-based basketball simulation project. The earlier development parts established the NCAA-to-NBA MyPLAYER career, deeper simulated gameplay, high-school basketball, international men's clubs, and extensive franchise/manager modes.
+
+This fifth part should expand that project into a broader, more replayable basketball universe. It should introduce substantial new basketball ecosystems, more ways to play, deeper historical and alternate-history systems, a powerful creation/editor environment, and more sophisticated long-term world simulation.
+
+This is an expansion of the existing project, not a replacement project. Before writing code, inspect the complete repository, current application architecture, existing game data, save schemas, simulation engine, and all features already implemented from Parts 1–4. Identify what already exists, what is partially implemented, and what is missing. Reuse and extend working systems. Do not rebuild an existing feature merely because you would design it differently.
+
+The project must remain a browser-based application. Preserve its existing framework and conventions unless a technically justified migration is necessary. Do not turn the project into a single-file application. Do not remove the current MyPLAYER, high-school, college, NBA, international men's club, or franchise/manager experiences.
+
+The central vision is now:
+
+One connected basketball universe where a player can build a career, a coach can build a program, a manager can build an organization, a commissioner can reshape a league, and a basketball historian can explore or rewrite the sport's history.
+
+The user should be able to create different kinds of basketball experiences without losing the authenticity of the real-world data already in the game.
+Non-negotiable principles
+1. Preserve all currently working systems and existing saves.
+2. Add new systems through modular, documented interfaces.
+3. Real teams, players, leagues, schedules, awards, and statistics must be verified or clearly labelled as estimated/generated.
+4. Do not fabricate a real roster to make a database look complete.
+5. All new game modes must connect to the existing simulation engine, statistics engine, player identity system, history system, and save system wherever appropriate.
+6. The new features must be genuinely playable. Do not create pages that are only decorative mockups.
+7. Do not make the game depend on a paid service or permanently running backend for ordinary local play.
+8. Make the game highly configurable, but protect users from accidentally corrupting their main career or universe.
+9. Prefer depth, consistency, and believable world behavior over a huge number of shallow toggles.
+10. Do not silently change the rules or data of an existing save when adding a new system.
+1. FIRST TASK: FULL PROJECT AUDIT AND EXPANSION PLAN
+Before implementation, perform a structured audit of the current project.
+
+Inspect:
+- Current source tree and build scripts.
+- Existing application routes and navigation.
+- Current design system and reusable UI components.
+- Current player, team, school, club, league, conference, and roster schemas.
+- Existing men's college and NBA season logic.
+- Existing high-school and international men's basketball data.
+- Current women's basketball coverage, if any.
+- Current national-team or FIBA coverage, if any.
+- Existing manager, franchise, custom-league, and expansion systems.
+- Game simulation and box-score generation.
+- Player development, aging, retirement, and historical records.
+- Current modding, editor, import, and export capabilities.
+- Save versions, migrations, and backup behavior.
+- Test suites and known defects.
+Produce an implementation matrix with these statuses:
+- Complete and verified.
+- Exists but incomplete.
+- Exists but has defects.
+- Missing.
+- Not appropriate for the current architecture.
+For each proposed feature, identify the existing module it should extend and list its dependencies. Do not create a parallel player database, duplicate team identity system, or second simulation engine.
+
+Create a staged implementation plan with:
+- Scope.
+- Dependencies.
+- Data requirements.
+- UI requirements.
+- Simulation requirements.
+- Save/migration impact.
+- Automated tests.
+- Acceptance criteria.
+Implement the highest-dependency foundations first. Do not attempt to download or enter every historical dataset before the schema and validation pipeline exist.
+2. A COMPLETE WOMEN'S BASKETBALL ECOSYSTEM
+The game currently emphasizes men's basketball. Add a fully supported women's basketball world that is treated as a first-class basketball ecosystem, not a small side menu.
+
+The women's ecosystem should include college basketball, professional leagues, international clubs, national teams, tournaments, players, awards, statistics, and career pathways.
+
+It must use the same underlying architecture where the rules and structures are shared, while allowing competition-specific rules and data.
+2.1 NCAA women's college basketball
+Research and build the current women's NCAA Division I ecosystem for the selected season.
+
+Include:
+- All active Division I women's programs that can be verified.
+- Current conference alignment.
+- Official school names and abbreviations.
+- School locations.
+- Official team colors.
+- Real school and athletics logos where a suitable source and reuse conditions are available.
+- Head coaches where verified.
+- Team arenas and capacities where verified.
+- Current women's rosters.
+- Player positions, class years, heights, jersey numbers, and other verified profile fields.
+- Real schedules and results when available.
+- Conference standings and tournament structures.
+- NCAA women's tournament qualification and bracket structure.
+- National championship results and historical program records.
+Create a dedicated women's college browser, conference browser, roster browser, school profile, schedule, standings page, tournament bracket, league leaders, player profiles, and awards hub.
+
+Do not assume the men's and women's conference tournaments have identical formats. Store the actual format for each competition and season.
+2.2 Women's college career pathway
+Allow a created women's player to follow an appropriate high-school, prep, international, or direct-entry pathway into women's college basketball, subject to the selected career rules.
+
+Include:
+- Women's recruiting classes.
+- Position and national rankings generated by the simulation when real rankings are unavailable.
+- Scholarship and roster opportunities, with rules researched for the current era.
+- Coach interest.
+- Playing-time projections.
+- Roster competition.
+- Redshirt and eligibility tracking where applicable.
+- Transfer portal behavior.
+- Development and role progression.
+- Conference and national recognition.
+- Draft or professional-entry decisions.
+Recruiting projections generated by the game must never be represented as official real-world recruiting rankings.
+2.3 WNBA ecosystem
+Create a complete professional WNBA environment for the relevant season.
+
+Research current league membership, franchises, team identities, conferences if applicable, competition format, schedule, rules, rosters, coaches, arenas, awards, and player statistics.
+
+The game must not hardcode the number of teams or league structure as permanently fixed. These are season-specific facts and may change through expansion or other real-world changes.
+
+Each franchise should have:
+- Official name and abbreviation.
+- Genuine logo and color palette.
+- Home venue.
+- Verified roster.
+- Coaching staff where available.
+- Player ratings for the game's own simulation model.
+- Source metadata for player information.
+- Current and historical statistics.
+- Franchise history and championships.
+- Schedule, standings, and postseason qualification.
+Do not assume NBA rules, contract systems, season lengths, playoff formats, roster limits, or award requirements apply unchanged to the WNBA. Research and model the correct rules for the selected season.
+2.4 WNBA player ratings
+Do not invent official 2K ratings for women's players if the chosen NBA 2K edition does not provide a compatible official rating dataset.
+
+Use a separately labelled internal rating model based on verified statistics, scouting information, and role. Keep the source and rating methodology visible in the data records.
+
+If a game-specific rating is generated, label it as a simulation rating—not an official rating.
+2.5 International women's club basketball
+Add major women's club competitions and leagues where reliable roster and competition data can be collected.
+
+Potential research targets include:
+- EuroLeague Women.
+- EuroCup Women.
+- Top domestic European women's leagues.
+- WNBL Australia.
+- Japanese women's professional competitions.
+- Chinese women's professional competitions.
+- Other established national leagues with accessible, verifiable records.
+These are research targets, not a claim that every competition has the same name, format, or data availability in every season. Verify active competitions, clubs, rosters, and rules by season.
+2.6 Women's awards and history
+Include the appropriate verified awards and honors for each competition. Build award systems that use the actual simulated season's statistics, efficiency, role, impact, availability, and team results.
+
+Track:
+- League MVP.
+- Rookie honors.
+- Defensive honors.
+- All-League selections.
+- All-Defensive selections.
+- Scoring and statistical leaders.
+- Conference and national honors.
+- Tournament MVPs.
+- Championship honors.
+- Career milestones and records.
+Create women's basketball historical pages and do not combine women's and men's records into one leaderboard unless the user explicitly selects a combined view.
+3. NATIONAL TEAMS, FIBA BASKETBALL, AND INTERNATIONAL REPRESENTATION
+Add a complete national-team layer that connects players from high school, college, professional clubs, and the NBA/WNBA to international competition.
+
+A player's nationality should have functional meaning beyond being a profile label.
+3.1 National-team database
+Research and include national basketball federations and national teams for countries with verified participation and available information.
+
+Support men's and women's national teams separately.
+
+For every national team, store where verified:
+- Country name.
+- Federation.
+- Official team name.
+- Flag asset from a reputable source.
+- Federation logo.
+- Team colors.
+- Head coach.
+- Current roster.
+- Player nationality and eligibility information.
+- Historical tournament results.
+- Current ranking only when a dated authoritative source is available.
+- Competition schedule.
+- Team statistics.
+Do not assume citizenship automatically equals national-team eligibility. Model eligibility as a documented field or state, and avoid making legal claims about a player's eligibility when the rules or player history are unclear.
+3.2 National-team call-ups in MyPLAYER
+The user may become eligible for national-team consideration based on nationality, age, performance, competition level, and applicable eligibility rules.
+
+A call-up should be earned, not automatically granted.
+
+Include:
+- Youth national-team interest.
+- U-level team selection where applicable.
+- Senior national-team selection.
+- Training camp invitations.
+- Roster cuts.
+- Tournament selection.
+- Starting role and rotation role.
+- National-team chemistry.
+- International reputation.
+- Tournament performance.
+- Medal history.
+A player who is not selected should receive a plausible explanation such as positional depth, limited experience, injury status, eligibility uncertainty, or a coaching preference.
+3.3 International tournaments
+Implement the appropriate competitions for the selected calendar and season, with correct qualification and tournament structures where data is available.
+
+Research and support relevant competitions such as:
+- FIBA Basketball World Cup.
+- FIBA Women's Basketball World Cup.
+- Olympic basketball tournaments.
+- Olympic qualifying competitions.
+- FIBA continental championships.
+- FIBA youth world championships.
+- FIBA youth continental championships.
+- Other recognized national-team competitions.
+Never use a static tournament format when the official format changes between cycles. Store formats and eligibility rules by competition edition.
+3.4 International calendar and player availability
+National-team windows should interact with club and college schedules where relevant.
+
+Model:
+- International breaks.
+- Travel and rest.
+- Player fatigue.
+- Injury availability.
+- Club release and eligibility states where appropriate.
+- National-team training camps.
+- Competition preparation.
+Do not allow a player to appear in two simultaneous games. Handle schedule conflicts explicitly.
+3.5 Olympic and national-team legacy
+Track national-team achievements separately from club and league achievements:
+- Olympic medals.
+- World Cup medals.
+- Continental championships.
+- Youth medals.
+- Tournament records.
+- National-team appearances.
+- National-team points, rebounds, assists, and other statistics.
+- Tournament MVPs and all-tournament selections where applicable.
+A player's legacy profile should show both club/professional achievements and international achievements.
+4. INTERNATIONAL CLUB WORLD COMPETITIONS
+Part 3 added overseas clubs and leagues. This section connects those competitions rather than treating them as isolated databases.
+4.1 Continental club competitions
+Where real competitions exist and can be verified, support relevant continental events for men's and women's clubs.
+
+Examples of research targets include:
+- EuroLeague and EuroCup.
+- Basketball Champions League.
+- FIBA Europe Cup.
+- Basketball Africa League.
+- Asian continental club competitions.
+- Intercontinental club competitions.
+- Relevant national cup competitions.
+Verify each competition's active status, qualification, format, rules, participating clubs, and calendar for its season.
+4.2 Club qualification
+Qualification should be based on real rules when recreating a real competition. In generated future seasons, use a transparent qualification model based on domestic finishes, licensing or qualification rules where available, and competition-specific constraints.
+4.3 Global club calendar
+Allow the same club to participate in its domestic league and continental competition without duplicated player identities or impossible scheduling.
+
+Player statistics should be separated by competition and aggregated carefully into all-competition totals.
+4.4 Intercontinental events
+Add an optional global club championship or invitational event when supported by the selected competition's real structure. Do not invent an official competition name or historical champion. For user-created events, label them as custom competitions.
+5. HISTORICAL ERAS AND ALL-TIME BASKETBALL
+Create a dedicated Historical Era system. This should be more than a page listing old champions. The user should be able to start a separate basketball universe in a selected historical period and experience the sport under that era's rules, teams, and context.
+5.1 Era selection
+Provide a curated list of eras that have sufficient verified data. Possible eras may include:
+- 1970s.
+- 1980s.
+- 1990s.
+- 2000s.
+- 2010s.
+- 2020s.
+The exact start and end years, league structures, and available datasets should be configurable and documented.
+5.2 Historical league data
+Where reliable sources permit, include:
+- Historical teams and franchises.
+- Historical names and locations.
+- Historical conference and division alignment.
+- Historical rosters.
+- Historical player attributes or rating estimates.
+- Historical coaches.
+- Historical schedules and results.
+- Historical awards.
+- Historical drafts.
+- Historical team records.
+- Historical arenas.
+- Historical rules.
+Keep source data distinct from reconstructed or estimated data.
+5.3 Era-specific player profiles
+A player should have a season-specific identity and rating record. Do not treat a player's peak overall as their rating in every season.
+
+Where sources allow, distinguish:
+- Rookie season ability.
+- Prime years.
+- Decline years.
+- Different team roles.
+- Injury-affected seasons.
+- Position and physical changes.
+If exact historical attribute ratings do not exist, create clearly labelled simulation estimates based on that season's statistics, role, and available scouting/history.
+5.4 Historical rulesets
+Create rule presets for different eras, with the exact rules researched and stored by league and season.
+
+Potentially relevant differences include:
+- Game length.
+- Three-point line rules and introduction dates.
+- Shot clock.
+- Defensive rules.
+- Zone defense rules.
+- Illegal defense rules where applicable.
+- Hand-checking and perimeter defense interpretation.
+- Overtime rules.
+- Roster and substitution rules.
+- College shot-clock and game-length changes.
+- International/FIBA rule differences.
+The simulation engine must use the correct ruleset for the chosen league and season. Do not apply modern basketball assumptions to every historical era.
+5.5 Era-aware simulation tuning
+Historical basketball should not be simulated as if every era played identically.
+
+Use rule sets, league pace, shot distribution, three-point usage, offensive efficiency, physicality assumptions, player roles, and available statistics to tune each era.
+
+Do not use stereotypes as the source of truth. Calibrate against real historical league averages and season-level statistical distributions.
+5.6 All-Time teams and legends
+Create optional all-time teams and legend pools. Include only players whose identities and historical participation can be verified.
+
+Possible formats:
+- All-Time franchise teams.
+- All-Time college programs.
+- All-Time national teams.
+- All-Time international club teams.
+- Era-specific All-Star teams.
+- Draft-class retrospectives.
+- User-created fantasy teams.
+Clearly distinguish real historical teams from custom fantasy rosters.
+6. WHAT-IF TIMELINES AND ALTERNATE HISTORY
+Add a separate Alternate Universe mode that lets users explore counterfactual basketball scenarios without corrupting the main real-world data or normal career saves.
+6.1 Independent universe branches
+Every alternate timeline should be created as a separate universe branch with:
+- A unique universe ID.
+- Parent universe reference.
+- Creation date.
+- Starting season.
+- Data snapshot reference.
+- Rule set.
+- Simulation settings.
+- Change log.
+The original default universe must remain untouched.
+6.2 What-if scenario templates
+Create scenario templates such as:
+- A historical draft lottery produces a different result.
+- A star player remains with their original team.
+- A franchise never relocates.
+- A college program hires a different coach.
+- A conference realignment does not occur.
+- A historic team keeps its roster together.
+- A player enters the draft earlier or later.
+- A major injury never occurs, if the user chooses a speculative scenario.
+- A new professional league launches.
+- A country develops a stronger basketball program.
+Scenarios must be labelled as fictional alternate history. Do not present counterfactual results as real events.
+6.3 Timeline editor
+Allow the user to pause at a selected season and edit controlled variables:
+- Team rosters.
+- Player team assignments.
+- Draft order.
+- Coach assignments.
+- League membership.
+- Conference alignment.
+- Ruleset.
+- Team ratings.
+- Competition formats.
+After editing, the user can simulate forward and see how the league changes.
+6.4 Timeline comparison
+Allow two universes to be compared side by side:
+- Champions.
+- MVPs.
+- Draft outcomes.
+- Team success.
+- Player careers.
+- Records.
+- Franchise history.
+- League changes.
+Display which events differ and when the timelines diverged.
+7. CREATE-A-BASKETBALL-WORLD STUDIO
+Build a robust creation studio. This should make the game endlessly customizable without requiring users to edit source code.
+
+The studio must be divided into clear editors with previews, validation, undo/redo, and save/export.
+7.1 Create-a-team
+Allow users to create fully custom teams for supported competition types.
+
+Team fields:
+- Team name.
+- Short name.
+- Abbreviation.
+- City.
+- Country.
+- Region.
+- Mascot.
+- Primary and secondary colors.
+- Tertiary/accent color.
+- Primary logo.
+- Secondary logo.
+- Wordmark.
+- Arena.
+- Arena capacity.
+- Team identity and playstyle.
+- Founding year.
+- Rival teams.
+- Home court details.
+The editor must support uploading a user's own logo or selecting a built-in editable logo template. Never pretend a generated logo is an official real-world asset.
+7.2 Logo and brand editor
+Provide a simple but powerful logo builder using editable vector shapes or another suitable browser-native approach.
+
+Include:
+- Text and lettermarks.
+- Shapes.
+- Borders.
+- Mascot placeholder silhouettes or user-supplied images.
+- Color layers.
+- Rotation and scaling.
+- Outline thickness.
+- Background transparency.
+- Export to PNG or SVG where feasible.
+Prioritize clean sports branding over generic AI-looking emblems. Templates should be editable and should not imitate protected real team marks too closely.
+7.3 Create-a-uniform
+Build a uniform editor with home, away, alternate, and special uniform slots.
+
+Controls:
+- Jersey base color.
+- Shorts base color.
+- Side panels.
+- Neck and arm trim.
+- Number font and outline.
+- Player name placement.
+- Team wordmark placement.
+- Sponsor patch placement where the mode permits it.
+- Pattern overlays.
+- Stripe styles.
+- Color blocking.
+- Retro templates.
+- Custom uploaded textures where permitted.
+Show a live uniform preview on a generic basketball uniform model or a clean 2D front/back template. Do not require a 3D engine.
+
+Support color contrast and number legibility checks.
+7.4 Court and arena creator
+Allow users to customize:
+- Court base color and wood tone.
+- Center-court logo.
+- Baseline wordmarks.
+- Three-point and key colors.
+- Sideline colors.
+- Sponsor placements.
+- Arena name.
+- Capacity.
+- Lighting preset.
+- Seating color.
+- Scoreboard design.
+- Crowd atmosphere preset.
+The created arena should be saved as a reusable asset and associated with the team.
+7.5 Create-a-player and roster editor
+Expand the existing MyPLAYER editor into a broader player-creation tool for custom rosters.
+
+Include:
+- Identity and biography.
+- Nationality and eligibility.
+- Position and secondary position.
+- Height, weight, wingspan, age, and experience.
+- Attributes and tendencies.
+- Archetype.
+- Badges.
+- Potential and development curve.
+- Contract and roster status where appropriate.
+- Portrait upload.
+- College/high-school/club history.
+- Career statistics.
+- Personality and leadership traits.
+The editor must preserve a stable player ID when a player is edited or transferred between teams.
+
+Include a bulk roster editor with filtering, multi-select, batch edits, and safe undo.
+7.6 Create-a-league and competition editor
+Support user-created competitions with configurable:
+- League name and branding.
+- Number of teams.
+- Divisions and conferences.
+- Regular-season length.
+- Home/away balance.
+- Playoff qualification.
+- Playoff series format.
+- Cup competitions.
+- Promotion/relegation.
+- Roster size.
+- Player eligibility.
+- Salary or scholarship rules.
+- Draft settings.
+- Free-agent rules.
+- Schedule window.
+- Awards.
+- Tiebreakers.
+Validate settings before allowing the season to begin. For example, warn if the chosen playoff format cannot be constructed from the current number of teams.
+7.7 Competition template library
+Provide editable templates for:
+- NBA-style league.
+- WNBA-style league.
+- College conference.
+- National league.
+- European-style club league.
+- Cup tournament.
+- International tournament.
+- Round-robin league.
+- Promotion/relegation league.
+- User-created custom format.
+Templates must be starting points, not hardcoded restrictions.
+8. MODDING AND COMMUNITY CONTENT ECOSYSTEM
+The game should become easy to expand with custom content packs. This must be a real, documented modding system—not simply a folder named mods that the game never reads.
+8.1 Content pack format
+Create a documented content-pack specification with:
+- Unique pack ID.
+- Pack name.
+- Version.
+- Author field.
+- Description.
+- Supported game version range.
+- Dependencies.
+- Load order or priority.
+- Data files.
+- Asset files.
+- Optional overrides.
+- License/permission notes.
+Use a safe browser-compatible import format. A ZIP containing a manifest and structured JSON/assets is acceptable if the chosen implementation can validate and unpack it in the browser. A JSON-only pack may be offered as a simpler alternative.
+
+Do not require users to manually edit application source code for ordinary roster, logo, team, league, uniform, or ruleset mods.
+8.2 Supported mod categories
+Support content packs for:
+- NBA roster updates.
+- College roster updates.
+- High-school roster packs.
+- International men's clubs.
+- International women's clubs.
+- National teams.
+- Custom leagues.
+- Custom teams.
+- Player portraits.
+- Team logos.
+- Uniforms.
+- Courts and arenas.
+- Historical seasons.
+- Draft classes.
+- Awards and records.
+- Rulesets.
+- Simulation tuning presets.
+- News and commentary packs.
+8.3 Mod manager UI
+Create an in-game Mod Manager with:
+- Installed pack list.
+- Enabled/disabled state.
+- Version information.
+- Dependency warnings.
+- Compatibility warnings.
+- Load priority.
+- Duplicate/conflict detection.
+- Preview of changed content.
+- Backup before applying.
+- Disable and uninstall actions.
+- Rebuild/reload data index.
+A mod must not be allowed to overwrite a real data record without showing the user what is being replaced.
+8.4 Conflict resolution
+If two content packs modify the same record, show the conflict clearly.
+
+Provide options such as:
+- Use higher-priority pack.
+- Keep base data.
+- Select individual fields.
+- Create a merged override.
+Preserve the original source data and store mod overrides separately. Do not destroy base data.
+8.5 Safety and validation
+Treat imported content as untrusted data.
+- Validate file size and data structure.
+- Reject malformed manifests.
+- Reject unsupported file types.
+- Sanitize imported text.
+- Do not execute JavaScript from a content pack.
+- Do not evaluate arbitrary code.
+- Prevent path traversal during ZIP extraction.
+- Validate image dimensions and formats.
+- Warn about exceptionally large asset packs.
+- Keep mods isolated from save metadata and application code.
+8.6 Shareable universe packs
+Allow users to export a complete custom universe or selected content pack. Include the required custom teams, rosters, rules, branding, and metadata, while avoiding redistribution of copyrighted assets unless the user has permission to share them.
+9. CHALLENGE MODE, SCENARIOS, AND BASKETBALL PUZZLES
+Add a set of structured experiences for users who do not always want to play a 20-season career.
+9.1 Challenge hub
+Create a Challenge Mode hub with curated scenarios.
+
+Possible categories:
+- Rebuild a struggling professional team.
+- Save a college program from a losing season.
+- Turn a low-ranked recruit into a national star.
+- Take a small school to the NCAA tournament.
+- Win a domestic league and continental competition.
+- Build a championship roster under a strict budget.
+- Develop a young prospect into an MVP.
+- Win a title without signing a top-tier free agent.
+- Recover from a major roster turnover.
+- Guide a national team through qualification.
+- Win a tournament with a limited rotation.
+- Reconstruct a historical season.
+9.2 Scenario structure
+Each challenge should define:
+- Starting date.
+- Starting league state.
+- Team and roster.
+- User role.
+- Objectives.
+- Optional objectives.
+- Difficulty.
+- Constraints.
+- Time limit or season limit where appropriate.
+- Completion conditions.
+- Scoring rubric.
+- Rewards or achievement markers.
+9.3 Scenario grading
+Do not grade only by wins. Evaluate the actual goal.
+
+Examples:
+- Rebuild: sustainable roster age, cap health, future assets, wins, and development.
+- College program: recruiting class quality, player development, conference results, and tournament performance.
+- National team: qualification and tournament progress.
+- Youth development: prospect growth, minutes, and role advancement.
+9.4 Scenario editor
+Allow the user to create custom challenges using existing team, player, league, season, and rule data. Include a preview and validation before saving.
+9.5 Challenge history
+Store completed challenges, final results, difficulty, player/team records, and the user's best performance. Keep challenge saves separate from standard career saves.
+10. DEEPER PLAYER LIFE CYCLE AND CAREER IDENTITY
+Part 2 adds player development and career immersion. This section makes the entire basketball world track every player—not just the user—through a believable life cycle.
+10.1 Player lifecycle states
+Support appropriately modelled stages such as:
+- Youth prospect.
+- High-school player.
+- Academy player.
+- College player.
+- Professional prospect.
+- Rookie.
+- Rotation player.
+- Veteran.
+- Star.
+- International professional.
+- Free agent.
+- Retired player.
+- Coach, executive, scout, or other post-playing role where the game supports it.
+Not every player follows every pathway.
+10.2 Development curves
+Players should have different development profiles:
+- Early developer.
+- Steady developer.
+- Late bloomer.
+- Physically advanced young player.
+- Skill-first developer.
+- High-variance prospect.
+- Limited-upside role player.
+- Injury-affected development path.
+Development must be influenced by age, minutes, role, coaching, training, work ethic, facilities, league level, opportunity, and player-specific potential.
+
+Do not make every generated prospect reach their potential. Do not make every old player decline at exactly the same age.
+10.3 Aging and decline
+Aging should be attribute-specific rather than a simple overall subtraction.
+
+For example:
+- Physical speed and acceleration may decline differently from shooting.
+- Experience may support positioning and decision-making.
+- Injury history may influence availability and recovery.
+- Role changes may allow veterans to remain productive.
+- Some players may reinvent their playstyle.
+Use probabilistic, evidence-informed curves and tune them against the chosen league's real-world distributions.
+10.4 Tendencies and skill identity
+Every player should have tendencies that influence how they play, not merely their ratings.
+
+Examples:
+- Shot frequency by location.
+- Pull-up versus catch-and-shoot preference.
+- Rim pressure.
+- Pass-first versus score-first tendency.
+- Pick-and-roll usage.
+- Post-up frequency.
+- Transition preference.
+- Defensive aggression.
+- Help-defense behavior.
+- Rebounding positioning.
+- Late-clock behavior.
+Tendencies should be editable for custom players and learnable/inferable from data when appropriate.
+10.5 Player identity and personality
+Create a restrained personality model that influences basketball decisions and career interactions without reducing people to caricatures.
+
+Possible traits:
+- Competitive intensity.
+- Leadership preference.
+- Coachability.
+- Professionalism.
+- Media comfort.
+- Loyalty preference.
+- Risk tolerance.
+- Team-first orientation.
+- Confidence.
+These traits should influence events probabilistically and contextually. They must not override actual performance or force repetitive drama.
+10.6 Player career records
+For every player who exists in the simulated universe, preserve:
+- Team history.
+- Competition history.
+- Season-by-season statistics.
+- Awards.
+- Draft information.
+- Contracts where applicable.
+- Transfers and transactions.
+- Injuries where the game models them.
+- Championships.
+- Career milestones.
+- Retirement season.
+- Post-playing role, if generated.
+The world should not forget a player when they leave a roster.
+11. COACHING, SCOUTING, AND BASKETBALL STAFF CAREERS
+Extend the management mode's staff ecosystem into a more complete basketball profession system.
+11.1 Coach profiles
+Coaches should have:
+- Offensive philosophy.
+- Defensive philosophy.
+- Preferred pace.
+- Rotation tendencies.
+- Player-development ability.
+- Recruiting ability.
+- Tactical flexibility.
+- In-game adjustment skill.
+- Player relationships.
+- Experience.
+- Career history.
+- Contract and job status where relevant.
+11.2 Coaching career mode
+Allow the user to start a separate coaching career.
+
+Possible entry points:
+- High-school assistant.
+- High-school head coach.
+- College assistant.
+- College head coach.
+- NBA assistant.
+- NBA head coach.
+- International club coach.
+- National-team coach.
+The user should earn opportunities through results, reputation, development, and professional progression.
+11.3 Staff hiring and career mobility
+AI organizations should hire and dismiss staff based on fit, performance, finances, and strategic direction.
+
+Track coaching trees:
+- Former assistants.
+- Mentors.
+- Coaching influences.
+- Shared systems.
+- Former players who become coaches.
+11.4 Scouting department
+Scouts should have different strengths and levels of uncertainty.
+
+A scout may be better at:
+- Athletic evaluation.
+- Shooting evaluation.
+- Defensive projection.
+- International prospects.
+- High-school prospects.
+- College prospects.
+- Character/work-ethic reports.
+Reports should not always be correct. Show confidence ranges and explain uncertainty. Better scouting, more observations, and stronger staff should reduce uncertainty, not eliminate it.
+11.5 Basketball operations careers
+Where appropriate, let retired players or created characters move into:
+- Coaching.
+- Scouting.
+- Player development.
+- Front office.
+- General management.
+- Broadcasting.
+- Academy leadership.
+Keep these as optional career paths and do not force every retired player into a post-playing role.
+12. MORE AUTHENTIC BASKETBALL PRESENTATION
+Build a flexible presentation layer so different competitions feel like different broadcasts and basketball cultures.
+12.1 Competition-specific identity
+College, NBA, WNBA, high-school, international club, national-team, and historical competitions should each have appropriate presentation.
+
+Vary:
+- Scoreboard style.
+- Team naming conventions.
+- Competition branding.
+- Broadcast intro.
+- Commentary vocabulary.
+- Arena atmosphere.
+- Crowd behavior.
+- Game length and period structure.
+- Timeout and substitution presentation.
+Do not simply recolor the same interface and call it a different presentation.
+12.2 Pregame packages
+Generate context-aware pregame screens:
+- Matchup preview.
+- Starting lineups.
+- Recent form.
+- Team records.
+- Key player matchups.
+- Injury availability.
+- Historical rivalry context.
+- Stakes of the game.
+- Tournament or playoff implications.
+Only show facts that exist in the current game state.
+12.3 Commentary engine
+Expand the play-by-play system with context-aware commentary categories:
+- Routine possessions.
+- Momentum shifts.
+- Tactical changes.
+- Player milestones.
+- Rivalry games.
+- Debuts.
+- Draft prospects.
+- Playoff elimination games.
+- Championship moments.
+- National-team appearances.
+- Record-breaking performances.
+Avoid repeating the same lines. Use event tags and controlled variation. Commentary must accurately reflect what happened in the simulation.
+12.4 Presentation speed
+Allow users to choose:
+- Instant box-score simulation.
+- Fast play-by-play.
+- Normal play-by-play.
+- Detailed possession playback.
+- Key-moments-only presentation.
+The underlying statistics and result must be identical regardless of presentation speed. Presentation mode must not change the outcome.
+12.5 Replay and review
+Where the simulation engine stores event-level data, allow a user to replay a game's key sequence:
+- Runs.
+- Clutch possessions.
+- Foul trouble.
+- Final minutes.
+- Overtime.
+- Player milestones.
+This is a statistical/textual replay, not a requirement to build real-time 3D gameplay.
+13. GLOBAL BASKETBALL CULTURE AND FAN ECOSYSTEM
+Create a deeper culture model that gives each league, club, school, and national team its own identity.
+13.1 Fanbase profiles
+Teams should have fanbase characteristics such as:
+- Market size.
+- Historical support.
+- Local loyalty.
+- Recent success sensitivity.
+- Rivalry intensity.
+- Ticket demand.
+- Star-player interest.
+- Youth/community engagement.
+Use these variables to influence attendance, media attention, atmosphere, and commercial interest where those systems exist.
+13.2 Team culture
+A team may develop a reputation for:
+- Player development.
+- Winning culture.
+- Defensive identity.
+- Star-driven offense.
+- International recruitment.
+- Youth academy development.
+- Strong coaching continuity.
+- Frequent roster turnover.
+Culture should emerge from sustained behavior and decisions, not be a permanent label with no consequences.
+13.3 Rivalry history
+Track rivalry context using actual or simulated results:
+- Head-to-head record.
+- Recent streaks.
+- Championship meetings.
+- Playoff meetings.
+- Historic upsets.
+- Player transfers between rivals.
+- Coach changes between rival programs.
+Generate rivalry headlines only when supported by real game-state events.
+13.4 Fan reaction
+Fan reaction should respond to:
+- Winning and losing.
+- Player development.
+- Star departures.
+- Bad trades.
+- Unexpected draft selections.
+- Rivalry results.
+- Championships.
+- Rebuilding decisions.
+- Long-term organizational stability.
+Keep reactions varied and proportionate. Do not make every loss trigger a crisis or every win a parade.
+14. ADVANCED ANALYTICS LAB AND SIMULATION TRANSPARENCY
+Give users who enjoy the numbers a dedicated Basketball Analytics Lab.
+14.1 Player analytics
+Include appropriate metrics such as:
+- Usage rate.
+- True shooting percentage.
+- Effective field goal percentage.
+- Assist rate.
+- Turnover rate.
+- Rebound rates.
+- Steal and block rates.
+- Offensive and defensive rating.
+- Net rating.
+- On/off splits.
+- Shot-location efficiency.
+- Per-possession production.
+- Lineup impact.
+Only calculate metrics when the required inputs are available. Document formula assumptions.
+14.2 Team analytics
+Include:
+- Pace.
+- Offensive rating.
+- Defensive rating.
+- Net rating.
+- Four Factors or a clearly documented equivalent.
+- Shot profile.
+- Turnover profile.
+- Rebounding profile.
+- Free-throw rate.
+- Lineup combinations.
+- Rotation efficiency.
+- Clutch performance.
+14.3 Shot charts
+Build interactive shot charts for players and teams when the simulation engine stores shot-location data.
+
+Filters:
+- Season.
+- Competition.
+- Game.
+- Player.
+- Team.
+- Regular season/postseason.
+- Shot type.
+- Zone.
+The chart should show attempts, makes, percentage, and volume. Do not create a chart from guessed shot locations.
+14.4 Lineup laboratory
+Allow users to compare lineups and test hypothetical rotations.
+
+Display:
+- Player combinations.
+- Estimated offensive rating.
+- Estimated defensive rating.
+- Rebounding profile.
+- Spacing profile.
+- Defensive versatility.
+- Sample size.
+- Confidence warning.
+Do not imply that tiny samples are conclusive.
+14.5 Simulation audit trail
+For each simulated game, store enough structured event information to explain the result:
+- Possession count.
+- Shot attempts by type.
+- Turnovers.
+- Fouls.
+- Rebound outcomes.
+- Player minutes.
+- Substitution events.
+- Key tactical effects.
+- Home-court effect.
+- Random seed or simulation seed where practical.
+Provide a compact Game Simulation Report so users can understand why a team won or lost. This is essential for debugging and trust.
+14.6 Statistical calibration tools
+Provide developer-only or sandbox tools to simulate large sample sizes and compare outputs against target ranges for the relevant league and era.
+
+Track:
+- Average score.
+- Pace.
+- Field-goal percentage.
+- Three-point frequency and percentage.
+- Free throws.
+- Turnovers.
+- Rebounds.
+- Assists.
+- Player minutes.
+- Distribution of player scoring.
+Create separate calibration profiles for men's college, women's college, NBA, WNBA, high school, FIBA/national teams, and historical eras where enough reference data exists.
+15. SAVE MANAGEMENT FOR MULTIPLE BASKETBALL UNIVERSES
+The expanded game will support MyPLAYER careers, franchise saves, manager saves, custom leagues, historical eras, and alternate timelines. The save system must be designed around multiple independent worlds.
+15.1 Universe slots
+A user should be able to create separate universes such as:
+- Default current-era universe.
+- Men's MyPLAYER career.
+- Women's MyPLAYER career.
+- Franchise save.
+- College manager save.
+- International club save.
+- Historical era save.
+- Alternate-history save.
+- Custom league sandbox.
+Each universe should have its own data snapshot, settings, history, and save identity.
+15.2 Safe branching
+Allow copying a universe and branching from a past season. The copied universe must be independent. Changing the branch must not alter the source universe.
+15.3 Save metadata
+Display:
+- Universe name.
+- Mode.
+- Competition focus.
+- Current season/date.
+- Current team/player/manager.
+- Total seasons simulated.
+- Last played timestamp.
+- Mod pack dependencies.
+- Save version.
+- Data snapshot version.
+15.4 Version migrations
+Implement explicit, tested save migrations. When new systems are added, older saves should receive safe defaults. Never silently erase fields or overwrite user-created content.
+15.5 Backup and recovery
+Include:
+- Automatic backup before major migrations.
+- Manual backup.
+- Restore from backup.
+- Export universe.
+- Import universe.
+- Save validation.
+- Corruption warnings.
+- Recovery of the last known-good save where possible.
+16. ACCESSIBILITY, USABILITY, AND QUALITY OF LIFE
+A large simulation game can become difficult to navigate. Improve accessibility and usability across all new modes.
+
+Include:
+- Keyboard navigation.
+- Visible focus states.
+- Screen-reader labels for controls.
+- Sufficient text contrast.
+- Scalable text.
+- Reduced-motion option.
+- Clear error messages.
+- Confirmation for destructive actions.
+- Search and filters for large datasets.
+- Consistent back navigation.
+- Persistent user preferences.
+- Tooltips that explain unfamiliar basketball statistics.
+- Optional simplified mode for users who do not want advanced management controls.
+Do not hide essential actions behind hover-only interactions.
+
+Use responsive layouts that work on desktop and tablet-sized browser windows. The primary target remains a desktop browser experience, but smaller screens should remain usable.
+17. DATA RESEARCH, PROVENANCE, AND REALISM REQUIREMENTS
+The new ecosystems create a significant data workload. Use a deliberate data acquisition process rather than uncontrolled web scraping.
+17.1 Source hierarchy
+Prioritize:
+1. Official league and federation sources.
+2. Official club, school, and university athletic websites.
+3. Official competition statistics and roster pages.
+4. Reputable statistical databases.
+5. Reputable media sources for supplementary context.
+6. Licensed or appropriately reusable public asset repositories for logos and other imagery.
+17.2 Data records
+Every sourced record should support:
+- Source name.
+- Source URL.
+- Retrieval date.
+- Season or competition edition.
+- Verification status.
+- Data type.
+- License/usage note where relevant.
+- Confidence or completeness indicator.
+17.3 Distinguish data classes
+Every player, team, schedule, statistic, logo, rating, and result should be identifiable as one of:
+- Verified real-world data.
+- Historical verified data.
+- Estimated/reconstructed data.
+- Generated simulation data.
+- User-created data.
+- Mod-provided data.
+Do not blend these categories invisibly.
+17.4 Avoid false completeness
+A league is not considered complete merely because the league name and team list exist. A completeness report must identify which clubs have verified rosters, which rosters have full player profiles, which schedules are verified, and which assets are missing.
+
+Use explicit coverage scores and last-verified dates.
+17.5 Rights and access
+Do not bypass authentication, CAPTCHAs, paywalls, or website restrictions. Do not redistribute assets where rights do not permit it. When an asset cannot be stored locally, retain a source link or use a user-provided replacement and a visual fallback.
+18. USER EXPERIENCE AND NAVIGATION EXPANSION
+Do not overwhelm the home screen with every possible mode. Organize the expanded game into clear destinations.
+
+Suggested top-level navigation:
+- My Careers.
+- Franchise & Manager.
+- Basketball World.
+- Women's Basketball.
+- National Teams.
+- International Clubs.
+- Historical Eras.
+- What-If Universes.
+- Challenge Mode.
+- Creation Studio.
+- Mod Manager.
+- Analytics Lab.
+- Records & History.
+- Settings.
+The menu should adapt to the user's enabled content and active universe.
+18.1 Universe-aware interface
+Always display which universe and season the user is viewing. Make it impossible to mistake a custom universe for verified current real-world data.
+18.2 Contextual entry points
+From a player profile, allow navigation to:
+- Current team.
+- Former teams.
+- National team.
+- College/high-school history.
+- Career statistics.
+- Awards.
+- Transactions.
+- Historical comparison.
+From a team profile, allow navigation to:
+- Roster.
+- Schedule.
+- Standings.
+- Competition.
+- Arena.
+- Rivalries.
+- History.
+- Manager/franchise controls where available.
+18.3 Smart search
+Create a universal search that can find:
+- Players.
+- Teams.
+- Schools.
+- Clubs.
+- National teams.
+- Coaches.
+- Leagues.
+- Competitions.
+- Seasons.
+- Awards.
+- Historical records.
+- Custom content.
+Search results should show the entity type, competition, season, and whether the record is real, estimated, or custom.
+19. ACHIEVEMENTS, COLLECTIONS, AND LONG-TERM GOALS
+Add an optional achievement and collection system that rewards exploring the basketball universe without forcing users into one playstyle.
+19.1 Achievement categories
+Examples:
+- MyPLAYER career milestones.
+- College achievements.
+- NBA/WNBA achievements.
+- International club achievements.
+- National-team achievements.
+- Manager achievements.
+- Historical challenges.
+- Creation Studio achievements.
+- Modding achievements.
+19.2 Legacy collections
+Allow users to build a personal basketball archive containing:
+- Championship teams.
+- Award-winning seasons.
+- Historic box scores.
+- Draft classes.
+- Custom uniforms.
+- Created teams.
+- Completed challenges.
+- Career milestones.
+- National-team medals.
+- Hall of Fame inductees.
+19.3 Non-intrusive rewards
+Use badges, profile accomplishments, archive entries, and optional cosmetic unlocks. Do not introduce pay-to-win mechanics or artificial restrictions on the user's existing unlimited attribute upgrade system.
+20. NEW GAME MODES AND EXPERIENCES
+Use the expanded systems to add distinct ways to experience basketball.
+20.1 Women's MyPLAYER
+A dedicated career flow that supports women's high-school, college, professional, and international pathways based on verified competition structures.
+20.2 National Team Journey
+A career-focused experience centered on earning youth and senior national-team selection, preparing for international windows, and competing in major tournaments.
+20.3 Global Club Journey
+A player can pursue opportunities across domestic leagues and continental competitions, with club prestige, language/location context, roster roles, and competition schedules represented appropriately.
+20.4 Coach's Journey
+A standalone coaching career with tactics, staff, player development, job progression, recruiting, and career legacy.
+20.5 Basketball Commissioner
+A sandbox mode focused on league structure, expansion, relocation, rules, realignment, custom competitions, and long-term world balance. Integrate with Part 4's franchise/manager systems instead of duplicating them.
+20.6 Basketball Historian
+A mode for exploring past seasons, comparing eras, viewing historical teams and players, and creating clearly labelled alternate timelines.
+20.7 Challenge Career
+A shorter, objective-driven mode with preconfigured teams and constraints.
+
+Each mode should have its own starting flow, objective, save type, and clear connection to the shared basketball world.
+21. TECHNICAL ARCHITECTURE AND INTEGRATION
+Preserve the existing modular browser architecture. Extend the current TypeScript/data/state/services structure where possible.
+
+Suggested modules are conceptual; adapt them to the actual codebase rather than creating duplicate abstractions.
+
+Potential additions:
+src/
+  modules/
+    womens-basketball/
+    national-teams/
+    fiba-competitions/
+    historical-eras/
+    alternate-universes/
+    creation-studio/
+    mod-manager/
+    challenge-mode/
+    coaching-career/
+    analytics-lab/
+    global-culture/
+  engine/
+    era-rules/
+    national-team-selection/
+    career-lifecycle/
+    historical-calibration/
+    universe-branching/
+  data/
+    womens-college/
+    wnba/
+    womens-international/
+    national-teams/
+    historical/
+    competitions/
+  services/
+    content-packs/
+    asset-import/
+    universe-export/
+    save-migrations/
+    data-provenance/
+21.1 Shared entity model
+Use stable global IDs for players, teams, competitions, seasons, and venues. A player must remain the same player when moving from high school to college, to a professional club, to a national team, and later into a coaching role.
+
+Do not use team name as a unique key. Names and abbreviations can change.
+21.2 Competition configuration
+Create a competition/rules configuration layer so the engine can support men's and women's competitions, school and professional leagues, national teams, and historical eras without scattering hardcoded conditionals through the simulation code.
+21.3 Data adapters
+Create import adapters for supported data formats. An adapter should normalize source-specific fields into the project's canonical schema and preserve the source record and mapping metadata.
+21.4 Browser constraints
+Keep the core game browser-based. Use worker threads only where appropriate for large simulations, and provide a fallback if workers are unavailable. Avoid requiring an external server for ordinary local saves and simulation.
+21.5 Deterministic simulation and reproducibility
+Where practical, store simulation seeds and ruleset versions. This helps reproduce bugs and validate results. Do not promise that every historical simulation can be perfectly reproduced after major engine changes unless the exact engine version is retained.
+22. PERFORMANCE AND SCALE
+This expansion may add thousands of new teams, players, competitions, and historical records.
+
+Requirements:
+- Lazy-load competition datasets.
+- Use virtualized lists for large rosters and record tables.
+- Index players by ID, team, league, season, nationality, gender/competition category, and status.
+- Cache derived statistics carefully.
+- Avoid recomputing entire historical databases after each game.
+- Use background processing for expensive season simulations where practical.
+- Show progress for long operations.
+- Allow cancellation where safe.
+- Save checkpoints during long simulations.
+- Avoid blocking the UI during data imports.
+- Provide import previews and clear error reports.
+- Maintain acceptable performance on ordinary Windows laptops.
+23. TESTING AND ACCEPTANCE CRITERIA
+Do not declare Part 5 complete because the new navigation items render. Every feature must work and connect to the existing game.
+23.1 Women's basketball tests
+- Women's programs are stored separately from men's programs where appropriate.
+- Team and player IDs remain stable.
+- Current league and conference alignment matches the selected season's verified data.
+- Women's tournament structures are configured correctly by season.
+- Women's rosters contain no duplicate players.
+- Statistics aggregate correctly.
+- Awards use the correct eligibility and competition data.
+- Women's professional and international schedules do not collide improperly.
+23.2 National-team tests
+- National-team rosters only include eligible players according to stored eligibility states.
+- A player cannot play simultaneous club and national-team games.
+- Tournament qualification produces valid participants.
+- Tournament brackets advance correctly.
+- International statistics remain separate from club statistics.
+- Medal tables and tournament history update correctly.
+23.3 Historical-era tests
+- Each era loads the correct ruleset.
+- Historical players use season-appropriate profiles when available.
+- The game does not apply current rules to a historical league by default.
+- Historical records are not overwritten by alternate simulations.
+- Missing historical data is visibly identified.
+23.4 Alternate-universe tests
+- Creating a branch does not alter the parent universe.
+- The parent universe remains loadable.
+- Timeline comparisons identify divergence points correctly.
+- User-edited records remain isolated to the custom branch.
+23.5 Creation Studio tests
+- Teams can be created, saved, edited, cloned, and deleted safely.
+- Uniform colors and number contrast validate correctly.
+- Uploaded assets are validated and previewed.
+- Custom leagues produce valid schedules and tournament structures.
+- Invalid configurations produce actionable error messages.
+23.6 Modding tests
+- Valid content packs import successfully.
+- Invalid manifests are rejected.
+- Unsupported executable content is never run.
+- Conflicts are reported.
+- Disabling a mod restores base content.
+- Uninstalling a mod does not delete user-created saves.
+- Exported packs can be reimported without losing supported data.
+23.7 Performance tests
+Test with:
+- A large women's college dataset.
+- Multiple professional leagues.
+- National-team databases.
+- Several historical seasons.
+- Large player histories.
+- Several content packs.
+- Multiple saved universes.
+Measure import time, search response, roster rendering, season simulation, save/load time, and memory use.
+23.8 Regression tests
+Run all existing Part 1–4 tests after implementing Part 5. Explicitly verify that:
+- Existing MyPLAYER careers still load.
+- Existing college seasons still work.
+- Existing NCAA tournaments still work.
+- Existing NBA seasons and playoffs still work.
+- Existing high-school and international men's competitions still work.
+- Existing franchise and manager saves still work.
+- Existing simulation statistics remain valid.
+- Existing save exports remain importable or have a documented migration path.
+24. IMPLEMENTATION ROADMAP — DO NOT TRY TO BUILD EVERYTHING IN ONE PASS
+This is a substantial expansion. Implement it through ordered, testable phases.
+Phase 0 — Audit and compatibility
+- Inspect the full existing application.
+- Map implemented features from Parts 1–4.
+- Identify duplicate or overlapping systems.
+- Record current schemas and save versions.
+- Create a dependency graph.
+- Back up current project state.
+- Establish regression tests.
+Exit condition: The AI can explain exactly where each new feature belongs and prove the current project still works.
+Phase 1 — Shared world foundation
+- Normalize global player/team/competition IDs.
+- Add competition metadata and ruleset configuration.
+- Add gender/competition-category separation where needed without corrupting existing records.
+- Add season-specific data snapshots.
+- Add data provenance and coverage reporting.
+- Add universe identity and branching metadata.
+Exit condition: Existing data loads unchanged and new competition records fit the same canonical model.
+Phase 2 — Women's college basketball
+- Research women's Division I schools and conferences.
+- Import verified rosters and logos.
+- Implement schedules, standings, conference tournaments, and national tournament.
+- Add women's player profiles and statistics.
+- Add awards and history.
+Exit condition: A complete playable women's college season can be simulated and audited.
+Phase 3 — WNBA and women's international clubs
+- Research current WNBA data.
+- Add professional women's clubs and rosters.
+- Implement rules, schedules, contracts, standings, and playoffs as appropriate.
+- Add verified international women's club competitions incrementally.
+Exit condition: A women's player can progress into a professional environment and complete a season.
+Phase 4 — National teams and international tournaments
+- Build federation and national-team datasets.
+- Implement eligibility states.
+- Add call-ups and selection logic.
+- Add FIBA and Olympic competition structures by edition.
+- Integrate international windows with club calendars.
+Exit condition: A player can earn selection and complete a valid international tournament without duplicate scheduling.
+Phase 5 — Historical eras
+- Build historical data snapshot format.
+- Add era rulesets.
+- Import one well-supported era first.
+- Calibrate historical simulation.
+- Add historical player and team pages.
+- Expand eras only as verified data becomes available.
+Exit condition: One complete historical season can be replayed using its era-specific rules and data.
+Phase 6 — Alternate universes
+- Implement safe save branching.
+- Add timeline editor.
+- Add scenario templates.
+- Add universe comparison.
+Exit condition: Alternate results cannot mutate the original real-world universe.
+Phase 7 — Creation Studio
+- Create-a-team.
+- Team branding and logo editor.
+- Uniform editor.
+- Court and arena editor.
+- Player and roster editor.
+- Custom competition editor.
+- Validation and export.
+Exit condition: A user can create a new team and league, populate it with players, simulate a season, and save it.
+Phase 8 — Mod manager
+- Define content pack format.
+- Build safe import/export.
+- Add conflict detection.
+- Add load order and compatibility checks.
+- Add preview and backup/restore.
+Exit condition: A user can import, enable, disable, and remove a roster or team mod without damaging the base game.
+Phase 9 — Challenge mode and coaching career
+- Add challenge definitions and scoring.
+- Add scenario editor.
+- Add coaching profile and career progression.
+- Add staff career histories.
+Exit condition: At least several challenge templates and one complete coaching career loop work end to end.
+Phase 10 — Presentation and global culture
+- Competition-specific broadcast packages.
+- Context-aware commentary.
+- Pregame and postgame context.
+- Fanbase and rivalry evolution.
+- Smart search and navigation.
+Exit condition: New competitions feel distinct and all commentary is grounded in actual game events.
+Phase 11 — Analytics Lab
+- Player and team analytics.
+- Shot charts from stored shot events.
+- Lineup laboratory.
+- Simulation audit trail.
+- Calibration tools.
+Exit condition: Users can inspect why results occurred and developers can measure balance across competitions.
+Phase 12 — Multi-universe saves and performance
+- Multiple universe slots.
+- Save migration.
+- Backup/recovery.
+- Large-dataset performance work.
+- Background simulation and progress reporting.
+Exit condition: Several different game modes can coexist in independent saved universes.
+Phase 13 — Full integration and release verification
+- Run all new tests.
+- Run all old regression tests.
+- Test fresh install and existing save migration.
+- Validate data source metadata.
+- Verify UI navigation.
+- Test browser compatibility.
+- Produce a clear implementation report.
+Exit condition: The project launches cleanly, all delivered systems work, and limitations are documented honestly.
+25. PRIORITY RULES IF TIME OR TOOL LIMITS BECOME A PROBLEM
+This project is large. Do not respond to that by generating empty screens or pretending every database is complete.
+
+Use these priorities:
+1. Preserve existing project stability.
+2. Complete shared data, rules, and save architecture.
+3. Finish one end-to-end women's college competition before attempting every women's league at once.
+4. Finish one end-to-end national-team tournament before importing every federation's history.
+5. Finish one complete historical season before expanding the entire historical archive.
+6. Build safe creation and modding foundations before promising broad community compatibility.
+7. Prioritize working workflows over visual quantity.
+8. Keep a visible coverage report for incomplete datasets.
+9. Never fake real rosters, player statistics, team logos, or historical results.
+10. Continue in small commits or checkpoints that can be tested and rolled back.
+If a source is inaccessible, record the gap and continue with other verified sources. Do not repeatedly hammer blocked endpoints. If a competition has incomplete information, implement its schema and mark the coverage honestly instead of inventing data.
+26. FINAL ACCEPTANCE EXPERIENCE
+When Part 5 is complete, a user should be able to do all of the following without breaking the original game:
+1. Start a women's MyPLAYER career through a supported high-school, college, or international pathway.
+2. Play through a women's college season and postseason using real schools, verified rosters, and competition-specific rules where available.
+3. Progress into a professional women's league and build a long-term career.
+4. Earn a national-team call-up and compete in a properly structured international tournament.
+5. Manage or explore connected international club competitions.
+6. Start a historical basketball universe and simulate a season using its era-specific rules.
+7. Create an alternate timeline, change a major basketball event, and simulate forward without altering the original universe.
+8. Create a custom team with a logo, uniforms, court, roster, and arena.
+9. Create a custom competition and simulate a season with valid standings and playoffs.
+10. Import a safe community content pack and manage conflicts.
+11. Play curated basketball challenges and create custom scenarios.
+12. Start a coaching career and build a professional coaching legacy.
+13. Use analytics tools to understand player, lineup, and team performance.
+14. Save multiple independent basketball universes, export them, and restore them safely.
+15. Search the entire basketball database and understand whether each result is verified, estimated, simulated, or custom.
+27. FINAL DESIGN VISION
+Do not treat basketball as only one league, one gender, one country, or one career path.
+
+Basketball is a worldwide sport with different styles, rules, cultures, histories, and ways to build a career. This expansion should reflect that diversity while maintaining one connected, coherent simulation platform.
+
+A user should be able to start as a young player, become a college star, play professionally overseas, represent a national team, move to the WNBA or NBA when their pathway allows, and later become a coach or manager. Another user should be able to create a fictional league, import a roster pack, replay a historical era, or rewrite an alternate basketball timeline.
+
+The real-world database must remain trustworthy. The simulation must remain internally consistent. Custom content must remain safe and reversible. Every mode must be connected to meaningful basketball systems.
+
+Part 1 established the basketball world. Part 2 deepened the on-court simulation and career experience. Part 3 expanded high-school and international men's basketball. Part 4 introduced franchise and manager depth. Part 5 should turn the project into a living, customizable, worldwide basketball universe.
+
+Do not merely add more menus. Add new worlds, new career paths, meaningful systems, reliable data, and experiences that remain interesting after dozens of simulated seasons.
+
+Build a basketball universe that users can play, manage, explore, customize, preserve, and reshape.

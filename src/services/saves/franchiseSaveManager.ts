@@ -2,15 +2,22 @@ import {
   FranchiseSaveSlotMeta,
   FranchiseState,
 } from '../../types/franchise';
+import { SIM_ENGINE_VERSION } from '../../engine/simulation/simConfig';
 
 export const CURRENT_FRANCHISE_SAVE_VERSION = 1;
 
 const DB_NAME = 'CourtLegacyBasketballDB';
-const DB_VERSION = 3;
+const DB_VERSION = 5;
 const STORE_CAREER_SAVES = 'career_saves';
 const STORE_CAREER_BACKUPS = 'career_backups';
 const STORE_FRANCHISE_SAVES = 'franchise_saves';
 const STORE_FRANCHISE_BACKUPS = 'franchise_backups';
+const STORE_UNIVERSE_SAVES = 'universe_saves';
+const STORE_UNIVERSE_BACKUPS = 'universe_backups';
+const STORE_STUDIO_ASSETS = 'custom_studio_assets';
+const STORE_INSTALLED_MODS = 'installed_mods';
+const STORE_PATHWAY_SAVES = 'pathway_saves';
+const STORE_PATHWAY_BACKUPS = 'pathway_backups';
 
 function openFranchiseDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -33,6 +40,24 @@ function openFranchiseDB(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains(STORE_FRANCHISE_BACKUPS)) {
         db.createObjectStore(STORE_FRANCHISE_BACKUPS, { keyPath: 'slotId' });
       }
+      if (!db.objectStoreNames.contains(STORE_UNIVERSE_SAVES)) {
+        db.createObjectStore(STORE_UNIVERSE_SAVES, { keyPath: 'slotId' });
+      }
+      if (!db.objectStoreNames.contains(STORE_UNIVERSE_BACKUPS)) {
+        db.createObjectStore(STORE_UNIVERSE_BACKUPS, { keyPath: 'slotId' });
+      }
+      if (!db.objectStoreNames.contains(STORE_STUDIO_ASSETS)) {
+        db.createObjectStore(STORE_STUDIO_ASSETS, { keyPath: 'key' });
+      }
+      if (!db.objectStoreNames.contains(STORE_INSTALLED_MODS)) {
+        db.createObjectStore(STORE_INSTALLED_MODS, { keyPath: 'key' });
+      }
+      if (!db.objectStoreNames.contains(STORE_PATHWAY_SAVES)) {
+        db.createObjectStore(STORE_PATHWAY_SAVES, { keyPath: 'slotId' });
+      }
+      if (!db.objectStoreNames.contains(STORE_PATHWAY_BACKUPS)) {
+        db.createObjectStore(STORE_PATHWAY_BACKUPS, { keyPath: 'slotId' });
+      }
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error ?? new Error('Failed to open Franchise IndexedDB'));
@@ -43,6 +68,7 @@ export function migrateFranchiseState(raw: FranchiseState): FranchiseState {
   return {
     ...raw,
     version: CURRENT_FRANCHISE_SAVE_VERSION,
+    simEngineVersion: raw.simEngineVersion ?? SIM_ENGINE_VERSION,
     controlledTeamIds: raw.controlledTeamIds?.length ? raw.controlledTeamIds : [raw.controlledTeamId],
     freeAgentIds: raw.freeAgentIds ?? [],
     tradeBlockPlayerIds: raw.tradeBlockPlayerIds ?? [],
@@ -88,6 +114,7 @@ export async function saveFranchiseToSlot(state: FranchiseState): Promise<void> 
   const payload: FranchiseState = {
     ...state,
     version: CURRENT_FRANCHISE_SAVE_VERSION,
+    simEngineVersion: state.simEngineVersion ?? SIM_ENGINE_VERSION,
     lastSavedAt: new Date().toISOString(),
     boxScores: trimmedBoxes,
   };

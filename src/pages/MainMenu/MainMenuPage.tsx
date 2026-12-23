@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { ArrowRight, Building2, Database, FolderOpen, Plus, Trash2, Upload } from 'lucide-react';
+import { ArrowRight, Building2, Compass, Database, FolderOpen, Globe2, Plus, Trash2, Upload } from 'lucide-react';
 import arenaHero from '../../assets/images/arena_hardwood_hero_1797979480098.jpg';
 import { SaveSlotMeta } from '../../types/basketball';
 import { FranchiseSaveSlotMeta } from '../../types/franchise';
@@ -15,7 +15,10 @@ interface MainMenuPageProps {
   onLoadFranchiseSlot: (slotId: number) => void;
   onDeleteFranchiseSlot: (slotId: number) => void;
   onImportFranchiseSave: (jsonText: string, slotId: number) => string | null;
+  onOpenLivingUniverse: () => void;
+  onOpenPathways?: () => void;
   onOpenDataSources: () => void;
+  onOpenSimLab?: () => void;
 }
 
 export const MainMenuPage: React.FC<MainMenuPageProps> = ({
@@ -29,7 +32,10 @@ export const MainMenuPage: React.FC<MainMenuPageProps> = ({
   onLoadFranchiseSlot,
   onDeleteFranchiseSlot,
   onImportFranchiseSave,
+  onOpenLivingUniverse,
+  onOpenPathways,
   onOpenDataSources,
+  onOpenSimLab,
 }) => {
   const fileRef = useRef<HTMLInputElement>(null);
   const franchiseFileRef = useRef<HTMLInputElement>(null);
@@ -96,20 +102,41 @@ export const MainMenuPage: React.FC<MainMenuPageProps> = ({
           >
             Data Sources
           </button>
+          {onOpenSimLab && (
+            <>
+              <span aria-hidden="true">·</span>
+              <button
+                type="button"
+                data-testid="header-simlab-btn"
+                onClick={onOpenSimLab}
+                className="text-amber-300 hover:text-amber-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Simulation Lab
+              </button>
+            </>
+          )}
         </nav>
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            data-testid="header-universe-btn"
+            onClick={onOpenLivingUniverse}
+            className="px-3 py-2 text-xs sm:text-sm font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Living Universe
+          </button>
           <button
             type="button"
             data-testid="header-franchise-btn"
             onClick={() => onStartNewFranchise(firstEmptyFranchiseSlot)}
-            className="px-3.5 py-2 text-xs sm:text-sm font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded transition-colors whitespace-nowrap shrink-0"
+            className="px-3 py-2 text-xs sm:text-sm font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            Franchise / GM Mode
+            Franchise / GM
           </button>
           <button
             type="button"
             onClick={() => onStartNewCareer(firstEmptySlot)}
-            className="px-3.5 py-2 text-xs sm:text-sm font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded transition-colors whitespace-nowrap shrink-0"
+            className="px-3 py-2 text-xs sm:text-sm font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             New MyPLAYER
           </button>
@@ -124,19 +151,19 @@ export const MainMenuPage: React.FC<MainMenuPageProps> = ({
           className="absolute inset-0 w-full h-full object-cover"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#090B10] via-[#090B10]/75 to-[#090B10]/30" />
-        <div className="relative z-10 max-w-6xl mx-auto w-full px-8 py-12 flex flex-col lg:flex-row lg:items-end justify-between gap-8">
-          <div className="max-w-2xl">
+        <div className="relative z-10 max-w-6xl mx-auto w-full px-8 py-12 flex flex-col gap-6">
+          <div className="max-w-3xl">
             <div className="text-xs font-medium text-amber-400 tracking-wide mb-2">
               2025–26 Global Basketball Simulation · MyPLAYER Career &amp; Full Franchise / GM Operations
             </div>
-            <h1 className="font-display text-5xl sm:text-6xl font-extrabold text-white leading-[0.98] tracking-tight">
+            <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-extrabold text-white leading-[1.02] tracking-tight">
               Play Your Legacy or Run the Entire Front Office
             </h1>
-            <p className="text-slate-300 text-base mt-4 max-w-xl leading-relaxed">
+            <p className="text-slate-300 text-base mt-4 max-w-2xl leading-relaxed">
               Rise as a MyPLAYER from High School to the Hall of Fame, or take full control as General Manager, Head Coach, Athletic Director, or Sporting Director across all 30 NBA franchises, 365 NCAA D1 programs, and 61 international pro clubs.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <div className="flex flex-wrap items-center gap-3">
             {latestSaved && (
               <button
                 type="button"
@@ -164,11 +191,31 @@ export const MainMenuPage: React.FC<MainMenuPageProps> = ({
               type="button"
               data-testid="open-franchise-setup-btn"
               onClick={() => onStartNewFranchise(firstEmptyFranchiseSlot)}
-              className="flex items-center gap-2 px-5 py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm rounded transition-colors whitespace-nowrap"
+              className="flex items-center gap-2 px-5 py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm rounded transition-colors whitespace-nowrap cursor-pointer"
             >
               <Building2 className="w-4 h-4" />
               Launch Franchise / GM Mode
             </button>
+            <button
+              type="button"
+              data-testid="open-universe-hub-btn"
+              onClick={onOpenLivingUniverse}
+              className="flex items-center gap-2 px-5 py-3 bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-sm rounded transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <Globe2 className="w-4 h-4" />
+              Open Living Universe Hub
+            </button>
+            {onOpenPathways && (
+              <button
+                type="button"
+                data-testid="open-pathways-btn"
+                onClick={onOpenPathways}
+                className="flex items-center gap-2 px-5 py-3 bg-[#171C28] hover:bg-[#1E2536] text-amber-300 border border-amber-400/40 font-semibold text-sm rounded transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <Compass className="w-4 h-4" />
+                Player Pathways Hub
+              </button>
+            )}
             {latestFranchise && (
               <button
                 type="button"

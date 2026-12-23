@@ -1,0 +1,463 @@
+BASKETBALL MyPLAYER — STATISTICAL CALIBRATION PART 2
+Assist Distribution, Scoring Balance, Defensive Events, and Historical Roster Accuracy
+MASTER IMPLEMENTATION PROMPT
+0. Mission and non-negotiable rules
+You are continuing work on the existing Basketball MyPLAYER project. This is a corrective engineering pass after the first statistical-realism overhaul. The latest league-leader report shows that several categories have moved beyond realistic modern NBA distributions in the opposite direction, while other categories remain underrepresented.
+
+Your assignment is to inspect the actual implementation, identify root causes, repair the model, validate it across full seasons, and preserve the current game and existing saves.
+
+Do not rebuild the game. Do not replace existing systems with disconnected mockups. Do not fix symptoms by hardcoding player averages. Do not apply a single global multiplier unless controlled experiments prove it is the correct fix.
+
+The current report describes these symptoms:
+- Eleven players are averaging at least 9.0 APG. Nikola Jokić is at 12.6, Tyrese Haliburton 12.5, Trae Young 10.9, De'Aaron Fox 10.8, and Tyrese Maxey 10.7.
+- Stephen Curry is at 36.1 PPG and LaMelo Ball at 34.3 PPG. Eighteen of the top 24 scorers are listed as PG/SG guards, while several elite frontcourt scorers are underrepresented or missing from the top 24.
+- Blocks appear too low for many players, while steals are too high for some guards: Anthony Edwards 2.7 SPG, Cade Cunningham 2.7 SPG, and Jalen Brunson 2.2 SPG.
+- The 2025–26 database reportedly gives Damian Lillard a Portland roster assignment and 82 games, Haliburton 68 games, and Kyrie Irving 82 games, despite their real-world 2025–26 availability histories.
+Treat these as diagnostic observations from the current simulation, not as target values to reproduce. First verify that the relevant records belong to the same season, competition, player identity, and statistical scope.
+
+The project must continue to support a fictional alternate basketball universe. Real-world data is the baseline for identity, roster, schedule, and calibration—not a command to force each simulated player to repeat a real season line.
+PART I — CONTROLLED AUDIT BEFORE CHANGES
+1. Establish a versioned baseline
+Before changing code or parameters:
+1. Back up the project and all user save data.
+2. Record the current simulation-engine version and configuration.
+3. Record the data snapshot season and exact roster snapshot date.
+4. Export the current NBA standings, top 50 leaderboards, team totals, player totals, per-game statistics, per-36 statistics, per-100-possession statistics, minutes, usage, games played, and injury statuses.
+5. Run a reproducible baseline simulation with recorded random seeds.
+6. Preserve baseline outputs so the final report can compare old and new behavior.
+Do not silently overwrite historical box scores. Old games must remain tagged with the engine version that generated them. Future simulations should use the corrected engine.
+2. Trace every reported statistic from source to screen
+For each category, trace the entire data path:
+
+Roster identity → player profile → active roster → availability → rotation/minutes → possessions/events → box score → season totals → rate statistics → qualification → leaderboard
+
+Investigate the simulation engine and the data aggregation/display layer separately. A player can have a correct box score but a broken season total, incorrect per-game denominator, duplicate appearance, wrong team split, or incorrect leaderboard filter.
+
+For every abnormal result, identify:
+- Exact function and file responsible.
+- Inputs and attributes used.
+- Units and scale of every multiplier.
+- Whether minutes, possessions, games, or attempts are counted once.
+- Whether the event can be duplicated.
+- Whether the calculation behaves differently by position or role.
+- Whether trade, injury, or roster changes corrupt the record.
+- Whether the UI is showing the intended season and competition.
+Produce a short audit table before editing:
+Symptom	Suspected subsystem	Proven root cause	Proposed correction	Test
+Do not fill the “proven root cause” column with guesses. If a cause is uncertain, say so and design a test.
+3. Lock the reference season before calibrating
+Use a completed, season-matched NBA dataset for statistical calibration. The current project has referenced 2025–26, so use the completed 2025–26 NBA regular season as the initial reference if that is the season represented by the active roster snapshot.
+
+Do not compare a simulated 2025–26 season with a partial 2026–27 season, playoffs, Play-In, NBA Cup, preseason, or a different roster update.
+
+The 2025–26 reference figures from public season-leader summaries include:
+- Points leader: Luka Dončić, 33.5 PPG.
+- Rebounds leader: Nikola Jokić, 12.9 RPG.
+- Assists leader: Nikola Jokić, 10.7 APG.
+- Steals leader: Ausar Thompson, 2.0 SPG.
+- Blocks leader: Victor Wembanyama, 3.1 BPG.
+- The top assist performers included Jokić (10.7), Cade Cunningham (9.9), and Josh Giddey (9.15), followed by a meaningful drop to Luka Dončić (8.28).
+- The top block performers included Wembanyama (3.1), Chet Holmgren (1.9), Jay Huff (1.9), Evan Mobley (1.7), and Donovan Clingan (1.7).
+These values are calibration references, not hard-coded output targets. Retain the source name, URL, season, retrieval date, qualification rule, and whether the dataset is official or secondary. Prefer NBA.com or another primary statistical source when equivalent historical data is accessible. If secondary sources are used, cross-check key leaders and totals before relying on them.
+PART II — ASSIST DISTRIBUTION OVERHAUL
+4. Correct assist inflation at the event level
+Eleven players at 9.0+ APG is a distribution problem. Do not immediately lower every player's assist number by 15–20%. First determine whether too many made baskets are being marked assisted, whether the same pass is being credited more than once, or whether the possession model creates too many pass-to-shot sequences that qualify as assists.
+
+For each made field goal:
+1. Identify the event that directly produced the shot.
+2. Identify the last qualifying teammate pass, if any.
+3. Determine whether the player receiving the pass made a shot that is reasonably attributable to that pass under the game's assist rule.
+4. Apply a consistent assist rule to all players and teams.
+5. Credit no more than one primary assist per made field goal.
+6. Store the assist event ID and the made-shot event ID so duplicate credits can be detected.
+7. Track potential assists separately from credited assists.
+Do not count a pass as an assist simply because a basket occurs later in the possession. A player who catches the ball, dribbles, resets the offense, creates their own shot, or completes a lengthy independent move should not automatically receive an assist credit from the original passer.
+
+At the same time, do not make the rule so strict that ordinary drive-and-kick, transition, handoff, or pick-and-roll assists disappear. The event model should distinguish a pass that creates the shot from a pass that merely precedes it.
+5. Separate playmaking creation from assist conversion
+Track at least:
+- Assists.
+- Potential assists.
+- Assist opportunities.
+- Passes leading to shots.
+- Passes leading to made shots.
+- Secondary assists, if modelled.
+- Hockey assists, if modelled.
+- Assist conversion rate.
+- Turnovers.
+- Pass-to-turnover ratio.
+- Time of possession.
+- Touches.
+- Frontcourt touches and elbow/post touches where relevant.
+Use these to distinguish a player who creates many good looks from a player whose teammates happen to convert an unusually high share of them.
+
+A player's assists per game should be influenced by:
+- Pass accuracy and vision.
+- Court vision and passing IQ.
+- Ball security and decision-making.
+- Initiator role.
+- On-ball time and touches.
+- Pick-and-roll and drive frequency.
+- Team offensive system.
+- Teammate shot quality and conversion.
+- Minutes and pace.
+- Opponent defensive pressure.
+Do not use general usage as a substitute for playmaking. A player can have high usage as a scorer and moderate assists, or high playmaking responsibility and lower scoring usage.
+6. Create distinct initiator roles
+Implement explicit, data-driven offensive responsibilities rather than relying on position labels alone:
+- Heliocentric primary creator.
+- Lead point guard.
+- Scoring point guard.
+- Secondary ball handler.
+- Secondary creator.
+- Point forward.
+- Playmaking center.
+- Post hub.
+- Connector.
+- Off-ball shooter.
+- Low-usage finisher.
+Examples of expected behavior:
+- Jokić can create offense from the post, elbow, handoff, and short roll, and should remain capable of elite assist seasons.
+- Luka can combine high scoring usage with substantial playmaking.
+- Curry should create advantages through off-ball movement, screens, relocations, and gravity as well as on-ball actions. Do not force all his value into conventional assists.
+- A scorer such as Maxey can have high scoring volume without automatically receiving 10+ assists.
+- A traditional center should not receive point-guard-level assists merely because the team routes every possession through a generic “best passer” formula.
+Actual real-world player identity data can inform these profiles, but simulated roles must be permitted to evolve as players change teams, coaches, or teammates.
+7. Assist calibration targets and validation
+Use the selected reference season's complete distribution. Compare:
+- Number of players at 10+ APG.
+- Number at 9+ APG.
+- Number at 8+ APG.
+- Top 5, top 10, top 20, and top 50 APG.
+- League-wide APG average.
+- APG by position and offensive role.
+- Assists per 100 possessions.
+- Potential assists and assist conversion.
+For the 2025–26 reference, the top-three values were approximately 10.7, 9.9, and 9.15 APG; the next group was materially lower. Use this shape as a reference, not a rigid cutoff. One or two players should be able to have exceptional 10+ assist seasons; it should not become a routine threshold for a large portion of the league.
+
+A 15–20% global assist reduction may be tested as one experimental configuration, but it must not be accepted without a causal explanation and full-season comparison. Prefer correcting event attribution, creation roles, possession routing, and teammate conversion before applying a global multiplier.
+PART III — SCORING BALANCE WITHOUT POSITIONAL STEREOTYPES
+8. Diagnose why guard scoring dominates
+The fact that 18 of the top 24 scorers are listed as guards is not by itself proof of an error. Modern NBA offense often places the ball in the hands of guards and point-forwards. Position labels are also imperfect: Luka Dončić and other large creators may be classified differently across datasets.
+
+The concern is the combination of Curry at 36.1 PPG and LaMelo at 34.3 PPG, plus missing or underrepresented elite frontcourt scorers. Investigate the underlying distribution rather than attempting to force a fixed number of guards into the top 24.
+
+Audit for each player:
+- Minutes and games played.
+- Touches and time of possession.
+- Usage percentage.
+- Field goal attempts per game.
+- Three-point attempts per game.
+- Free-throw attempts per game.
+- Drives and paint touches.
+- Isolation and pick-and-roll frequency.
+- Post touches and putback chances.
+- Shot distribution by zone.
+- Teammate usage competition.
+- Coaching scheme.
+- Injury/availability status.
+Look for a generic “primary PG bonus,” over-weighted speed/ball-handling bonus, or a role function that allows multiple teammates to receive primary-creator usage simultaneously.
+9. Improve player-specific shot allocation
+The engine should distribute attempts based on a combination of player ability, tendencies, role, system, lineup, and defensive matchup.
+
+Build or refine shot profiles for:
+- High-usage scoring guard.
+- Pass-first lead guard.
+- Off-ball movement shooter.
+- Isolation wing.
+- Two-way scoring wing.
+- Point forward.
+- Face-up power forward.
+- Post scorer.
+- Pick-and-roll center.
+- Stretch center.
+- Rim-running center.
+- Sixth man scorer.
+- Low-usage 3-and-D player.
+Do not automatically boost frontcourt scoring because a player is tall. A center with elite interior scoring and post tendencies should receive interior opportunities; a stretch big should receive a different shot mix; a defense-first center should not suddenly become a 25 PPG scorer without the ability, role, or touches to justify it.
+
+Likewise, do not nerf every point guard. Curry, Luka, Shai, Trae, Maxey, and other players have different combinations of scoring, creation, off-ball activity, and passing responsibilities.
+10. Scoring distribution calibration
+Use the reference season's complete scoring distribution rather than only the single leading scorer. Compare:
+- Top 5, top 10, top 20, and top 50 PPG.
+- Number of players at 30+ PPG.
+- Number at 28+ PPG.
+- Top scoring totals and games played.
+- Usage and shot attempts for those players.
+- Points per 100 possessions.
+- Scoring by role, not only nominal position.
+The 2025–26 reference leader averaged 33.5 PPG, with Shai Gilgeous-Alexander at 31.1 and Anthony Edwards at 28.8 in the cited season summary. Use those figures to evaluate the shape of the distribution. Do not force the simulation's top five to equal these players or averages.
+
+A 34–36 PPG season is not inherently impossible. It should be exceptional and supported by very high usage, minutes, shooting volume, free throws, and offensive responsibility. If several guards routinely reach this range, inspect the usage model and team attempt budget.
+11. Respect team-level shot and possession budgets
+A team's player attempts must reconcile with the team's actual attempts. The engine must not create scoring opportunities for each player independently without accounting for the limited number of possessions and shots available to the team.
+
+For every game validate:
+- Sum of player FGA equals team FGA.
+- Sum of player 3PA equals team 3PA.
+- Sum of player FTA equals team FTA.
+- Sum of player points equals team points.
+- Team possessions and player usage are internally consistent.
+- A team cannot distribute more shot attempts than its offensive events permit.
+If multiple players receive excessive usage, determine whether the team's total FGA or possessions are inflated, or whether individual usage is being calculated without a shared team constraint.
+PART IV — BLOCKS AND STEALS
+12. Rebuild block opportunity logic carefully
+The report suggests blocks are too low, but do not solve this by raising a global block multiplier for every player. A typical guard averaging 0.0–0.1 BPG is not necessarily wrong. The key is whether players with real rim-protection roles and appropriate attributes are generating enough contests and block opportunities.
+
+For each block opportunity, account for:
+- A legitimate shot attempt near the rim or in a blockable location.
+- Defender's Interior Defense, Block, Vertical, Strength, Timing, and Defensive IQ.
+- Height, wingspan, standing reach, and positioning.
+- Shooter's finishing ability and release/shot type.
+- Contest angle and timing.
+- Help-defense assignment.
+- Shot type and body contact.
+- Fatigue and foul risk.
+Distinguish blocks from altered shots and contests. A defender can affect a shot without recording a block. Do not convert every good contest into a block.
+
+Audit whether the engine is generating too few rim attempts, failing to create help-defense opportunities, excluding bigs from contests, or applying overly severe block penalties. Also check whether blocks are recorded once and only once.
+13. Block calibration by role
+Use a completed reference season and compare top leaders, top 10, top 20, team blocks, blocks per 100 possessions, and role-based distributions.
+
+The 2025–26 reference lists Wembanyama at about 3.1 BPG, with the next group around 1.7–1.9. The gap is important: an elite outlier should remain possible without raising all centers to the same level.
+
+Make sure:
+- Elite rim protectors can generate elite block seasons.
+- Athletic help-side forwards can produce meaningful blocks.
+- Guards can occasionally block shots, especially in chase-down and perimeter contests, but their ordinary rate remains much lower.
+- Interior defenders are not awarded blocks from jump shots far outside their realistic blocking range.
+- Block attribution and altered-shot logic are not confused.
+Do not hardcode Wembanyama's block average or any other player's average.
+14. Reduce excess steals without suppressing elite defenders
+The listed 2.7 SPG seasons for Edwards and Cunningham and 2.2 for Brunson should be investigated against the reference distribution. The actual 2025–26 steals leader was around 2.0 SPG.
+
+Separate:
+- On-ball strips.
+- Passing-lane interceptions.
+- Loose-ball recoveries.
+Steal probability should depend on Steal, Perimeter Defense, Hands, Defensive IQ, positioning, opponent Ball Security, Pass Accuracy, offensive action, role, and opportunity frequency.
+
+Do not merely apply a universal 15% reduction. Investigate:
+- Are steal checks occurring multiple times per possession?
+- Is a single pass being intercepted more than once?
+- Are defensive players receiving too many passing-lane opportunities?
+- Is the offensive ball-security model too weak?
+- Are steals being duplicated in box-score aggregation?
+- Are all defensive events incorrectly attributed as steals instead of deflections or forced turnovers?
+Track deflections separately from steals. A deflection is not automatically a steal. A forced turnover without possession recovery is not automatically a steal.
+
+Calibrate the full SPG and steals-per-100 distribution against the chosen reference season.
+PART V — HISTORICAL 2025–26 ROSTER, INJURY, AND AVAILABILITY ACCURACY
+15. Treat roster snapshots as season-specific historical records
+The game must distinguish:
+1. A real-world historical roster snapshot.
+2. A real-world current roster snapshot.
+3. A simulated alternate-universe roster after trades and free agency.
+4. A player's current availability inside the selected simulation.
+Never overwrite a historical roster snapshot with a later season's roster. Never assign a 2026–27 team to a player in a 2025–26 historical roster unless there is an explicitly recorded 2025–26 transaction that justifies it.
+
+Every player-team relationship must include effective dates or season boundaries:
+- playerId
+- teamId
+- seasonId
+- startDate
+- endDate (nullable for current assignment)
+- transactionType
+- sourceId
+- dataStatus
+16. Correct the named 2025–26 availability records
+If the database is intended to represent the real 2025–26 NBA season, explicitly investigate and correct these records:
+Damian Lillard
+- He was waived by Milwaukee in July 2025 after suffering an Achilles injury during the 2025 playoffs.
+- NBA.com reported that he was expected to miss the 2025–26 season.
+- His return to Portland belongs to a later season, not the 2025–26 historical record.
+- Do not assign him 82 Portland appearances or a fictional 2025–26 scoring average as real-world data.
+- For an alternate-universe simulation, he may return earlier only if the game records that as a simulated event and clearly separates it from real historical data.
+Tyrese Haliburton
+- He suffered a torn Achilles in Game 7 of the 2025 NBA Finals.
+- He missed the entire 2025–26 season.
+- Do not give him 68 real-world 2025–26 games or real-world season statistics for that season.
+- A simulated alternate timeline may differ only if that timeline explicitly changes the injury event or recovery outcome.
+Kyrie Irving
+- He sustained an ACL injury in March 2025 and missed the entire 2025–26 season while recovering.
+- Do not give him 82 real-world 2025–26 games or real-world statistics for that season.
+- Preserve his Dallas affiliation for the relevant historical season unless a verified dated transaction indicates otherwise.
+Use these official or primary references for verification:
+- NBA.com, “Bucks waive All-Star guard Damian Lillard” (July 8, 2025): https://www.nba.com/news/bucks-waive-damian-lillard
+- NBA.com, “Kyrie Irving won't play in 2025-26 season” (February 18, 2026): https://www.nba.com/news/kyrie-irving-wont-return-2025-26-season
+- NBA.com, “Tyrese Haliburton makes return Tuesday against Cavaliers” (December 2026), which confirms he missed the entire 2025–26 season: https://www.nba.com/news/tyrese-haliburton-set-to-return-tuesday
+Do not rely on a search-result snippet alone when building the underlying data. Open and verify the full primary source or use an accessible official team/media guide.
+17. Injury model and historical status model must be separate
+Store real-world historical injury facts separately from simulation injury state.
+
+Suggested fields:
+- historicalInjuryStatus
+- historicalInjuryStartDate
+- historicalReturnDate
+- historicalGamesMissed
+- historicalSource
+- simulationInjuryStatus
+- simulationInjuryStartDate
+- simulationExpectedReturnDate
+- simulationGamesMissed
+- timelineMode
+Support at least:
+- Historical accuracy mode.
+- Alternate-universe simulation mode.
+- Sandbox mode.
+In historical accuracy mode, real-world games played and injury availability should reflect the chosen season's history. In alternate-universe mode, simulated injuries and recoveries may diverge, but the game must mark them as simulated timeline events. In sandbox mode, user settings may override injury behavior.
+
+Do not infer that a player is healthy simply because they appear in an active roster file. A player may be rostered but unavailable.
+18. Player availability and GP reconciliation
+A player can only appear in a game if all of the following are true:
+- They belong to an eligible active roster for that game date.
+- They are not marked unavailable in the applicable timeline mode.
+- They are eligible under the selected competition rules.
+- The game has not already recorded their appearance.
+Create one authoritative appearance record per player per game ID. Derive GP from unique appearance records rather than incrementing a counter from multiple code paths.
+
+On a trade:
+- Keep prior-team stats.
+- Add future appearances only for the new team's games.
+- Preserve player identity.
+- Store team splits.
+- Do not count a player in overlapping team schedules.
+Keep regular-season, Play-In, playoffs, Cup, All-Star, preseason, and international competition statistics in separate scopes.
+PART VI — LEADERBOARDS, QUALIFICATION, AND STATISTICAL PRESENTATION
+19. Make leaderboards explain their eligibility
+Provide separate views for:
+- Per-game leaders.
+- Total leaders.
+- Per-36 leaders.
+- Per-100-possession leaders.
+- Qualified leaders.
+- All-player leaders.
+Display the minimum GP or minutes qualification used. Apply a season-appropriate qualification rule from the reference dataset or a documented game setting. Never silently exclude players or combine different statistical categories.
+
+An injured star may be missing from a qualified leaderboard because they did not meet the minimum games threshold. That is not automatically a simulation bug. Display a clear note such as “not qualified — 41 GP” rather than implying the player did not exist or performed poorly.
+20. Add player context to leaderboard rows
+Each leaderboard row should show enough information to diagnose a statistical anomaly:
+- Player and team.
+- Position and actual role.
+- OVR and relevant attributes.
+- GP and MPG.
+- PPG/RPG/APG as appropriate.
+- Usage.
+- Per-100 or per-36 context where useful.
+- Availability status.
+- Historical/estimated/simulated data badge.
+Allow a click-through to the player's season split and game log. The developer must be able to inspect whether a high average comes from extreme minutes, a tiny sample, duplicated games, high usage, or a broken event model.
+PART VII — SIMULATION LAB AND CALIBRATION PROCESS
+21. Expand the Basketball Simulation Lab
+Add a development-only or advanced-tools area that can run controlled experiments without requiring manual gameplay.
+
+Controls:
+- Run a single seeded game.
+- Run 100 seeded games.
+- Run 1,000 seeded games.
+- Simulate one full NBA regular season.
+- Simulate five full NBA seasons.
+- Simulate ten full NBA seasons.
+- Compare baseline and candidate configurations.
+- Select historical reference season.
+- Export results as JSON and CSV.
+- Restore previous known-good simulation settings.
+Never overwrite the user's active career when running a test simulation. Use isolated test worlds and temporary data stores.
+22. Required reports and charts
+For each run, report:
+- Top 50 PPG, RPG, APG, SPG, and BPG.
+- League average and median for each category.
+- 25th, 50th, 75th, 90th, 95th, and 99th percentiles.
+- Number of players over selected thresholds.
+- Positional and role distributions.
+- Per-36 and per-100 rates.
+- Minutes, GP, usage, and attempts.
+- Team totals and player/team reconciliation.
+- Injury and availability summaries.
+- Roster coverage and player ID integrity.
+Plot distributions, not only rankings. The top five can look reasonable while the rest of the league is badly distorted.
+23. One-change-at-a-time calibration
+Use a controlled experiment process:
+1. Run baseline with fixed seeds.
+2. Identify a proven cause.
+3. Modify one subsystem or a tightly coupled set of parameters.
+4. Run the same seeds.
+5. Compare metrics.
+6. Run a complete season.
+7. Run multiple seasons to detect drift.
+8. Run regression tests.
+9. Keep the change only if the entire distribution improves without unacceptable side effects.
+Do not use random parameter drift between seasons. Do not silently modify player OVRs to make a leaderboard appear better. Do not change real player identities, real roster history, or injury facts to compensate for simulation problems.
+
+A candidate parameter set must include a short explanation of what it controls, expected impact, observed impact, and known trade-offs.
+PART VIII — REGRESSION, SAVE SAFETY, AND ACCEPTANCE
+24. Preserve all existing project systems
+Before integration, back up:
+- Existing source code.
+- Database/data files.
+- Save files.
+- User roster edits.
+- Franchise worlds.
+- Player careers.
+- Historical records.
+- Current simulation configuration.
+Use versioned data migrations where required. Do not reset saves simply because a new statistic field is introduced. Historical simulated games must remain marked as old-engine results; do not retroactively rewrite their box scores unless the user explicitly requests a separate recalculation tool.
+25. Full validation checklist
+Assists
+- No made basket can receive duplicate primary assists.
+- Potential assists and actual assists are distinct.
+- Eleven or more players averaging 9+ APG is investigated and not accepted without reference evidence.
+- The 2025–26 top-end distribution is compared to the reference.
+- Primary creators and playmaking bigs retain distinct identities.
+Scoring
+- A 36 PPG guard season is possible but uncommon and supported by usage, minutes, attempts, and efficiency.
+- Multiple players are not simultaneously given unrealistic high-volume usage.
+- Frontcourt scoring depends on traits, role, touches, and shot profile.
+- Team attempts and player attempts reconcile.
+- Position labels do not override real player role.
+Blocks
+- Block opportunities come from eligible shot events.
+- Elite rim protectors can separate from ordinary centers.
+- Guard blocks remain uncommon but possible.
+- The Wembanyama-like outlier distribution is preserved without inflating all bigs.
+- Blocks, contests, and altered shots are separate events.
+Steals
+- A single possession cannot create duplicate steals.
+- Deflections are not automatically steals.
+- Steals create corresponding turnovers.
+- The top end and full distribution match the selected reference more closely.
+Roster and injuries
+- Lillard, Haliburton, and Irving have correct 2025–26 historical availability records.
+- Later-season roster assignments do not leak backward into 2025–26.
+- Historical roster facts are separate from alternate-universe simulation events.
+- Player GP is derived from unique appearance records.
+Global integrity
+- NBA standings and team records reconcile.
+- Player/team box scores reconcile.
+- Trade team splits reconcile.
+- Awards and records use the correct competition scope.
+- College and international configurations remain separate and functional.
+- Existing saves load successfully.
+26. Required final deliverables
+At completion, provide:
+1. Audit report with proven root causes.
+2. Modified files and systems.
+3. Old and new parameter configurations.
+4. Before/after top 50 leaderboards.
+5. Before/after statistical distributions and percentiles.
+6. Reference-season metadata and source list.
+7. Lillard, Haliburton, and Irving historical data corrections.
+8. Full-season simulation report.
+9. Multi-season stability report.
+10. Automated test results.
+11. Save migration and compatibility report.
+12. Remaining data gaps or known issues.
+Do not mark any test as passed unless it was actually run. If full-season testing cannot be completed, state exactly what was tested and what remains unverified.
+FINAL DIRECTIVE
+Make the engine understand the difference between assists created, assists credited, scoring responsibility, shot volume, rim protection, steal opportunities, and real-world player availability.
+
+Do not turn this into a numbers-only balancing exercise.
+
+A great playmaker should create high-quality opportunities, but not every made basket after a pass should become an assist. A heliocentric guard can score 35 points, but the team must have enough possessions and attempts to support it. A dominant rim protector should block shots because the opponent attacks the rim and the defender has the ability and positioning to stop them—not because a global block multiplier was raised. A guard can be a great defender without averaging 2.7 steals. A real player's 2025–26 injury absence must remain historically correct even if the alternate simulation later chooses a different path.
+
+The objective is a believable distribution of basketball outcomes, generated by believable basketball events, using accurate player identities and season-specific historical data.

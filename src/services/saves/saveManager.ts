@@ -5,15 +5,22 @@ import {
   SaveSlotMeta,
   TeamLineupOverride,
 } from '../../types/basketball';
+import { LEGACY_SIM_ENGINE_VERSION, SIM_ENGINE_VERSION } from '../../engine/simulation/simConfig';
 
 export const CURRENT_SAVE_VERSION = 3;
 
 const DB_NAME = 'CourtLegacyBasketballDB';
-const DB_VERSION = 3;
+const DB_VERSION = 5;
 const STORE_SAVES = 'career_saves';
 const STORE_BACKUPS = 'career_backups';
 const STORE_FRANCHISE_SAVES = 'franchise_saves';
 const STORE_FRANCHISE_BACKUPS = 'franchise_backups';
+const STORE_UNIVERSE_SAVES = 'universe_saves';
+const STORE_UNIVERSE_BACKUPS = 'universe_backups';
+const STORE_STUDIO_ASSETS = 'custom_studio_assets';
+const STORE_INSTALLED_MODS = 'installed_mods';
+const STORE_PATHWAY_SAVES = 'pathway_saves';
+const STORE_PATHWAY_BACKUPS = 'pathway_backups';
 const SETTINGS_KEY = 'court_legacy_settings_v1';
 
 export const DEFAULT_SETTINGS: GameSettings = {
@@ -61,6 +68,24 @@ function openDB(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains(STORE_FRANCHISE_BACKUPS)) {
         db.createObjectStore(STORE_FRANCHISE_BACKUPS, { keyPath: 'slotId' });
+      }
+      if (!db.objectStoreNames.contains(STORE_UNIVERSE_SAVES)) {
+        db.createObjectStore(STORE_UNIVERSE_SAVES, { keyPath: 'slotId' });
+      }
+      if (!db.objectStoreNames.contains(STORE_UNIVERSE_BACKUPS)) {
+        db.createObjectStore(STORE_UNIVERSE_BACKUPS, { keyPath: 'slotId' });
+      }
+      if (!db.objectStoreNames.contains(STORE_STUDIO_ASSETS)) {
+        db.createObjectStore(STORE_STUDIO_ASSETS, { keyPath: 'key' });
+      }
+      if (!db.objectStoreNames.contains(STORE_INSTALLED_MODS)) {
+        db.createObjectStore(STORE_INSTALLED_MODS, { keyPath: 'key' });
+      }
+      if (!db.objectStoreNames.contains(STORE_PATHWAY_SAVES)) {
+        db.createObjectStore(STORE_PATHWAY_SAVES, { keyPath: 'slotId' });
+      }
+      if (!db.objectStoreNames.contains(STORE_PATHWAY_BACKUPS)) {
+        db.createObjectStore(STORE_PATHWAY_BACKUPS, { keyPath: 'slotId' });
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -114,9 +139,17 @@ export function migrateCareerState(raw: CareerState): CareerState {
     ...(raw.settings ?? {}),
   };
 
+  const hadEngineVersion = Boolean(raw.simEngineVersion);
+  const migratedHistory = (raw.history ?? []).map((h) => ({
+    ...h,
+    simEngineVersion: h.simEngineVersion ?? (hadEngineVersion ? raw.simEngineVersion : LEGACY_SIM_ENGINE_VERSION),
+  }));
+
   const migrated: CareerState = {
     ...raw,
     version: CURRENT_SAVE_VERSION,
+    simEngineVersion: SIM_ENGINE_VERSION,
+    history: migratedHistory,
     settings: mergedSettings,
     lineupOverrides: raw.lineupOverrides ?? {},
     nbaStrategies: raw.nbaStrategies ?? {},
@@ -193,6 +226,7 @@ export async function saveCareerToSlot(state: CareerState): Promise<void> {
   const payload: CareerState = {
     ...state,
     version: CURRENT_SAVE_VERSION,
+    simEngineVersion: state.simEngineVersion ?? SIM_ENGINE_VERSION,
     lastSavedAt: new Date().toISOString(),
     boxScores: trimmedBoxes,
   };

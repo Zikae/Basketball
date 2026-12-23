@@ -2,9 +2,11 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   Award,
   BarChart3,
+  BookOpen,
   Calendar,
   Database,
   Flame,
+  FlaskConical,
   Globe,
   GraduationCap,
   Home,
@@ -12,6 +14,7 @@ import {
   Menu,
   Play,
   School,
+  Search,
   ShieldCheck,
   Sliders,
   Sparkles,
@@ -20,7 +23,9 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import { BasketballEncyclopediaModal } from './components/common/BasketballEncyclopediaModal';
 import { BoxScoreModal } from './components/common/BoxScoreModal';
+import { GlobalSearchModal } from './components/common/GlobalSearchModal';
 import { TeamLogo } from './components/common/TeamLogo';
 import { PlayerProfileModal } from './components/players/PlayerProfileModal';
 import { TeamProfileModal } from './components/teams/TeamProfileModal';
@@ -91,9 +96,12 @@ import { MyPlayerPage } from './pages/MyPlayer/MyPlayerPage';
 import { NBAHubPage } from './pages/NBA/NBAHubPage';
 import { RecruitingPage } from './pages/Recruiting/RecruitingPage';
 import { SettingsAndDataPage } from './pages/Settings/SettingsAndDataPage';
+import { SimulationLabPage } from './pages/SimLab/SimulationLabPage';
 import { StatsAndSchedulePage } from './pages/Statistics/StatsAndSchedulePage';
 import { FranchiseSetupPage } from './pages/Franchise/FranchiseSetupPage';
 import { FranchiseShellPage } from './pages/Franchise/FranchiseShellPage';
+import { UniverseHubPage } from './pages/Universe/UniverseHubPage';
+import { UniverseTabId } from './types/universe';
 import { createFranchiseSave } from './engine/franchise/franchiseInitializer';
 import {
   deleteFranchiseSlot,
@@ -117,13 +125,15 @@ import {
   CareerState,
   GameSettings,
   LeagueType,
+  PersonalPriorityId,
   PlayerAttributes,
+  RealismPresetId,
   SaveSlotMeta,
   ScheduledGame,
 } from './types/basketball';
 import { FranchiseSaveSlotMeta, FranchiseState } from './types/franchise';
 
-type AppView = 'menu' | 'creation' | 'career' | 'datasources_standalone' | 'franchise_setup' | 'franchise';
+type AppView = 'menu' | 'creation' | 'career' | 'datasources_standalone' | 'franchise_setup' | 'franchise' | 'universe' | 'simlab';
 type CareerTab =
   | 'dashboard'
   | 'gameday'
@@ -139,6 +149,7 @@ type CareerTab =
   | 'coverage'
   | 'stats'
   | 'awards'
+  | 'simlab'
   | 'settings';
 
 export function App() {
@@ -161,6 +172,7 @@ export function App() {
   const [settings, setSettings] = useState<GameSettings>(() => loadLocalSettings());
   const [career, setCareer] = useState<CareerState | null>(null);
   const [tab, setTab] = useState<CareerTab>('dashboard');
+  const [universeInitialTab, setUniverseInitialTab] = useState<UniverseTabId>('overview');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [queuedGame, setQueuedGame] = useState<ScheduledGame | null>(null);
 
@@ -171,6 +183,22 @@ export function App() {
     teamId: string;
     league: LeagueType;
   } | null>(null);
+  const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
+  const [encyclopediaOpen, setEncyclopediaOpen] = useState(false);
+
+  // Cmd/Ctrl + K opens Global Search & Compare inside career view
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        if (view === 'career' && career) {
+          e.preventDefault();
+          setGlobalSearchOpen((v) => !v);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [view, career]);
 
   const refreshSlots = useCallback(async () => {
     const [loadedCareers, loadedFranchises] = await Promise.all([
@@ -216,6 +244,15 @@ export function App() {
       } else if (params.get('franchise_setup') === '1') {
         setActiveFranchiseSlotId(1);
         setView('franchise_setup');
+      } else if (params.get('universe') === '1') {
+        const uTab = params.get('tab') as UniverseTabId | null;
+        if (uTab) setUniverseInitialTab(uTab);
+        setView('universe');
+      } else if (params.get('pathways') === '1') {
+        setUniverseInitialTab('pathways');
+        setView('universe');
+      } else if (params.get('simlab') === '1') {
+        setView('simlab');
       }
     }
   }, [refreshSlots]);
@@ -303,6 +340,24 @@ export function App() {
     commitCareerUpdate(next);
   };
 
+  const handleSetPersonalPriority = (priority: PersonalPriorityId) => {
+    if (!career) return;
+    const next = structuredClone(career);
+    next.personalPriorities = [priority];
+    commitCareerUpdate(next);
+  };
+
+  const handleSelectRealismPreset = (preset: RealismPresetId) => {
+    const nextTimeline = preset === 'SANDBOX' ? 'ALTERNATE_UNIVERSE' : 'HISTORICAL_ACCURACY';
+    const nextSettings: GameSettings = {
+      ...settings,
+      realismPreset: preset,
+      timelineMode: nextTimeline,
+      overdriveAttributes: preset === 'SANDBOX' ? true : settings.overdriveAttributes,
+    };
+    handleUpdateSettings(nextSettings);
+  };
+
   const handleOpenGameDay = () => {
     if (!career) return;
     const { state: prepared, game } = prepareNextUserGame(career);
@@ -378,7 +433,31 @@ export function App() {
         onLoadFranchiseSlot={(slotId) => void handleLoadFranchiseSlot(slotId)}
         onDeleteFranchiseSlot={(slotId) => void handleDeleteFranchiseSlot(slotId)}
         onImportFranchiseSave={handleImportFranchiseToSlot}
+        onOpenLivingUniverse={() => {
+          setUniverseInitialTab('overview');
+          setView('universe');
+        }}
+        onOpenPathways={() => {
+          setUniverseInitialTab('pathways');
+          setView('universe');
+        }}
         onOpenDataSources={() => setView('datasources_standalone')}
+        onOpenSimLab={() => setView('simlab')}
+      />
+    );
+  }
+
+  // BASKETBALL SIMULATION LAB (STANDALONE)
+  if (view === 'simlab') {
+    return <SimulationLabPage onBack={() => setView('menu')} />;
+  }
+
+  // LIVING BASKETBALL UNIVERSE HUB (PART 5)
+  if (view === 'universe') {
+    return (
+      <UniverseHubPage
+        initialTab={universeInitialTab}
+        onReturnToMenu={() => setView('menu')}
       />
     );
   }
@@ -419,6 +498,7 @@ export function App() {
           settings={settings}
           defaultTab="datasources"
           onUpdateSettings={handleUpdateSettings}
+          onOpenSimLab={() => setView('simlab')}
           onReturnToMenu={() => setView('menu')}
         />
       </div>
@@ -485,6 +565,7 @@ export function App() {
     { id: 'stats', label: 'Schedule & Leaders', icon: Calendar },
     { id: 'awards', label: 'Awards & History', icon: Award },
     { id: 'coverage', label: 'Data Coverage Audit', icon: ShieldCheck },
+    { id: 'simlab', label: 'Simulation Lab', icon: FlaskConical },
     { id: 'settings', label: 'Data & Settings', icon: Database },
   ];
 
@@ -641,6 +722,25 @@ export function App() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setGlobalSearchOpen(true)}
+              className="whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#11151E] border border-white/10 hover:border-amber-500/40 text-slate-300 hover:text-white text-xs font-medium transition-colors"
+              title="Global Search, Compare & Watchlist (Cmd/Ctrl+K)"
+            >
+              <Search className="w-3.5 h-3.5 text-amber-400" />
+              <span className="hidden md:inline">Search / Compare</span>
+              <span className="hidden xl:inline font-mono text-[10px] text-slate-500">⌘K</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setEncyclopediaOpen(true)}
+              className="whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#11151E] border border-white/10 hover:border-amber-500/40 text-slate-300 hover:text-white text-xs font-medium transition-colors"
+              title="Basketball Encyclopedia & Realism Guide"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-amber-400" />
+              <span className="hidden md:inline">Encyclopedia</span>
+            </button>
             {(career.stage === 'HS_SEASON' ||
               career.stage === 'COLLEGE_SEASON' ||
               career.stage === 'INTL_SEASON' ||
@@ -798,6 +898,7 @@ export function App() {
                 if (res.signed) commitCareerUpdate(res.state);
                 return { message: res.message, signed: res.signed };
               }}
+              onSetPersonalPriority={handleSetPersonalPriority}
             />
           )}
 
@@ -903,6 +1004,8 @@ export function App() {
             />
           )}
 
+          {tab === 'simlab' && <SimulationLabPage embedded />}
+
           {tab === 'settings' && (
             <SettingsAndDataPage
               state={career}
@@ -917,6 +1020,7 @@ export function App() {
                 return true;
               }}
               onImportSave={(json) => handleImportSaveToSlot(json, career.slotId)}
+              onOpenSimLab={() => setTab('simlab')}
               onReturnToMenu={() => void handleReturnToMenu()}
             />
           )}
@@ -967,6 +1071,23 @@ export function App() {
             setActiveTeamModal(null);
             setActiveBoxScoreId(boxId);
           }}
+        />
+      )}
+
+      {globalSearchOpen && (
+        <GlobalSearchModal
+          state={career}
+          onClose={() => setGlobalSearchOpen(false)}
+          onSelectPlayer={(pid) => setActivePlayerId(pid)}
+          onSelectTeam={(teamId, league) => setActiveTeamModal({ teamId, league })}
+        />
+      )}
+
+      {encyclopediaOpen && (
+        <BasketballEncyclopediaModal
+          currentRealismPreset={career.settings.realismPreset ?? 'HISTORICAL_SIMULATION'}
+          onSelectRealismPreset={handleSelectRealismPreset}
+          onClose={() => setEncyclopediaOpen(false)}
         />
       )}
     </div>
