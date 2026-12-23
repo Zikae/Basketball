@@ -5,11 +5,14 @@ import {
   Calendar,
   Database,
   Flame,
+  Globe,
   GraduationCap,
   Home,
   LayoutDashboard,
   Menu,
   Play,
+  School,
+  ShieldCheck,
   Sliders,
   Sparkles,
   Trophy,
@@ -32,6 +35,8 @@ import {
 } from './engine/career/careerLifeEngine';
 import {
   addCustomFictionalPlayer,
+  advanceHSPlayoffsAction,
+  advanceIntlPlayoffsAction,
   advanceMarchMadnessAction,
   advanceNBAPlayoffsAction,
   applyCustomPackageAction,
@@ -40,21 +45,27 @@ import {
   commitPlayedUserGame,
   commitToCollege,
   commitTransferAndStartNextCollegeSeason,
+  continueInternationalCareerAction,
   createCareerFromCharacter,
   createDemoAutostartCareer,
   declareForNBADraftAction,
+  declareForNBADraftFromIntlAction,
+  ensureGlobalWorldLoaded,
   enterDraftRoomAction,
   enterTransferPortalAction,
   finishDraftAndBeginNBASeason,
+  graduateHSToCollegeRecruitingAction,
   prepareNextUserGame,
   recomputeMyPlayerDerived,
   requestTradeAction,
   retireMyPlayerAction,
   returnToCollegeAction,
+  returnToHighSchoolAction,
   runConferenceTournamentsAction,
   setAllMyPlayerAttributes,
   setTeamLineupOverride,
   signFreeAgentOfferAction,
+  signWithInternationalClubAction,
   simDraftPicksAction,
   simulateDays,
   simulateRemainingRegularSeason,
@@ -70,14 +81,27 @@ import { CareerLifePage } from './pages/CareerLife/CareerLifePage';
 import { CharacterCreationPage } from './pages/CharacterCreation/CharacterCreationPage';
 import { CollegeHubPage } from './pages/College/CollegeHubPage';
 import { CareerDashboardPage } from './pages/Dashboard/CareerDashboardPage';
+import { DataCoveragePage } from './pages/DataCoverage/DataCoveragePage';
 import { DraftPage } from './pages/Draft/DraftPage';
 import { GameDayPage } from './pages/GameDay/GameDayPage';
+import { HighSchoolHubPage } from './pages/HighSchool/HighSchoolHubPage';
+import { InternationalHubPage } from './pages/International/InternationalHubPage';
 import { MainMenuPage } from './pages/MainMenu/MainMenuPage';
 import { MyPlayerPage } from './pages/MyPlayer/MyPlayerPage';
 import { NBAHubPage } from './pages/NBA/NBAHubPage';
 import { RecruitingPage } from './pages/Recruiting/RecruitingPage';
 import { SettingsAndDataPage } from './pages/Settings/SettingsAndDataPage';
 import { StatsAndSchedulePage } from './pages/Statistics/StatsAndSchedulePage';
+import { FranchiseSetupPage } from './pages/Franchise/FranchiseSetupPage';
+import { FranchiseShellPage } from './pages/Franchise/FranchiseShellPage';
+import { createFranchiseSave } from './engine/franchise/franchiseInitializer';
+import {
+  deleteFranchiseSlot,
+  listFranchiseSaveSlots,
+  loadFranchiseFromSlot,
+  parseImportedFranchiseJson,
+  saveFranchiseToSlot,
+} from './services/saves/franchiseSaveManager';
 import {
   deleteCareerSlot,
   listSaveSlots,
@@ -92,12 +116,14 @@ import {
   AttributeKey,
   CareerState,
   GameSettings,
+  LeagueType,
   PlayerAttributes,
   SaveSlotMeta,
   ScheduledGame,
 } from './types/basketball';
+import { FranchiseSaveSlotMeta, FranchiseState } from './types/franchise';
 
-type AppView = 'menu' | 'creation' | 'career' | 'datasources_standalone';
+type AppView = 'menu' | 'creation' | 'career' | 'datasources_standalone' | 'franchise_setup' | 'franchise';
 type CareerTab =
   | 'dashboard'
   | 'gameday'
@@ -106,8 +132,11 @@ type CareerTab =
   | 'analytics'
   | 'recruiting'
   | 'draft'
+  | 'highschool'
   | 'college'
+  | 'international'
   | 'nba'
+  | 'coverage'
   | 'stats'
   | 'awards'
   | 'settings';
@@ -121,6 +150,14 @@ export function App() {
     { slotId: 3, exists: false },
     { slotId: 4, exists: false },
   ]);
+  const [franchiseSlots, setFranchiseSlots] = useState<FranchiseSaveSlotMeta[]>([
+    { slotId: 1, exists: false },
+    { slotId: 2, exists: false },
+    { slotId: 3, exists: false },
+    { slotId: 4, exists: false },
+  ]);
+  const [activeFranchiseSlotId, setActiveFranchiseSlotId] = useState<number>(1);
+  const [franchise, setFranchise] = useState<FranchiseState | null>(null);
   const [settings, setSettings] = useState<GameSettings>(() => loadLocalSettings());
   const [career, setCareer] = useState<CareerState | null>(null);
   const [tab, setTab] = useState<CareerTab>('dashboard');
@@ -132,18 +169,22 @@ export function App() {
   const [activePlayerId, setActivePlayerId] = useState<string | null>(null);
   const [activeTeamModal, setActiveTeamModal] = useState<{
     teamId: string;
-    league: 'NCAA' | 'NBA';
+    league: LeagueType;
   } | null>(null);
 
   const refreshSlots = useCallback(async () => {
-    const loaded = await listSaveSlots(4);
-    setSlots(loaded);
+    const [loadedCareers, loadedFranchises] = await Promise.all([
+      listSaveSlots(4),
+      listFranchiseSaveSlots(4),
+    ]);
+    setSlots(loadedCareers);
+    setFranchiseSlots(loadedFranchises);
   }, []);
 
   useEffect(() => {
     void refreshSlots();
 
-    // Support ?autostart=1 for instant demo/automated verification
+    // Support ?autostart=1 or ?franchise=1 for instant demo/automated verification
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       if (params.get('autostart') === '1') {
@@ -152,6 +193,29 @@ export function App() {
         setActiveSlotId(demo.slotId);
         setTab('dashboard');
         setView('career');
+      } else if (params.get('franchise') === '1') {
+        const demoFranchise = createFranchiseSave({
+          slotId: 1,
+          saveName: 'Boston Celtics Franchise',
+          managerName: 'Alex Vance',
+          mode: 'NBA_FRANCHISE',
+          role: 'FULL_CONTROL',
+          scenario: 'START_TODAY',
+          activeLeague: 'NBA',
+          teamId: 'nba_bos',
+          difficulty: 'Standard',
+          philosophy: 'Win Now',
+          strictSalaryCap: true,
+          strictRosterRules: true,
+          injuriesEnabled: true,
+          scoutingFogOfWar: true,
+        });
+        setFranchise(demoFranchise);
+        setActiveFranchiseSlotId(1);
+        setView('franchise');
+      } else if (params.get('franchise_setup') === '1') {
+        setActiveFranchiseSlotId(1);
+        setView('franchise_setup');
       }
     }
   }, [refreshSlots]);
@@ -170,8 +234,9 @@ export function App() {
   };
 
   const handleLoadSlot = async (slotId: number) => {
-    const loaded = await loadCareerFromSlot(slotId);
-    if (!loaded) return;
+    const rawLoaded = await loadCareerFromSlot(slotId);
+    if (!rawLoaded) return;
+    const loaded = ensureGlobalWorldLoaded(rawLoaded);
     setCareer(loaded);
     setActiveSlotId(slotId);
     if (loaded.stage === 'RECRUITING' || loaded.stage === 'COMMITMENT' || loaded.stage === 'TRANSFER_PORTAL') {
@@ -192,7 +257,7 @@ export function App() {
   const handleImportSaveToSlot = (jsonText: string, slotId: number): string | null => {
     const parsed = parseImportedCareerJson(jsonText);
     if (parsed.error || !parsed.state) return parsed.error ?? 'Invalid save file.';
-    const imported: CareerState = { ...parsed.state, slotId };
+    const imported: CareerState = ensureGlobalWorldLoaded({ ...parsed.state, slotId });
     void saveCareerToSlot(imported).then(() => refreshSlots());
     setCareer(imported);
     setActiveSlotId(slotId);
@@ -203,7 +268,9 @@ export function App() {
 
   const handleCompleteCreation = (input: CharacterCreationInput) => {
     const created = createCareerFromCharacter(activeSlotId, input, settings);
-    commitCareerUpdate(created, 'recruiting');
+    const initialTab: CareerTab =
+      created.stage === 'RECRUITING' || created.stage === 'COMMITMENT' ? 'recruiting' : 'dashboard';
+    commitCareerUpdate(created, initialTab);
     setView('career');
   };
 
@@ -243,16 +310,102 @@ export function App() {
     commitCareerUpdate(prepared, 'gameday');
   };
 
+  const commitFranchiseUpdate = useCallback(
+    (next: FranchiseState) => {
+      setFranchise(next);
+      if (settings.autoSave) {
+        void saveFranchiseToSlot(next);
+      }
+    },
+    [settings.autoSave],
+  );
+
+  const handleStartNewFranchise = (slotId: number) => {
+    setActiveFranchiseSlotId(slotId);
+    setView('franchise_setup');
+  };
+
+  const handleLoadFranchiseSlot = async (slotId: number) => {
+    const loaded = await loadFranchiseFromSlot(slotId);
+    if (!loaded) return;
+    setFranchise(loaded);
+    setActiveFranchiseSlotId(slotId);
+    setView('franchise');
+  };
+
+  const handleDeleteFranchiseSlot = async (slotId: number) => {
+    await deleteFranchiseSlot(slotId);
+    await refreshSlots();
+  };
+
+  const handleImportFranchiseToSlot = (jsonText: string, slotId: number): string | null => {
+    const parsed = parseImportedFranchiseJson(jsonText);
+    if (parsed.error || !parsed.state) return parsed.error ?? 'Invalid franchise save file.';
+    const imported: FranchiseState = { ...parsed.state, slotId };
+    void saveFranchiseToSlot(imported).then(() => refreshSlots());
+    setFranchise(imported);
+    setActiveFranchiseSlotId(slotId);
+    setView('franchise');
+    return null;
+  };
+
+  const handleFranchiseCreated = (created: FranchiseState) => {
+    setFranchise(created);
+    setActiveFranchiseSlotId(created.slotId);
+    void saveFranchiseToSlot(created).then(() => refreshSlots());
+    setView('franchise');
+  };
+
+  const handleReturnFromFranchise = async () => {
+    if (franchise) {
+      await saveFranchiseToSlot(franchise);
+    }
+    await refreshSlots();
+    setView('menu');
+  };
+
   // MAIN MENU
   if (view === 'menu') {
     return (
       <MainMenuPage
         slots={slots}
+        franchiseSlots={franchiseSlots}
         onStartNewCareer={handleStartNewCareer}
         onLoadSlot={(slotId) => void handleLoadSlot(slotId)}
         onDeleteSlot={(slotId) => void handleDeleteSlot(slotId)}
         onImportSave={handleImportSaveToSlot}
+        onStartNewFranchise={handleStartNewFranchise}
+        onLoadFranchiseSlot={(slotId) => void handleLoadFranchiseSlot(slotId)}
+        onDeleteFranchiseSlot={(slotId) => void handleDeleteFranchiseSlot(slotId)}
+        onImportFranchiseSave={handleImportFranchiseToSlot}
         onOpenDataSources={() => setView('datasources_standalone')}
+      />
+    );
+  }
+
+  // FRANCHISE SETUP
+  if (view === 'franchise_setup') {
+    return (
+      <FranchiseSetupPage
+        slotId={activeFranchiseSlotId}
+        onCancel={() => setView('menu')}
+        onCreated={handleFranchiseCreated}
+      />
+    );
+  }
+
+  // FRANCHISE / GM / COACHING OPERATIONS SHELL
+  if (view === 'franchise' && franchise) {
+    return (
+      <FranchiseShellPage
+        state={franchise}
+        onUpdateState={commitFranchiseUpdate}
+        onSaveNow={async (next) => {
+          const target = next ?? franchise;
+          await saveFranchiseToSlot(target);
+          await refreshSlots();
+        }}
+        onReturnToMenu={() => void handleReturnFromFranchise()}
       />
     );
   }
@@ -289,12 +442,26 @@ export function App() {
   const activeTeam =
     user?.league === 'NBA'
       ? career.nbaTeams[user.teamId]
+      : user?.league === 'HS'
+      ? career.highSchoolTeams?.[user.teamId]
+      : user?.league === 'INTL'
+      ? career.intlClubs?.[user.teamId]
       : user?.teamId !== 'uncommitted'
       ? career.collegeTeams[user.teamId]
+      : undefined;
+  const activeTeamLogo =
+    activeTeam && 'logoUrl' in activeTeam
+      ? activeTeam.logoUrl
+      : activeTeam && 'logoMeta' in activeTeam
+      ? activeTeam.logoMeta.logoUrl ?? undefined
       : undefined;
   const activeTeamName =
     user?.league === 'NBA'
       ? career.nbaTeams[user.teamId]?.fullName ?? 'Free Agent'
+      : user?.league === 'HS'
+      ? career.highSchoolTeams?.[user.teamId]?.commonName ?? 'High School'
+      : user?.league === 'INTL'
+      ? career.intlClubs?.[user.teamId]?.shortName ?? 'International Club'
       : career.collegeTeams[user.teamId]?.commonName ?? 'Uncommitted';
 
   const showRecruitingNav =
@@ -310,16 +477,22 @@ export function App() {
     { id: 'gameday', label: 'Game Day Hub', icon: Zap },
     { id: 'careerlife', label: 'Career Life', icon: Flame },
     { id: 'myplayer', label: 'MyPlayer (∞)', icon: Sliders },
-    { id: 'analytics', label: 'Analytics & Roster', icon: BarChart3 },
+    { id: 'analytics', label: 'Analytics & Search', icon: BarChart3 },
+    { id: 'highschool', label: 'High School (50 States)', icon: School },
     { id: 'college', label: 'NCAA Division I', icon: GraduationCap },
+    { id: 'international', label: 'International Pro', icon: Globe },
     { id: 'nba', label: 'NBA League', icon: Trophy },
     { id: 'stats', label: 'Schedule & Leaders', icon: Calendar },
     { id: 'awards', label: 'Awards & History', icon: Award },
+    { id: 'coverage', label: 'Data Coverage Audit', icon: ShieldCheck },
     { id: 'settings', label: 'Data & Settings', icon: Database },
   ];
 
   const stageLabelMap: Record<CareerState['stage'], string> = {
     CREATION: 'Creation',
+    HS_SEASON: 'HS Regular Season',
+    HS_STATE_PLAYOFFS: 'HS State Playoffs',
+    HS_OFFSEASON: 'HS Offseason',
     RECRUITING: 'Recruiting',
     COMMITMENT: 'Commitment',
     COLLEGE_SEASON: 'NCAA Regular Season',
@@ -327,6 +500,9 @@ export function App() {
     COLLEGE_MARCH_MADNESS: 'March Madness',
     COLLEGE_OFFSEASON: 'College Offseason',
     TRANSFER_PORTAL: 'Transfer Portal',
+    INTL_SEASON: 'International Season',
+    INTL_PLAYOFFS: 'EuroLeague & Pro Playoffs',
+    INTL_OFFSEASON: 'International Offseason',
     NBA_DRAFT_PREP: 'Draft Combine',
     NBA_DRAFT: 'NBA Draft Night',
     NBA_SEASON: 'NBA Regular Season',
@@ -353,7 +529,7 @@ export function App() {
         <div className="p-3.5 mx-3 mt-3 rounded-md bg-[#0D1017] border border-white/10 flex items-center gap-3">
           {activeTeam ? (
             <TeamLogo
-              logoUrl={activeTeam.logoUrl}
+              logoUrl={activeTeamLogo}
               abbr={activeTeam.abbr}
               name={activeTeamName}
               primaryColor={activeTeam.primaryColor}
@@ -465,7 +641,10 @@ export function App() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {(career.stage === 'COLLEGE_SEASON' || career.stage === 'NBA_SEASON') && (
+            {(career.stage === 'HS_SEASON' ||
+              career.stage === 'COLLEGE_SEASON' ||
+              career.stage === 'INTL_SEASON' ||
+              career.stage === 'NBA_SEASON') && (
               <>
                 <button
                   type="button"
@@ -535,6 +714,21 @@ export function App() {
               onSimDay={() => commitCareerUpdate(simulateDays(career, 1))}
               onSimWeek={() => commitCareerUpdate(simulateDays(career, 7))}
               onSimSeason={() => commitCareerUpdate(simulateRemainingRegularSeason(career))}
+              onAdvanceHSPlayoffs={(full) => commitCareerUpdate(advanceHSPlayoffsAction(career, full))}
+              onReturnToHighSchool={() => commitCareerUpdate(returnToHighSchoolAction(career), 'dashboard')}
+              onGraduateHSToRecruiting={() =>
+                commitCareerUpdate(graduateHSToCollegeRecruitingAction(career), 'recruiting')
+              }
+              onSignIntlClubOffer={(clubId) =>
+                commitCareerUpdate(signWithInternationalClubAction(career, clubId), 'dashboard')
+              }
+              onAdvanceIntlPlayoffs={(full) => commitCareerUpdate(advanceIntlPlayoffsAction(career, full))}
+              onDeclareForDraftFromIntl={() =>
+                commitCareerUpdate(declareForNBADraftFromIntlAction(career), 'draft')
+              }
+              onContinueIntlCareer={() =>
+                commitCareerUpdate(continueInternationalCareerAction(career), 'dashboard')
+              }
               onRunConfTourneys={() => commitCareerUpdate(runConferenceTournamentsAction(career), 'college')}
               onAdvanceMarchMadness={(full) => commitCareerUpdate(advanceMarchMadnessAction(career, full))}
               onReturnToCollege={() => commitCareerUpdate(returnToCollegeAction(career), 'dashboard')}
@@ -637,6 +831,18 @@ export function App() {
               onApplyCustomPackage={(pkg) =>
                 commitCareerUpdate(applyCustomPackageAction(career, pkg))
               }
+              onSelectPlayer={(pid) => setActivePlayerId(pid)}
+              onSelectTeam={(teamId, league) => setActiveTeamModal({ teamId, league })}
+            />
+          )}
+
+          {tab === 'highschool' && (
+            <HighSchoolHubPage
+              state={career}
+              onAdvanceHSPlayoffs={(full) => commitCareerUpdate(advanceHSPlayoffsAction(career, full))}
+              onSelectPlayer={(pid) => setActivePlayerId(pid)}
+              onSelectTeam={(teamId, league) => setActiveTeamModal({ teamId, league })}
+              onSelectBoxScore={(id) => setActiveBoxScoreId(id)}
             />
           )}
 
@@ -649,6 +855,21 @@ export function App() {
               onSelectBoxScore={(id) => setActiveBoxScoreId(id)}
             />
           )}
+
+          {tab === 'international' && (
+            <InternationalHubPage
+              state={career}
+              onAdvanceIntlPlayoffs={(full) => commitCareerUpdate(advanceIntlPlayoffsAction(career, full))}
+              onSignIntlClubOffer={(clubId) =>
+                commitCareerUpdate(signWithInternationalClubAction(career, clubId), 'dashboard')
+              }
+              onSelectPlayer={(pid) => setActivePlayerId(pid)}
+              onSelectTeam={(teamId, league) => setActiveTeamModal({ teamId, league })}
+              onSelectBoxScore={(id) => setActiveBoxScoreId(id)}
+            />
+          )}
+
+          {tab === 'coverage' && <DataCoveragePage state={career} />}
 
           {tab === 'nba' && (
             <NBAHubPage

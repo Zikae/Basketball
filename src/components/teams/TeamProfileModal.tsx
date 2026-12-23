@@ -2,12 +2,12 @@ import React from 'react';
 import { X } from 'lucide-react';
 import { formatHeight } from '../../engine/ratings/overall';
 import { computePlayerAverages } from '../../engine/statistics/statsEngine';
-import { CareerState } from '../../types/basketball';
+import { CareerState, LeagueType } from '../../types/basketball';
 import { TeamLogo } from '../common/TeamLogo';
 
 interface TeamProfileModalProps {
   teamId: string;
-  league: 'NCAA' | 'NBA';
+  league: LeagueType;
   state: CareerState;
   onClose: () => void;
   onSelectPlayer: (playerId: string) => void;
@@ -24,22 +24,70 @@ export const TeamProfileModal: React.FC<TeamProfileModalProps> = ({
 }) => {
   const nbaTeam = league === 'NBA' ? state.nbaTeams[teamId] : undefined;
   const collegeTeam = league === 'NCAA' ? state.collegeTeams[teamId] : undefined;
-  const team = nbaTeam ?? collegeTeam;
+  const hsTeam = league === 'HS' ? state.highSchoolTeams?.[teamId] : undefined;
+  const intlTeam = league === 'INTL' ? state.intlClubs?.[teamId] : undefined;
+  const team = nbaTeam ?? collegeTeam ?? hsTeam ?? intlTeam;
   if (!team) return null;
 
   const roster = Object.values(state.players)
     .filter((p) => p.teamId === teamId)
     .sort((a, b) => b.overall - a.overall);
 
-  const schedule = (league === 'NBA' ? state.nbaSchedule : state.collegeSchedule).filter(
-    (g) => g.homeTeamId === teamId || g.awayTeamId === teamId,
-  );
+  const schedule = (
+    league === 'NBA'
+      ? state.nbaSchedule
+      : league === 'NCAA'
+      ? state.collegeSchedule
+      : league === 'HS'
+      ? state.highSchoolSchedule ?? []
+      : state.intlSchedule ?? []
+  ).filter((g) => g.homeTeamId === teamId || g.awayTeamId === teamId);
   const recentPlayed = schedule.filter((g) => g.played).slice(-8).reverse();
 
-  const teamName = nbaTeam ? nbaTeam.fullName : `${collegeTeam!.commonName} ${collegeTeam!.mascot}`;
+  const teamName = nbaTeam
+    ? nbaTeam.fullName
+    : collegeTeam
+    ? `${collegeTeam.commonName} ${collegeTeam.mascot}`
+    : hsTeam
+    ? hsTeam.officialName
+    : intlTeam!.canonicalName;
+
   const confLabel = nbaTeam
     ? `${nbaTeam.conference} Conference · ${nbaTeam.division} Division`
-    : `${state.collegeConferences.find((c) => c.id === collegeTeam!.conferenceId)?.name ?? ''} · ${collegeTeam!.city}, ${collegeTeam!.state}`;
+    : collegeTeam
+    ? `${state.collegeConferences.find((c) => c.id === collegeTeam.conferenceId)?.name ?? ''} · ${collegeTeam.city}, ${collegeTeam.state}`
+    : hsTeam
+    ? `${hsTeam.associationAbbr} ${hsTeam.classification} · ${hsTeam.city}, ${hsTeam.stateCode} · ${hsTeam.conferenceOrCircuit}`
+    : `${intlTeam!.city}, ${intlTeam!.countryName} · ${intlTeam!.region}`;
+
+  const arenaLabel = hsTeam
+    ? hsTeam.arenaOrGym
+    : nbaTeam
+    ? nbaTeam.arena
+    : collegeTeam
+    ? collegeTeam.arena
+    : intlTeam!.arena;
+  const logoUrl =
+    nbaTeam?.logoUrl ??
+    collegeTeam?.logoUrl ??
+    hsTeam?.logoMeta.logoUrl ??
+    intlTeam?.logoMeta.logoUrl ??
+    undefined;
+
+  const titlesCount = nbaTeam
+    ? nbaTeam.championships
+    : collegeTeam
+    ? collegeTeam.nationalChampionships
+    : hsTeam
+    ? hsTeam.stateTitles
+    : intlTeam!.domesticTitles + intlTeam!.continentalTitles;
+
+  const resolveOppName = (oppId: string) => {
+    if (league === 'NBA') return state.nbaTeams[oppId]?.abbr ?? oppId;
+    if (league === 'NCAA') return state.collegeTeams[oppId]?.commonName ?? oppId;
+    if (league === 'HS') return state.highSchoolTeams?.[oppId]?.commonName ?? oppId;
+    return state.intlClubs?.[oppId]?.shortName ?? oppId;
+  };
 
   return (
     <div
@@ -52,7 +100,7 @@ export const TeamProfileModal: React.FC<TeamProfileModalProps> = ({
         <div className="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-[#0D1017]">
           <div className="flex items-center gap-4">
             <TeamLogo
-              logoUrl={team.logoUrl}
+              logoUrl={logoUrl}
               abbr={team.abbr}
               name={teamName}
               primaryColor={team.primaryColor}
@@ -62,7 +110,7 @@ export const TeamProfileModal: React.FC<TeamProfileModalProps> = ({
             <div>
               <h2 className="font-display text-2xl font-bold text-white leading-tight">{teamName}</h2>
               <div className="text-xs text-slate-400 mt-0.5">
-                {confLabel} · {team.arena} · Coach: {team.headCoach} ({team.coachingStyle})
+                {confLabel} · {arenaLabel} · Coach: {team.headCoach} ({team.coachingStyle})
               </div>
             </div>
           </div>
@@ -80,9 +128,16 @@ export const TeamProfileModal: React.FC<TeamProfileModalProps> = ({
           {/* Team Summary Metrics */}
           <div className="grid grid-cols-2 sm:grid-cols-6 gap-3 bg-[#0D1017] border border-white/10 rounded-md p-4 font-mono tabular-nums">
             <div>
-              <div className="text-[11px] font-sans text-slate-400">Record</div>
+              <div className="text-[11px] font-sans text-slate-400">
+                {intlTeam ? 'Dom / Cont' : 'Record'}
+              </div>
               <div className="text-base font-bold text-white">
                 {team.record.wins}-{team.record.losses}
+                {intlTeam && intlTeam.continentalLeagueIds.length > 0 && (
+                  <span className="text-xs text-sky-400 ml-1">
+                    ({intlTeam.continentalRecord.wins}-{intlTeam.continentalRecord.losses})
+                  </span>
+                )}
               </div>
             </div>
             <div>
@@ -111,9 +166,7 @@ export const TeamProfileModal: React.FC<TeamProfileModalProps> = ({
             </div>
             <div>
               <div className="text-[11px] font-sans text-slate-400">Titles</div>
-              <div className="text-base font-bold text-amber-400">
-                {nbaTeam ? nbaTeam.championships : collegeTeam!.nationalChampionships}
-              </div>
+              <div className="text-base font-bold text-amber-400">{titlesCount}</div>
             </div>
           </div>
 
@@ -156,7 +209,9 @@ export const TeamProfileModal: React.FC<TeamProfileModalProps> = ({
                         </td>
                         <td className="py-2 px-2 text-left text-slate-300">{p.position}</td>
                         <td className="py-2 px-2 text-right font-semibold text-amber-400">{p.overall}</td>
-                        <td className="py-2 px-2 text-right text-slate-300">{formatHeight(p.heightInches)}</td>
+                        <td className="py-2 px-2 text-right text-slate-300">
+                          {p.heightDisplayOverride ?? formatHeight(p.heightInches)}
+                        </td>
                         <td className="py-2 px-2 text-right text-white">{a.ppg}</td>
                         <td className="py-2 px-2 text-right text-slate-300">{a.rpg}</td>
                         <td className="py-2 px-2 text-right text-slate-300">{a.apg}</td>
@@ -166,8 +221,8 @@ export const TeamProfileModal: React.FC<TeamProfileModalProps> = ({
                             : p.dataProvenance === 'verified_real'
                             ? p.nba2kMeta
                               ? `Real · ${p.nba2kMeta.isVerified ? 'Verified 2K26' : '2K26 Est'}`
-                              : 'Verified Real'
-                            : 'Generated Fictional'}
+                              : 'Verified Real (Sim OVR)'
+                            : 'GENERATED_SIMULATION'}
                         </td>
                       </tr>
                     );
@@ -185,7 +240,6 @@ export const TeamProfileModal: React.FC<TeamProfileModalProps> = ({
                 {recentPlayed.map((g) => {
                   const isHome = g.homeTeamId === teamId;
                   const oppId = isHome ? g.awayTeamId : g.homeTeamId;
-                  const opp = league === 'NBA' ? state.nbaTeams[oppId] : state.collegeTeams[oppId];
                   const myScore = isHome ? g.homeScore ?? 0 : g.awayScore ?? 0;
                   const oppScore = isHome ? g.awayScore ?? 0 : g.homeScore ?? 0;
                   const won = myScore > oppScore;
@@ -198,7 +252,7 @@ export const TeamProfileModal: React.FC<TeamProfileModalProps> = ({
                       className="flex items-center justify-between px-3 py-2 bg-[#0D1017] border border-white/10 rounded text-xs hover:border-amber-500/40 disabled:opacity-70 text-left"
                     >
                       <span className="text-slate-300">
-                        {g.date} · {isHome ? 'vs' : '@'} {opp ? ('fullName' in opp ? opp.abbr : opp.commonName) : oppId}
+                        {g.date} · {isHome ? 'vs' : '@'} {resolveOppName(oppId)}
                       </span>
                       <span className={`font-mono tabular-nums font-semibold ${won ? 'text-emerald-400' : 'text-rose-400'}`}>
                         {won ? 'W' : 'L'} {myScore}–{oppScore}
@@ -214,3 +268,4 @@ export const TeamProfileModal: React.FC<TeamProfileModalProps> = ({
     </div>
   );
 };
+

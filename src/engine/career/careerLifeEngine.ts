@@ -6,6 +6,7 @@ import {
   CareerTimelineEvent,
   DefensiveScheme,
   GameBoxScore,
+  LeagueType,
   PersonalityArchetype,
   Player,
   RelationshipEntry,
@@ -84,7 +85,7 @@ function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, Number(v.toFixed(1))));
 }
 
-function getTeamMeta(state: CareerState, league: 'NCAA' | 'NBA', teamId: string) {
+function getTeamMeta(state: CareerState, league: LeagueType, teamId: string) {
   if (league === 'NBA') {
     const t = state.nbaTeams[teamId];
     return t
@@ -101,6 +102,44 @@ function getTeamMeta(state: CareerState, league: 'NCAA' | 'NBA', teamId: string)
           coachingStyle: t.coachingStyle,
           record: t.record,
           rivals: t.rivals,
+        }
+      : null;
+  }
+  if (league === 'HS') {
+    const hs = state.highSchoolTeams?.[teamId];
+    return hs
+      ? {
+          id: hs.id,
+          name: hs.officialName,
+          shortName: hs.commonName,
+          abbr: hs.abbr,
+          coach: hs.headCoach,
+          arena: hs.arenaOrGym,
+          color: hs.primaryColor,
+          logo: hs.logoMeta.logoUrl ?? '',
+          pace: hs.pace,
+          coachingStyle: hs.coachingStyle,
+          record: hs.record,
+          rivals: [] as string[],
+        }
+      : null;
+  }
+  if (league === 'INTL') {
+    const club = state.intlClubs?.[teamId];
+    return club
+      ? {
+          id: club.id,
+          name: club.canonicalName,
+          shortName: club.shortName,
+          abbr: club.abbr,
+          coach: club.headCoach,
+          arena: club.arena,
+          color: club.primaryColor,
+          logo: club.logoMeta.logoUrl ?? '',
+          pace: club.pace,
+          coachingStyle: club.coachingStyle,
+          record: club.record,
+          rivals: [] as string[],
         }
       : null;
   }

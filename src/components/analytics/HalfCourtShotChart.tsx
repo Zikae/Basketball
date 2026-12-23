@@ -104,14 +104,15 @@ export const HalfCourtShotChart: React.FC<HalfCourtShotChartProps> = ({
               <circle cx="250" cy="412" r="8" fill="none" stroke="#F59E0B" strokeWidth="2.5" />
 
               {/* Shot markers */}
-              {visibleShots.map((shot) => {
+              {visibleShots.map((shot, idx) => {
+                const shotKey = `${shot.id}_${idx}`;
                 const cx = mapX(shot.x);
                 const cy = mapY(shot.y);
-                const isSelected = activeShot?.id === shot.id;
+                const isSelected = activeShot === shot;
                 if (shot.made) {
                   return (
                     <circle
-                      key={shot.id}
+                      key={shotKey}
                       cx={cx}
                       cy={cy}
                       r={isSelected ? 7.5 : 5.2}
@@ -127,7 +128,7 @@ export const HalfCourtShotChart: React.FC<HalfCourtShotChartProps> = ({
                 }
                 return (
                   <g
-                    key={shot.id}
+                    key={shotKey}
                     transform={`translate(${cx}, ${cy})`}
                     className="cursor-pointer"
                     onMouseEnter={() => setActiveShot(shot)}

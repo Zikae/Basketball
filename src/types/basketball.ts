@@ -30,7 +30,48 @@ export type DataProvenance =
   | 'generated_fictional'
   | 'simulated';
 
-export type LeagueType = 'NCAA' | 'NBA';
+export type DataStatus =
+  | 'VERIFIED_OFFICIAL'
+  | 'VERIFIED_LEAGUE_SOURCE'
+  | 'VERIFIED_REPUTABLE_SOURCE'
+  | 'PARTIALLY_VERIFIED'
+  | 'ESTIMATED'
+  | 'GENERATED_SIMULATION'
+  | 'UNAVAILABLE'
+  | 'HISTORICAL';
+
+export type RosterCompleteness =
+  | 'COMPLETE_VERIFIED'
+  | 'ROSTER_VERIFIED_PARTIAL_FIELDS'
+  | 'ROSTER_LISTED_UNVERIFIED'
+  | 'ROSTER_UNAVAILABLE'
+  | 'HISTORICAL_ROSTER'
+  | 'GENERATED_SIMULATION_ROSTER';
+
+export type RatingContext =
+  | 'HS_SIM_OVR'
+  | 'COLLEGE_SIM_OVR'
+  | 'INTL_SIM_OVR'
+  | 'NBA_SIM_OVR'
+  | 'OFFICIAL_NBA_2K26';
+
+export type TeamEntityType =
+  | 'HIGH_SCHOOL'
+  | 'PREP_SCHOOL'
+  | 'ACADEMY'
+  | 'COLLEGE'
+  | 'NBA'
+  | 'INTERNATIONAL_PRO';
+
+export type LeagueType = 'HS' | 'NCAA' | 'INTL' | 'NBA';
+
+export type GlobalCareerPathway =
+  | 'US_HIGH_SCHOOL'
+  | 'US_PREP_SCHOOL'
+  | 'INTL_ACADEMY'
+  | 'INTL_PRO_DEV'
+  | 'NCAA_DIRECT'
+  | 'NBA_SANDBOX';
 
 export type CollegeClassYear = 'FR' | 'SO' | 'JR' | 'SR';
 
@@ -56,6 +97,9 @@ export type NBARole =
 
 export type CareerStage =
   | 'CREATION'
+  | 'HS_SEASON'
+  | 'HS_STATE_PLAYOFFS'
+  | 'HS_OFFSEASON'
   | 'RECRUITING'
   | 'COMMITMENT'
   | 'COLLEGE_SEASON'
@@ -63,6 +107,9 @@ export type CareerStage =
   | 'COLLEGE_MARCH_MADNESS'
   | 'COLLEGE_OFFSEASON'
   | 'TRANSFER_PORTAL'
+  | 'INTL_SEASON'
+  | 'INTL_PLAYOFFS'
+  | 'INTL_OFFSEASON'
   | 'NBA_DRAFT_PREP'
   | 'NBA_DRAFT'
   | 'NBA_SEASON'
@@ -243,6 +290,12 @@ export interface Player {
   portraitUrl?: string;
   dataProvenance: DataProvenance;
   attributesProvenance: DataProvenance;
+  dataStatus?: DataStatus;
+  ratingContext?: RatingContext;
+  sourceUrl?: string;
+  lastVerifiedAt?: string;
+  highSchoolClassYear?: number; // e.g., 2026, 2027, 2028
+  heightDisplayOverride?: string; // e.g., "Not Listed" when unverified
   isUser?: boolean;
   fatigue: number; // 0..100
   recentForm: number; // -5..+5 bounded form adjustment
@@ -344,6 +397,10 @@ export interface MyPlayerCareerMeta {
   retiredJerseys: { teamId: string; teamName: string; number: number; year: number }[];
   hallOfFameInducted: boolean;
   legacyScore: number;
+  pathway?: GlobalCareerPathway;
+  hsYearsCompleted?: number;
+  intlYearsCompleted?: number;
+  memberships?: PlayerTeamMembership[];
 }
 
 export interface TeamRecord {
@@ -500,16 +557,26 @@ export interface GameBoxScore {
   seasonLabel: string;
   league: LeagueType;
   competitionType:
+    | 'HS Regular Season'
+    | 'HS District/Regional'
+    | 'HS State Playoffs'
+    | 'HS National Showcase'
     | 'Nonconference'
     | 'Conference'
     | 'Conference Tournament'
     | 'NCAA Tournament'
+    | 'International Domestic'
+    | 'EuroLeague'
+    | 'Continental Cup'
+    | 'International Playoffs'
     | 'NBA Regular Season'
     | 'NBA Cup'
     | 'NBA Play-In'
     | 'NBA Playoffs'
     | 'NBA Finals'
     | 'All-Star Game';
+  rulesetId?: CompetitionRulesetId;
+  competitionId?: string;
   neutralSite: boolean;
   overtimePeriods: number;
   home: TeamBoxScore;
@@ -789,6 +856,8 @@ export interface ScheduledGame {
   isCupGame?: boolean;
   neutralSite?: boolean;
   competitionType: GameBoxScore['competitionType'];
+  competitionId?: string;
+  rulesetId?: CompetitionRulesetId;
   played: boolean;
   homeScore?: number;
   awayScore?: number;
@@ -991,7 +1060,9 @@ export interface NewsItem {
   date: string;
   seasonLabel: string;
   category:
+    | 'High School'
     | 'NCAA'
+    | 'International'
     | 'NBA'
     | 'Recruiting'
     | 'Draft'
@@ -1003,6 +1074,7 @@ export interface NewsItem {
   author: string;
   relatedTeamId?: string;
   relatedPlayerId?: string;
+  isSimulatedEvent?: boolean;
 }
 
 export interface SeasonAwardWinner {
@@ -1093,6 +1165,215 @@ export interface CareerLifeState {
   coachPromise: { description: string; targetDate: string; fulfilled: boolean | null } | null;
 }
 
+export type CompetitionRulesetId = 'HS_NFHS' | 'HS_PREP' | 'NCAA_D1' | 'FIBA_PRO' | 'NBA_PRO';
+
+export interface CompetitionRuleset {
+  id: CompetitionRulesetId;
+  name: string;
+  leagueType: LeagueType;
+  periods: number;
+  periodMinutes: number;
+  overtimeMinutes: number;
+  shotClockSeconds: number | null;
+  foulLimit: number;
+  threePointDistanceFeet: string;
+  teamMinutesRegulation: number;
+  avgPossessionsPerTeam: number;
+  paceBaseline: number;
+  scoringMultiplier: number;
+  description: string;
+}
+
+export interface SourceRecord {
+  id: string;
+  name: string;
+  url: string;
+  retrievedAt: string;
+  tier: 'Official' | 'League' | 'Reputable' | 'Internal Model';
+  notes: string;
+}
+
+export interface LogoAssetMeta {
+  logoUrl: string | null;
+  status: 'VERIFIED_OFFICIAL_CDN' | 'FALLBACK_MONOGRAM';
+  sourceUrl?: string;
+}
+
+export interface StateAssociation {
+  stateCode: string; // 'AL'..'WY' + 'DC'
+  stateName: string;
+  associationAbbr: string;
+  associationName: string;
+  websiteUrl: string;
+  classifications: string[];
+  shotClockAdopted: boolean;
+  shotClockSeconds: number | null;
+  region: 'Northeast' | 'Midwest' | 'South' | 'West';
+}
+
+export interface HighSchoolTeam {
+  id: string;
+  officialName: string;
+  commonName: string;
+  mascot: string;
+  abbr: string;
+  city: string;
+  stateCode: string;
+  stateName: string;
+  schoolType: 'Public' | 'Private' | 'Catholic' | 'Independent' | 'Prep' | 'Academy';
+  entityType: 'HIGH_SCHOOL' | 'PREP_SCHOOL' | 'ACADEMY';
+  associationAbbr: string;
+  classification: string;
+  conferenceOrCircuit: string;
+  primaryColor: string;
+  secondaryColor: string;
+  logoMeta: LogoAssetMeta;
+  arenaOrGym: string;
+  headCoach: string;
+  coachStatus: DataStatus;
+  coachingStyle: CoachingStyle;
+  prestige: number; // 1..99
+  pace: number; // 58..74
+  stateTitles: number;
+  nationalRankSeed?: number;
+  notableAlumni: string[];
+  teamOverall: number;
+  offStrength: number;
+  defStrength: number;
+  dataStatus: DataStatus;
+  rosterCompleteness: RosterCompleteness;
+  verifiedRosterCount: number;
+  sourceName: string;
+  sourceUrl: string;
+  lastVerifiedAt: string;
+  record: TeamRecord;
+}
+
+export interface InternationalCountry {
+  code: string; // ISO-2 or FIBA code e.g. 'ES', 'GR', 'FR', 'AU', 'JP'
+  name: string;
+  region: 'Europe' | 'Asia-Pacific' | 'Africa' | 'Americas';
+  fibaZone: 'FIBA Europe' | 'FIBA Asia' | 'FIBA Oceania' | 'FIBA Africa' | 'FIBA Americas';
+  federationName: string;
+  flagCode: string;
+  primaryLeagueIds: string[];
+}
+
+export interface InternationalLeague {
+  id: string;
+  name: string;
+  shortName: string;
+  countryCode: string | 'CONTINENTAL';
+  region: 'Europe' | 'Asia-Pacific' | 'Africa' | 'Americas';
+  tier: 'Tier A Continental' | 'Tier B Major Domestic' | 'Tier C Regional Pro';
+  competitionFormat: 'Domestic League' | 'Continental League' | 'Continental Cup';
+  rulesetId: CompetitionRulesetId;
+  seasonFormat: string;
+  playoffFormat: string;
+  hasPromotionRelegation: boolean;
+  primaryColor: string;
+  sourceUrl: string;
+  lastVerifiedAt: string;
+  dataStatus: DataStatus;
+}
+
+export interface InternationalClub {
+  id: string;
+  canonicalName: string;
+  shortName: string;
+  abbr: string;
+  city: string;
+  countryCode: string;
+  countryName: string;
+  region: 'Europe' | 'Asia-Pacific' | 'Africa' | 'Americas';
+  domesticLeagueId: string;
+  continentalLeagueIds: string[]; // Canonical club competes in domestic + continental simultaneously
+  primaryColor: string;
+  secondaryColor: string;
+  logoMeta: LogoAssetMeta;
+  arena: string;
+  arenaCapacity?: number;
+  headCoach: string;
+  coachStatus: DataStatus;
+  coachingStyle: CoachingStyle;
+  prestige: number; // 1..99
+  pace: number; // 64..78
+  domesticTitles: number;
+  continentalTitles: number;
+  teamOverall: number;
+  offStrength: number;
+  defStrength: number;
+  dataStatus: DataStatus;
+  rosterCompleteness: RosterCompleteness;
+  verifiedRosterCount: number;
+  sourceName: string;
+  sourceUrl: string;
+  lastVerifiedAt: string;
+  record: TeamRecord; // Domestic season record
+  continentalRecord: TeamRecord; // EuroLeague / Continental record
+}
+
+export interface PlayerTeamMembership {
+  id: string;
+  playerId: string;
+  teamId: string;
+  teamName: string;
+  league: LeagueType;
+  competitionName: string;
+  seasonLabel: string;
+  startDate: string;
+  endDate?: string;
+  role: string;
+  status: 'Active' | 'Completed' | 'Transferred' | 'Loaned' | 'Drafted';
+}
+
+export interface HighSchoolPlayoffBracket {
+  seasonLabel: string;
+  title: string;
+  stateOrCircuit: string;
+  participants: { seed: number; teamId: string }[];
+  matchups: TournamentMatchup[];
+  championId: string | null;
+  mvpPlayerId: string | null;
+  completed: boolean;
+}
+
+export interface InternationalPlayoffState {
+  seasonLabel: string;
+  continentalTitle: string;
+  continentalMatchups: TournamentMatchup[];
+  continentalChampionId: string | null;
+  continentalMvpId: string | null;
+  domesticChampions: Record<string, { teamId: string; teamName: string; mvpName: string }>;
+  userPlayoffMatchups: TournamentMatchup[];
+  userPlayoffTitle: string;
+  userPlayoffChampionId: string | null;
+  completed: boolean;
+}
+
+export interface InternationalContractOffer {
+  id: string;
+  clubId: string;
+  clubName: string;
+  countryName: string;
+  leagueName: string;
+  annualSalaryUsdK: number; // e.g., 450 = $450K/yr (estimated simulation salary)
+  years: number;
+  projectedRole: string;
+  hasNbaOutClause: boolean;
+  pitch: string;
+}
+
+export interface DataReviewQueueItem {
+  id: string;
+  entityType: TeamEntityType;
+  entityId: string;
+  entityName: string;
+  issueType: 'ROSTER_UNAVAILABLE' | 'PARTIAL_ROSTER' | 'UNVERIFIED_COACH' | 'FALLBACK_LOGO';
+  severity: 'Info' | 'Review';
+  details: string;
+}
+
 export interface CareerState {
   version: number;
   slotId: number;
@@ -1111,9 +1392,20 @@ export interface CareerState {
   collegeConferences: CollegeConference[];
   collegeTeams: Record<string, CollegeTeam>;
   nbaTeams: Record<string, NBATeam>;
+  highSchoolTeams?: Record<string, HighSchoolTeam>;
+  intlCountries?: InternationalCountry[];
+  intlLeagues?: InternationalLeague[];
+  intlClubs?: Record<string, InternationalClub>;
+  highSchoolSchedule?: ScheduledGame[];
+  intlSchedule?: ScheduledGame[];
   collegeSchedule: ScheduledGame[];
   nbaSchedule: ScheduledGame[];
   boxScores: Record<string, GameBoxScore>;
+  hsPlayoffs?: HighSchoolPlayoffBracket | null;
+  intlPlayoffs?: InternationalPlayoffState | null;
+  intlOffers?: InternationalContractOffer[];
+  hsAwards?: SeasonAwardsSummary[];
+  intlAwards?: SeasonAwardsSummary[];
   conferenceTournaments: Record<string, ConferenceTournament>;
   marchMadness: MarchMadnessState | null;
   nbaCup: NBACupState | null;

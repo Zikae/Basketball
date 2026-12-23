@@ -14,7 +14,7 @@ import { TeamLogo } from '../../components/common/TeamLogo';
 import { evaluateLegacyAndHallOfFame } from '../../engine/awards/awardsEngine';
 import { ensureCareerLife } from '../../engine/career/careerLifeEngine';
 import { computePlayerAverages } from '../../engine/statistics/statsEngine';
-import { CareerState } from '../../types/basketball';
+import { CareerState, LeagueType } from '../../types/basketball';
 
 interface CareerDashboardPageProps {
   state: CareerState;
@@ -23,6 +23,13 @@ interface CareerDashboardPageProps {
   onSimDay: () => void;
   onSimWeek: () => void;
   onSimSeason: () => void;
+  onAdvanceHSPlayoffs: (full: boolean) => void;
+  onReturnToHighSchool: () => void;
+  onGraduateHSToRecruiting: () => void;
+  onSignIntlClubOffer: (clubId: string) => void;
+  onAdvanceIntlPlayoffs: (full: boolean) => void;
+  onDeclareForDraftFromIntl: () => void;
+  onContinueIntlCareer: () => void;
   onRunConfTourneys: () => void;
   onAdvanceMarchMadness: (full: boolean) => void;
   onReturnToCollege: () => void;
@@ -34,7 +41,7 @@ interface CareerDashboardPageProps {
   onNavigate: (tab: string) => void;
   onSelectBoxScore: (boxScoreId: string) => void;
   onSelectPlayer: (playerId: string) => void;
-  onSelectTeam: (teamId: string, league: 'NCAA' | 'NBA') => void;
+  onSelectTeam: (teamId: string, league: LeagueType) => void;
 }
 
 export const CareerDashboardPage: React.FC<CareerDashboardPageProps> = ({
@@ -44,6 +51,13 @@ export const CareerDashboardPage: React.FC<CareerDashboardPageProps> = ({
   onSimDay,
   onSimWeek,
   onSimSeason,
+  onAdvanceHSPlayoffs,
+  onReturnToHighSchool,
+  onGraduateHSToRecruiting,
+  onSignIntlClubOffer,
+  onAdvanceIntlPlayoffs,
+  onDeclareForDraftFromIntl,
+  onContinueIntlCareer,
   onRunConfTourneys,
   onAdvanceMarchMadness,
   onReturnToCollege,
@@ -61,19 +75,46 @@ export const CareerDashboardPage: React.FC<CareerDashboardPageProps> = ({
   if (!user) return null;
 
   const isNBA = user.league === 'NBA';
+  const isHS = user.league === 'HS';
+  const isINTL = user.league === 'INTL';
   const nbaTeam = isNBA ? state.nbaTeams[user.teamId] : undefined;
-  const collegeTeam = !isNBA ? state.collegeTeams[user.teamId] : undefined;
-  const team = nbaTeam ?? collegeTeam;
+  const collegeTeam = user.league === 'NCAA' ? state.collegeTeams[user.teamId] : undefined;
+  const hsTeam = isHS ? state.highSchoolTeams?.[user.teamId] : undefined;
+  const intlTeam = isINTL ? state.intlClubs?.[user.teamId] : undefined;
+  const team = nbaTeam ?? collegeTeam ?? hsTeam ?? intlTeam;
+  const teamLogoUrl =
+    nbaTeam?.logoUrl ??
+    collegeTeam?.logoUrl ??
+    hsTeam?.logoMeta.logoUrl ??
+    intlTeam?.logoMeta.logoUrl ??
+    undefined;
+
   const teamName = nbaTeam
     ? nbaTeam.fullName
     : collegeTeam
     ? `${collegeTeam.commonName} ${collegeTeam.mascot}`
+    : hsTeam
+    ? hsTeam.officialName
+    : intlTeam
+    ? intlTeam.canonicalName
     : 'Uncommitted';
 
   const avg = computePlayerAverages(user.seasonStats);
-  const role = isNBA ? state.myPlayer.nbaRole : state.myPlayer.collegeRole;
+  const role = isNBA
+    ? state.myPlayer.nbaRole
+    : isHS
+    ? 'Varsity Starter'
+    : isINTL
+    ? 'First-Team Pro'
+    : state.myPlayer.collegeRole;
 
-  const activeSchedule = isNBA ? state.nbaSchedule : state.collegeSchedule;
+  const activeSchedule = isNBA
+    ? state.nbaSchedule
+    : isHS
+    ? state.highSchoolSchedule ?? []
+    : isINTL
+    ? state.intlSchedule ?? []
+    : state.collegeSchedule;
   const upcomingGames = activeSchedule
     .filter((g) => !g.played && (g.homeTeamId === user.teamId || g.awayTeamId === user.teamId))
     .slice(0, 5);
@@ -90,13 +131,35 @@ export const CareerDashboardPage: React.FC<CareerDashboardPageProps> = ({
   const life = ensureCareerLife(state);
   const activeStoryCount = life.storylines.filter((s) => s.status === 'Active').length;
 
-  const getTeamBrief = (id: string, league: 'NCAA' | 'NBA') => {
+  const getTeamBrief = (id: string, league: LeagueType) => {
     if (league === 'NBA') {
       const t = state.nbaTeams[id];
       return {
         name: t?.fullName ?? id,
         abbr: t?.abbr ?? 'NBA',
         logoUrl: t?.logoUrl,
+        primaryColor: t?.primaryColor ?? '#1e293b',
+        secondaryColor: t?.secondaryColor ?? '#f8fafc',
+        record: t ? `${t.record.wins}-${t.record.losses}` : '0-0',
+      };
+    }
+    if (league === 'HS') {
+      const t = state.highSchoolTeams?.[id];
+      return {
+        name: t?.officialName ?? id,
+        abbr: t?.abbr ?? 'HS',
+        logoUrl: t?.logoMeta.logoUrl ?? undefined,
+        primaryColor: t?.primaryColor ?? '#1e293b',
+        secondaryColor: t?.secondaryColor ?? '#f8fafc',
+        record: t ? `${t.record.wins}-${t.record.losses}` : '0-0',
+      };
+    }
+    if (league === 'INTL') {
+      const t = state.intlClubs?.[id];
+      return {
+        name: t?.canonicalName ?? id,
+        abbr: t?.abbr ?? 'INTL',
+        logoUrl: t?.logoMeta.logoUrl ?? undefined,
         primaryColor: t?.primaryColor ?? '#1e293b',
         secondaryColor: t?.secondaryColor ?? '#f8fafc',
         record: t ? `${t.record.wins}-${t.record.losses}` : '0-0',
@@ -116,6 +179,184 @@ export const CareerDashboardPage: React.FC<CareerDashboardPageProps> = ({
   return (
     <div className="space-y-6">
       {/* STAGE-SPECIFIC ACTION BANNER */}
+      {state.stage === 'HS_STATE_PLAYOFFS' && (
+        <div className="bg-amber-500/10 border border-amber-500/40 rounded-lg p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div className="text-xs font-semibold uppercase tracking-wider text-amber-400">
+              High School Postseason · State &amp; National Championship Bracket
+            </div>
+            <h2 className="font-display text-2xl font-bold text-white mt-0.5">
+              16-Team High School Playoffs Are Live
+            </h2>
+            <p className="text-xs text-slate-300 mt-1">
+              Simulate round-by-round or complete the championship bracket to earn All-American honors and enter the HS offseason.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => onNavigate('highschool')}
+              className="px-4 py-2.5 rounded-md bg-[#0D1017] border border-white/15 text-xs font-semibold text-white"
+            >
+              Open HS Bracket
+            </button>
+            <button
+              type="button"
+              onClick={() => onAdvanceHSPlayoffs(false)}
+              className="px-4 py-2.5 rounded-md bg-white/15 hover:bg-white/20 text-xs font-semibold text-white"
+            >
+              Sim Next Round
+            </button>
+            <button
+              type="button"
+              onClick={() => onAdvanceHSPlayoffs(true)}
+              className="px-5 py-2.5 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs"
+            >
+              Sim Full Playoffs
+            </button>
+          </div>
+        </div>
+      )}
+
+      {state.stage === 'HS_OFFSEASON' && (
+        <div className="bg-[#11151E] border border-amber-500/40 rounded-lg p-6 space-y-4">
+          <div>
+            <div className="text-xs font-semibold uppercase tracking-wider text-amber-400">
+              High School Offseason Decision · {state.seasonLabel} Complete
+            </div>
+            <h2 className="font-display text-2xl font-bold text-white mt-0.5">
+              Choose Your Next Pathway Step
+            </h2>
+            <p className="text-xs text-slate-300 mt-1">
+              {user.classYear === 'SR' || (state.myPlayer.hsYearsCompleted ?? 0) >= 4
+                ? 'You have graduated high school! Enter NCAA Division I Recruiting (all 362 schools) or turn pro overseas immediately.'
+                : `You completed your ${user.classYear ?? 'HS'} varsity season at ${teamName}. Return for another high school season, jump early to NCAA recruiting, or sign an overseas pro contract.`}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            {user.classYear !== 'SR' && (state.myPlayer.hsYearsCompleted ?? 0) < 4 && (
+              <button
+                type="button"
+                onClick={onReturnToHighSchool}
+                className="px-4 py-2.5 rounded-md bg-[#0D1017] border border-white/15 hover:border-white/30 text-sm font-semibold text-white"
+              >
+                Return to {hsTeam?.commonName ?? 'High School'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onGraduateHSToRecruiting}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm"
+            >
+              Enter NCAA Division I Recruiting
+              <ArrowRight className="w-4 h-4" />
+            </button>
+            {(state.intlOffers ?? [])[0] && (
+              <button
+                type="button"
+                onClick={() => onSignIntlClubOffer((state.intlOffers ?? [])[0].clubId)}
+                className="px-4 py-2.5 rounded-md bg-[#0D1017] border border-sky-500/40 hover:border-sky-400 text-sm font-semibold text-sky-300"
+              >
+                Sign Overseas Pro ({(state.intlOffers ?? [])[0].clubName})
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onNavigate('international')}
+              className="px-4 py-2.5 rounded-md bg-[#0D1017] border border-white/15 hover:border-white/30 text-xs font-semibold text-slate-300"
+            >
+              View All Overseas Offers ({(state.intlOffers ?? []).length})
+            </button>
+          </div>
+        </div>
+      )}
+
+      {state.stage === 'INTL_PLAYOFFS' && (
+        <div className="bg-amber-500/10 border border-amber-500/40 rounded-lg p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div className="text-xs font-semibold uppercase tracking-wider text-amber-400">
+              International Postseason · EuroLeague Final Four &amp; Domestic Finals
+            </div>
+            <h2 className="font-display text-2xl font-bold text-white mt-0.5">
+              Continental &amp; Domestic Playoffs Active
+            </h2>
+            <p className="text-xs text-slate-300 mt-1">
+              Simulate the EuroLeague Quarterfinals, Final Four, and domestic league championships.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => onNavigate('international')}
+              className="px-4 py-2.5 rounded-md bg-[#0D1017] border border-white/15 text-xs font-semibold text-white"
+            >
+              Open International Hub
+            </button>
+            <button
+              type="button"
+              onClick={() => onAdvanceIntlPlayoffs(false)}
+              className="px-4 py-2.5 rounded-md bg-white/15 hover:bg-white/20 text-xs font-semibold text-white"
+            >
+              Sim Next Round
+            </button>
+            <button
+              type="button"
+              onClick={() => onAdvanceIntlPlayoffs(true)}
+              className="px-5 py-2.5 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs"
+            >
+              Sim Full Playoffs
+            </button>
+          </div>
+        </div>
+      )}
+
+      {state.stage === 'INTL_OFFSEASON' && (
+        <div className="bg-[#11151E] border border-amber-500/40 rounded-lg p-6 space-y-4">
+          <div>
+            <div className="text-xs font-semibold uppercase tracking-wider text-amber-400">
+              International Pro Offseason · {state.seasonLabel} Complete
+            </div>
+            <h2 className="font-display text-2xl font-bold text-white mt-0.5">
+              Global Free Agency &amp; NBA Draft Window
+            </h2>
+            <p className="text-xs text-slate-300 mt-1">
+              Continue your overseas career with {intlTeam?.shortName ?? 'your club'}, evaluate {(state.intlOffers ?? []).length} international club offers, or declare for the {state.seasonYear} NBA Draft.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={onContinueIntlCareer}
+              className="px-4 py-2.5 rounded-md bg-[#0D1017] border border-white/15 hover:border-white/30 text-sm font-semibold text-white"
+            >
+              Continue with {intlTeam?.shortName ?? 'Club'}
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('international')}
+              className="px-4 py-2.5 rounded-md bg-[#0D1017] border border-sky-500/40 hover:border-sky-400 text-sm font-semibold text-sky-300"
+            >
+              Review Overseas Club Offers ({(state.intlOffers ?? []).length})
+            </button>
+            <button
+              type="button"
+              onClick={onDeclareForDraftFromIntl}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm"
+            >
+              Declare for {state.seasonYear} NBA Draft
+              <ArrowRight className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={onRetire}
+              className="px-4 py-2.5 rounded-md bg-[#0D1017] border border-white/10 hover:border-rose-400/50 text-xs font-semibold text-slate-300"
+            >
+              Retire as International Legend
+            </button>
+          </div>
+        </div>
+      )}
+
       {state.stage === 'COLLEGE_CONF_TOURNAMENT' && (
         <div className="bg-amber-500/10 border border-amber-500/40 rounded-lg p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
@@ -390,7 +631,7 @@ export const CareerDashboardPage: React.FC<CareerDashboardPageProps> = ({
                   className="shrink-0"
                 >
                   <TeamLogo
-                    logoUrl={team.logoUrl}
+                    logoUrl={teamLogoUrl}
                     abbr={team.abbr}
                     name={teamName}
                     primaryColor={team.primaryColor}
@@ -461,7 +702,10 @@ export const CareerDashboardPage: React.FC<CareerDashboardPageProps> = ({
           </div>
 
           {/* Simulation Control Bar */}
-          {(state.stage === 'COLLEGE_SEASON' || state.stage === 'NBA_SEASON') && (
+          {(state.stage === 'HS_SEASON' ||
+            state.stage === 'COLLEGE_SEASON' ||
+            state.stage === 'INTL_SEASON' ||
+            state.stage === 'NBA_SEASON') && (
             <div className="flex flex-wrap items-center gap-2 mt-5 pt-4 border-t border-white/10">
               <button
                 type="button"

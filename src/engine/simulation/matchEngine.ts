@@ -1,5 +1,6 @@
 import {
   CoachingStyle,
+  CompetitionRulesetId,
   DefensiveScheme,
   GameBoxScore,
   GameHighlight,
@@ -16,8 +17,10 @@ import {
   TeamBoxScore,
   TeamLineupOverride,
 } from '../../types/basketball';
+import { TeamTacticalProfile } from '../../types/franchise';
 import { BADGE_TIER_WEIGHT } from '../../data/badges';
 import { getPhysicalModifiers } from '../ratings/overall';
+import { COMPETITION_RULESETS, getDefaultRulesetForLeague } from '../rulesets/competitionRulesets';
 
 export interface SimTeamInput {
   id: string;
@@ -30,6 +33,7 @@ export interface SimTeamInput {
   coachTrust?: number;
   pregamePlan?: PregamePlan;
   lineupOverride?: TeamLineupOverride;
+  tacticalProfile?: TeamTacticalProfile;
   confidence?: number;
   readiness?: number;
   teamChemistry?: number;
@@ -41,6 +45,8 @@ export interface SimGameOptions {
   seasonLabel: string;
   league: LeagueType;
   competitionType: GameBoxScore['competitionType'];
+  rulesetId?: CompetitionRulesetId;
+  competitionId?: string;
   home: SimTeamInput;
   away: SimTeamInput;
   neutralSite?: boolean;
@@ -169,8 +175,11 @@ function effectiveSelectionScore(player: Player, coachTrust?: number): number {
   return player.overall + player.recentForm * 0.4 + trustAdj - player.fatigue * 0.08;
 }
 
-function buildRotation(team: SimTeamInput, league: LeagueType): RotationSlot[] {
-  const regulationTeamMinutes = league === 'NBA' ? 240 : 200;
+function buildRotation(
+  team: SimTeamInput,
+  league: LeagueType,
+  regulationTeamMinutes: number,
+): RotationSlot[] {
   const available = team.roster.filter((p) => !p.injury);
   const pool = available.length >= 5 ? [...available] : [...team.roster];
 
@@ -258,11 +267,11 @@ function buildRotation(team: SimTeamInput, league: LeagueType): RotationSlot[] {
       }
     }
     w *= Math.max(0.75, 1 - p.fatigue * 0.0025);
-    return Math.max(league === 'NBA' ? 8 : 6, w);
+    return Math.max(league === 'NBA' ? 8 : league === 'HS' ? 4 : 6, w);
   });
 
   const weightTotal = rawWeights.reduce((s, n) => s + n, 0);
-  const maxPlayerMin = league === 'NBA' ? 40 : 37;
+  const maxPlayerMin = league === 'NBA' ? 40 : league === 'HS' ? 30 : 37;
   const minAlloc = rawWeights.map((w) =>
     Math.min(maxPlayerMin, Math.max(4, Math.round((w / weightTotal) * regulationTeamMinutes))),
   );
@@ -555,10 +564,16 @@ export function simulateBasketballGame(options: SimGameOptions): GameBoxScore {
   const rng = options.rng ?? createSeededRng(seed);
   const detailed = Boolean(options.detailed);
 
+  const ruleset = options.rulesetId
+    ? COMPETITION_RULESETS[options.rulesetId]
+    : getDefaultRulesetForLeague(options.league);
+
   const isNBA = options.league === 'NBA';
-  const periods = isNBA ? 4 : 2;
-  const periodSeconds = isNBA ? 12 * 60 : 20 * 60;
-  const foulLimit = isNBA ? 6 : 5;
+  const isHS = options.league === 'HS';
+  const isIntl = options.league === 'INTL';
+  const periods = ruleset.periods;
+  const periodSeconds = ruleset.periodMinutes * 60;
+  const foulLimit = ruleset.foulLimit;
 
   const homeStyleChoice = options.home.lineupOverride?.coachingStyleOverride ?? options.home.coachingStyle;
   const awayStyleChoice = options.away.lineupOverride?.coachingStyleOverride ?? options.away.coachingStyle;
@@ -591,10 +606,14 @@ export function simulateBasketballGame(options: SimGameOptions): GameBoxScore {
   const avgPace = (homePace + awayPace) / 2 + (homeStyle.paceDelta + awayStyle.paceDelta) * 0.45 + paceAdj;
   const basePossessions = isNBA
     ? Math.max(88, Math.min(108, Math.round(avgPace + (rng() * 6 - 3))))
+    : isHS
+    ? Math.max(54, Math.min(72, Math.round(avgPace - 2 + (rng() * 5 - 2.5))))
+    : isIntl
+    ? Math.max(66, Math.min(82, Math.round(avgPace + 1 + (rng() * 5 - 2.5))))
     : Math.max(58, Math.min(77, Math.round(avgPace + (rng() * 5 - 2.5))));
 
-  const homeRot = buildRotation(options.home, options.league);
-  const awayRot = buildRotation(options.away, options.league);
+  const homeRot = buildRotation(options.home, options.league, ruleset.teamMinutesRegulation);
+  const awayRot = buildRotation(options.away, options.league, ruleset.teamMinutesRegulation);
 
   const homeQuarters = Array(periods).fill(0);
   const awayQuarters = Array(periods).fill(0);
@@ -722,21 +741,35 @@ export function simulateBasketballGame(options: SimGameOptions): GameBoxScore {
     const offLineup = selectLineupForPossession(offRot, foulLimit, isClutch, rng);
     const defLineup = selectLineupForPossession(defRot, foulLimit, isClutch, rng);
 
-    const isFastBreak = !isSecondChance && rng() < offStyle.fastBreakProb;
+    const offTac = offTeamInput.tacticalProfile;
+    const defTac = defTeamInput.tacticalProfile;
+    const tacFastBreakBoost =
+      (offTac ? (offTac.pace - 50) * 0.0018 + (offTac.offensiveSystem === 'Transition-Heavy' ? 0.055 : 0) : 0) +
+      (defTac ? (defTac.offensiveReboundPriority - 50) * 0.0008 - (defTac.transitionDefense - 50) * 0.0012 : 0);
+    const isFastBreak = !isSecondChance && rng() < Math.max(0.04, Math.min(0.32, offStyle.fastBreakProb + tacFastBreakBoost));
     const isLateClock = !isFastBreak && !isSecondChance && rng() < 0.14;
 
     const shooter = pickWeighted(
       offLineup,
-      offLineup.map((s) => s.usageWeight * (isClutch ? 1 + (s.tendencies.clutchWillingness - 60) * 0.008 : 1)),
+      offLineup.map((s) => {
+        let w = s.usageWeight * (isClutch ? 1 + (s.tendencies.clutchWillingness - 60) * 0.008 : 1);
+        if (offTac?.primaryCreatorId === s.player.id) w *= 1.24;
+        else if (offTac?.secondaryCreatorId === s.player.id) w *= 1.12;
+        return w;
+      }),
       rng,
     );
 
-    // Matchup intelligence: pick primary defender by position + pregame assignment
+    // Matchup intelligence: pick primary defender by position + pregame/manager tactical assignment
     let defender = defLineup.find((d) => d.player.position === shooter.player.position) ?? defLineup[0];
-    if (defTeamInput.pregamePlan?.defensiveAssignment === 'Guard Primary Creator') {
+    if (defTac?.defensiveStopperId && (defTac.matchupDoubleTeamTargetId === shooter.player.id || shooter === offLineup[0])) {
+      const stopper = defLineup.find((d) => d.player.id === defTac.defensiveStopperId);
+      if (stopper) defender = stopper;
+    } else if (defTeamInput.pregamePlan?.defensiveAssignment === 'Guard Primary Creator') {
       const userDef = defLineup.find((d) => d.player.isUser);
       if (userDef && shooter === offLineup[0]) defender = userDef;
     }
+    const isDoubleTeamed = Boolean(defTac?.matchupDoubleTeamTargetId && defTac.matchupDoubleTeamTargetId === shooter.player.id);
 
     const rimProtector = [...defLineup].sort(
       (a, b) =>
@@ -761,7 +794,7 @@ export function simulateBasketballGame(options: SimGameOptions): GameBoxScore {
 
     // 1. TURNOVER CHECK
     const avgSteal = defLineup.reduce((s, d) => s + d.player.attributes.steal + d.badgeBonus.glove * 3, 0) / 5;
-    const tovBase = isNBA ? 0.118 : 0.146;
+    const tovBase = isNBA ? 0.118 : isHS ? 0.165 : isIntl ? 0.132 : 0.146;
     let planTovAdj = 0;
     if (shooter.player.isUser && offTeamInput.pregamePlan) {
       if (offTeamInput.pregamePlan.personalFocus === 'Limit Turnovers' || offTeamInput.pregamePlan.gameApproach === 'Protect Possessions') {
@@ -769,13 +802,18 @@ export function simulateBasketballGame(options: SimGameOptions): GameBoxScore {
       }
       if (offTeamInput.pregamePlan.gameApproach === 'Aggressive') planTovAdj += 0.014;
     }
+    const tacTovAdj =
+      (defTac ? (defTac.defensivePressure - 55) * 0.0009 + (defTac.defensiveIdentity === 'Full-Court Pressure' || defTac.defensiveIdentity === 'Blitz Coverage' ? 0.028 : 0) : 0) +
+      (offTac ? (offTac.pace - 55) * 0.0004 - (offTac.ballMovement - 55) * 0.0003 : 0) +
+      (isDoubleTeamed ? 0.025 : 0);
     const tovProb = Math.max(
       0.04,
       Math.min(
-        0.24,
+        0.26,
         tovBase +
           defSchemeMod.tovMod +
           planTovAdj +
+          tacTovAdj +
           (avgSteal - (shooter.player.attributes.ballSecurity * 0.6 + shooter.player.attributes.ballHandle * 0.4)) * 0.0018 -
           shooter.badgeBonus.unpluckable * 0.008 +
           defStyle.defBoost * 0.5,
@@ -819,11 +857,36 @@ export function simulateBasketballGame(options: SimGameOptions): GameBoxScore {
       return 0;
     }
 
-    // 2. SHOT SELECTION (influenced by player tendencies, action, style, & pregame focus)
+    // 2. SHOT SELECTION (influenced by player tendencies, action, style, pregame & manager tactical system)
     const a = shooter.player.attributes;
     let threeW = Math.max(0.05, shooter.tendencies.threeRate / 100 + offStyle.threeRate);
     let midW = Math.max(0.08, shooter.tendencies.midRate / 100);
     let rimW = Math.max(0.15, shooter.tendencies.rimRate / 100 + offStyle.rimRate + (isFastBreak ? 0.25 : 0) + (isSecondChance ? 0.35 : 0));
+
+    if (offTac) {
+      threeW *= 1 + (offTac.threePointEmphasis - 55) * 0.011;
+      rimW *= 1 + (offTac.rimPressure - 55) * 0.01;
+      midW *= 1 + (offTac.midRangeFrequency - 35) * 0.008;
+      if (offTac.offensiveSystem === 'Five-Out' || offTac.offensiveSystem === 'Pace-and-Space' || offTac.offensiveSystem === 'Drive-and-Kick') {
+        threeW *= 1.32;
+        midW *= 0.78;
+      } else if (offTac.offensiveSystem === 'Post-Centric' || offTac.offensiveSystem === 'Two-Big Interior') {
+        rimW *= 1.35;
+        threeW *= 0.68;
+      } else if (offTac.offensiveSystem === 'Motion Offense' || offTac.offensiveSystem === 'Princeton Motion') {
+        threeW *= 1.12;
+        rimW *= 1.1;
+      }
+    }
+    if (defTac) {
+      if (defTac.defensiveIdentity === 'Pack-the-Paint' || defTac.defensiveIdentity === 'Drop Coverage') {
+        rimW *= 0.84;
+        threeW *= 1.16;
+      } else if (defTac.defensiveIdentity === '2-3 Zone' || defTac.defensiveIdentity === '3-2 Zone') {
+        threeW *= 1.12;
+        midW *= 1.08;
+      }
+    }
 
     if (action === 'Spot-Up' || action === 'Flare Screen' || action === 'Pick-and-Pop') threeW *= 1.55;
     if (action === 'Post-Up' || action === 'Backdoor Cut' || action === 'Basket Cut' || action === 'Offensive Putback') rimW *= 1.7;
@@ -865,14 +928,16 @@ export function simulateBasketballGame(options: SimGameOptions): GameBoxScore {
           )
         : null;
 
-    const assistBase = shotType === '3PT' ? 0.78 : shotType === 'DUNK' ? 0.68 : shotType === 'LAYUP' ? 0.48 : 0.44;
+    const ballMoveBoost = offTac ? (offTac.ballMovement - 55) * 0.003 : 0;
+    const assistBase = Math.max(0.28, Math.min(0.92, (shotType === '3PT' ? 0.78 : shotType === 'DUNK' ? 0.68 : shotType === 'LAYUP' ? 0.48 : 0.44) + ballMoveBoost));
     const isAssisted = passer !== null && rng() < assistBase;
     const dimerBoost = isAssisted && passer ? passer.badgeBonus.dimer * 0.011 : 0;
 
-    // 3. FOUL CHECK
+    // 3. FOUL CHECK (high defensive pressure trades turnovers for fouls)
     const foulBase = shotType === '3PT' ? 0.025 : shotType === 'MID' ? 0.08 : 0.19;
-    const drawFoulFactor = (a.drawFoul - defender.player.attributes.discipline) * 0.0018 + defSchemeMod.foulMod;
-    const shootingFoulProb = Math.max(0.015, Math.min(0.32, foulBase + drawFoulFactor));
+    const tacFoulAdj = defTac ? (defTac.defensivePressure - 55) * 0.0009 + (defTac.defensiveIdentity === 'Full-Court Pressure' ? 0.025 : 0) : 0;
+    const drawFoulFactor = (a.drawFoul - defender.player.attributes.discipline) * 0.0018 + defSchemeMod.foulMod + tacFoulAdj;
+    const shootingFoulProb = Math.max(0.015, Math.min(0.34, foulBase + drawFoulFactor));
     const isShootingFoul = rng() < shootingFoulProb;
 
     if (isShootingFoul && rng() < 0.82) {
@@ -961,7 +1026,7 @@ export function simulateBasketballGame(options: SimGameOptions): GameBoxScore {
       blocker.stats.blocks++;
       if (detailed) {
         shots.push({
-          id: `sh_${possCounter}_${shots.length}`,
+          id: `${options.gameId}_sh_${possCounter}_${shots.length}`,
           period: periodNum,
           clock: clockStr,
           teamId: offTeamInput.id,
@@ -1008,7 +1073,7 @@ export function simulateBasketballGame(options: SimGameOptions): GameBoxScore {
     }
 
     // 5. SHOT MAKE PROBABILITY
-    const leagueBaseEff = isNBA ? 0 : -0.026;
+    const leagueBaseEff = isNBA ? 0 : isHS ? -0.045 : isIntl ? -0.012 : -0.026;
     const hcAdj = isHomeOffense ? homeCourtBonus : -homeCourtBonus * 0.5;
     const formAdj = shooter.player.recentForm * 0.0035;
     const fatiguePenalty = shooter.player.fatigue * 0.0005;
@@ -1119,7 +1184,7 @@ export function simulateBasketballGame(options: SimGameOptions): GameBoxScore {
 
       if (detailed) {
         shots.push({
-          id: `sh_${possCounter}_${shots.length}`,
+          id: `${options.gameId}_sh_${possCounter}_${shots.length}`,
           period: periodNum,
           clock: clockStr,
           teamId: offTeamInput.id,
@@ -1164,7 +1229,7 @@ export function simulateBasketballGame(options: SimGameOptions): GameBoxScore {
 
         if (isClutch && totalScored >= 2) {
           highlights.push({
-            id: `hl_clutch_${possCounter}`,
+            id: `${options.gameId}_hl_clutch_${possCounter}_${highlights.length}`,
             period: periodNum,
             clock: clockStr,
             label: 'Clutch Bucket',
@@ -1178,7 +1243,7 @@ export function simulateBasketballGame(options: SimGameOptions): GameBoxScore {
 
     if (detailed) {
       shots.push({
-        id: `sh_${possCounter}_${shots.length}`,
+        id: `${options.gameId}_sh_${possCounter}_${shots.length}`,
         period: periodNum,
         clock: clockStr,
         teamId: offTeamInput.id,
@@ -1259,10 +1324,12 @@ export function simulateBasketballGame(options: SimGameOptions): GameBoxScore {
       0,
     );
 
+    const tacOrebAdj =
+      (offTeamInput.tacticalProfile ? (offTeamInput.tacticalProfile.offensiveReboundPriority - 52) * 0.0014 - (offTeamInput.tacticalProfile.offensiveSystem === 'Five-Out' ? 0.025 : 0) : 0);
     const orebBase = shotType === '3PT' ? 0.25 : 0.23;
     const orebProb = Math.max(
-      0.13,
-      Math.min(0.36, orebBase + defSchemeMod.orebMod + (offRebStrength - defRebStrength) * 0.00045),
+      0.12,
+      Math.min(0.39, orebBase + defSchemeMod.orebMod + tacOrebAdj + (offRebStrength - defRebStrength) * 0.00045),
     );
 
     if (rng() < orebProb) {
@@ -1330,7 +1397,7 @@ export function simulateBasketballGame(options: SimGameOptions): GameBoxScore {
 
   for (let p = 0; p < periods; p++) {
     const count = possPerPeriod + (p === periods - 1 ? remainderPoss : 0);
-    const periodTag = isNBA ? `Quarter ${p + 1}` : p === 0 ? '1st Half' : '2nd Half';
+    const periodTag = periods === 4 ? `Quarter ${p + 1}` : p === 0 ? '1st Half' : '2nd Half';
     pushPbp({
       possessionIndex: possCounter,
       period: p + 1,
@@ -1381,22 +1448,23 @@ export function simulateBasketballGame(options: SimGameOptions): GameBoxScore {
 
   while (homeTotal === awayTotal && overtimePeriods < 4) {
     overtimePeriods++;
-    const otPoss = isNBA ? 10 : 8;
+    const otPoss = isNBA ? 10 : isHS ? 7 : 8;
+    const otMins = ruleset.overtimeMinutes;
     let hOt = 0;
     let aOt = 0;
     for (let s = 0; s < Math.min(5, homeRot.length); s++) {
-      homeRot[s].stats.minutes += 5;
-      homeRot[s].actualMinutes += 5;
+      homeRot[s].stats.minutes += otMins;
+      homeRot[s].actualMinutes += otMins;
     }
     for (let s = 0; s < Math.min(5, awayRot.length); s++) {
-      awayRot[s].stats.minutes += 5;
-      awayRot[s].actualMinutes += 5;
+      awayRot[s].stats.minutes += otMins;
+      awayRot[s].actualMinutes += otMins;
     }
 
     pushPbp({
       possessionIndex: possCounter,
       period: periods + overtimePeriods,
-      clock: '5:00',
+      clock: `${otMins}:00`,
       teamId: options.home.id,
       teamAbbr: options.home.abbr,
       type: 'period',
@@ -1581,6 +1649,8 @@ export function simulateBasketballGame(options: SimGameOptions): GameBoxScore {
     seasonLabel: options.seasonLabel,
     league: options.league,
     competitionType: options.competitionType,
+    rulesetId: ruleset.id,
+    competitionId: options.competitionId,
     neutralSite: Boolean(options.neutralSite),
     overtimePeriods,
     home: homeBox,

@@ -6,12 +6,14 @@ import {
   TeamLineupOverride,
 } from '../../types/basketball';
 
-export const CURRENT_SAVE_VERSION = 2;
+export const CURRENT_SAVE_VERSION = 3;
 
 const DB_NAME = 'CourtLegacyBasketballDB';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const STORE_SAVES = 'career_saves';
 const STORE_BACKUPS = 'career_backups';
+const STORE_FRANCHISE_SAVES = 'franchise_saves';
+const STORE_FRANCHISE_BACKUPS = 'franchise_backups';
 const SETTINGS_KEY = 'court_legacy_settings_v1';
 
 export const DEFAULT_SETTINGS: GameSettings = {
@@ -53,6 +55,12 @@ function openDB(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains(STORE_BACKUPS)) {
         db.createObjectStore(STORE_BACKUPS, { keyPath: 'slotId' });
+      }
+      if (!db.objectStoreNames.contains(STORE_FRANCHISE_SAVES)) {
+        db.createObjectStore(STORE_FRANCHISE_SAVES, { keyPath: 'slotId' });
+      }
+      if (!db.objectStoreNames.contains(STORE_FRANCHISE_BACKUPS)) {
+        db.createObjectStore(STORE_FRANCHISE_BACKUPS, { keyPath: 'slotId' });
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -98,7 +106,7 @@ export function createDefaultCareerLife(state: CareerState) {
 }
 
 /**
- * Safely migrates v1 saves (or partial saves) to Save Schema v2 without discarding existing data.
+ * Safely migrates v1 or v2 saves (or partial saves) to Save Schema v3 without discarding existing data.
  */
 export function migrateCareerState(raw: CareerState): CareerState {
   const mergedSettings: GameSettings = {
@@ -112,10 +120,40 @@ export function migrateCareerState(raw: CareerState): CareerState {
     settings: mergedSettings,
     lineupOverrides: raw.lineupOverrides ?? {},
     nbaStrategies: raw.nbaStrategies ?? {},
+    highSchoolTeams: raw.highSchoolTeams ?? {},
+    intlCountries: raw.intlCountries ?? [],
+    intlLeagues: raw.intlLeagues ?? [],
+    intlClubs: raw.intlClubs ?? {},
+    highSchoolSchedule: raw.highSchoolSchedule ?? [],
+    intlSchedule: raw.intlSchedule ?? [],
+    hsPlayoffs: raw.hsPlayoffs ?? null,
+    intlPlayoffs: raw.intlPlayoffs ?? null,
+    intlOffers: raw.intlOffers ?? [],
+    hsAwards: raw.hsAwards ?? [],
+    intlAwards: raw.intlAwards ?? [],
+    myPlayer: {
+      ...raw.myPlayer,
+      pathway: raw.myPlayer.pathway ?? 'NCAA_DIRECT',
+      hsYearsCompleted: raw.myPlayer.hsYearsCompleted ?? 0,
+      intlYearsCompleted: raw.myPlayer.intlYearsCompleted ?? 0,
+      memberships: raw.myPlayer.memberships ?? [],
+    },
     careerLife: raw.careerLife
       ? {
           ...createDefaultCareerLife(raw),
           ...raw.careerLife,
+          userShotHistory: (() => {
+            const seen = new Set<string>();
+            return (raw.careerLife.userShotHistory ?? []).map((shot, idx) => {
+              if (!seen.has(shot.id)) {
+                seen.add(shot.id);
+                return shot;
+              }
+              const uniqueId = `${shot.id}_m${idx}`;
+              seen.add(uniqueId);
+              return { ...shot, id: uniqueId };
+            });
+          })(),
           defaultGamePlan: {
             ...createDefaultCareerLife(raw).defaultGamePlan,
             ...(raw.careerLife.defaultGamePlan ?? {}),
@@ -287,6 +325,10 @@ export async function listSaveSlots(slotCount = 4): Promise<SaveSlotMeta[]> {
       const teamName = user
         ? user.league === 'NBA'
           ? data.nbaTeams[user.teamId]?.fullName ?? 'Free Agent'
+          : user.league === 'HS'
+          ? data.highSchoolTeams?.[user.teamId]?.commonName ?? 'High School'
+          : user.league === 'INTL'
+          ? data.intlClubs?.[user.teamId]?.shortName ?? 'Overseas Free Agent'
           : data.collegeTeams[user.teamId]?.commonName ?? 'Uncommitted'
         : 'Prospect';
       slots.push({
@@ -358,7 +400,13 @@ export function validateAndParseCustomPackage(
       }
       seenIds.add(p.id);
       const teamExists =
-        p.league === 'NBA' ? Boolean(state.nbaTeams[p.teamId]) : Boolean(state.collegeTeams[p.teamId]);
+        p.league === 'NBA'
+          ? Boolean(state.nbaTeams[p.teamId])
+          : p.league === 'HS'
+          ? Boolean(state.highSchoolTeams?.[p.teamId])
+          : p.league === 'INTL'
+          ? Boolean(state.intlClubs?.[p.teamId])
+          : Boolean(state.collegeTeams[p.teamId]);
       if (!teamExists) {
         return { error: `Custom player ${p.firstName} ${p.lastName} references unknown team ${p.teamId}.` };
       }

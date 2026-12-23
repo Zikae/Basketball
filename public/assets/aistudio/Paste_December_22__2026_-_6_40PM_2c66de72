@@ -1,0 +1,3223 @@
+# PART 4 — COMPLETE FRANCHISE, GENERAL MANAGER, COACHING & BASKETBALL OPERATIONS MODE
+
+## Master Expansion Prompt for the Existing NCAA, NBA, High-School and International Basketball Simulator
+
+---
+
+# 0. THE ASSIGNMENT
+
+You are extending an already implemented browser-based basketball universe. The existing project contains, or is intended to contain, a MyPLAYER career, NCAA basketball, NBA basketball, high-school basketball, international clubs, real-world logos and rosters, season simulation, player progression, awards, statistics, and a living league ecosystem.
+
+Your assignment is to add a deep, highly replayable **Franchise / Manager Mode** that lets the user control the organization instead of controlling only one created player.
+
+This is not a cosmetic front-office screen. It must become a full basketball management simulation with meaningful decisions, long-term consequences, autonomous competitors, rich team-building systems, and a world that continues evolving when the user is not directly involved.
+
+The user should be able to take control of a real or custom basketball organization and manage it across multiple seasons. Depending on the selected mode, the user may act as:
+
+- General Manager (GM): roster construction, contracts, trades, scouting, drafting, staff, budgets, and long-term team direction.
+- Head Coach: lineups, rotations, tactics, training, player roles, matchup planning, timeouts, and game strategy.
+- President of Basketball Operations: high-level control of roster, staff, team identity, and organizational direction.
+- Owner / Governor: ownership-level finances, facilities, arena projects, franchise relocation, expansion, and executive hiring.
+- Athletic Director / College Program Director: college coaching hires, recruiting operations, NIL strategy, facilities, program reputation, and postseason expectations.
+- Club Director / Sporting Director: international club recruitment, contracts, transfers, coaching, domestic competitions, and continental ambitions.
+- Full Control: combine all responsibilities into one comprehensive management experience.
+
+The game must support a user who wants to micromanage everything and a user who prefers to delegate some responsibilities to AI staff.
+
+The primary objective is to make Franchise / Manager Mode feel like a serious, living sports management game while using the same canonical basketball universe as MyPLAYER. A player created in MyPLAYER, a real player imported into the database, a generated draft prospect, or a player developed in a college/high-school career must be represented consistently in Franchise Mode.
+
+**Do not restart or replace the existing project. Audit it first, preserve its working systems, and integrate this mode into the established architecture.**
+
+---
+
+# 1. NON-NEGOTIABLE IMPLEMENTATION RULES
+
+## 1.1 Extend the current game, do not build a disconnected second game
+
+Before writing code, inspect the complete existing repository and identify:
+
+- Current application framework and architecture.
+- Routing and navigation patterns.
+- Existing game state and state-management approach.
+- Canonical player, team, competition, season, and roster data structures.
+- Existing NBA, NCAA, high-school, and international datasets.
+- Existing simulation engine and box-score model.
+- Existing schedule, standings, playoffs, tournaments, and award systems.
+- Existing save format, IndexedDB/local database implementation, and migrations.
+- Existing player ratings, attributes, badges, tendencies, potential, and development logic.
+- Existing team tactics, rotations, injuries, fatigue, chemistry, and morale systems.
+- Existing logo and image asset handling.
+- Existing modding/import/export framework.
+- Existing tests and build commands.
+
+Write an implementation map before modifying the project. Identify which existing services can be reused and which new modules are required.
+
+Do not create duplicate player databases, duplicate teams, duplicate season engines, or a separate incompatible simulation engine.
+
+## 1.2 Preserve every existing mode
+
+The new Franchise / Manager Mode must not break:
+
+- MyPLAYER careers.
+- High-school careers.
+- College careers.
+- NBA careers.
+- International player careers.
+- Existing roster and team browsers.
+- Existing schedules, standings, and tournaments.
+- Existing game simulation and box scores.
+- Existing save slots and exports.
+- Existing custom roster and mod support.
+
+A manager-mode save should use the same underlying player and team identities as the rest of the game. Manager Mode must be a new way to interact with the shared basketball universe, not a fork of that universe.
+
+## 1.3 Make every feature functional
+
+Every button, action, screen, menu, table control, and setting must perform its stated function. Do not create fake controls, nonfunctional trade buttons, decorative budget figures, or fake scouting reports.
+
+Do not claim the project supports a real-world rule, roster, contract, salary cap, conference, or competition format unless the data has been verified or the mechanic is explicitly identified as a simulation approximation.
+
+## 1.4 Separate real data, game estimates, and generated content
+
+Maintain explicit labels for:
+
+- Verified real-world data.
+- Historical real-world data.
+- Estimated player or team attributes.
+- Estimated contract or financial values.
+- Generated fictional players and prospects.
+- Generated fictional staff.
+- Simulated game results.
+- User-created/custom data.
+
+Never allow generated fictional players to be mistaken for real players. Never overwrite a real-world source snapshot when the user makes changes in an alternate simulation.
+
+## 1.5 Build a deep but understandable game
+
+The systems should have real underlying depth, but the interface should explain what matters. Use tooltips, scouting explanations, trade valuation summaries, salary breakdowns, staff reports, and consequence previews.
+
+Avoid overwhelming the user with dozens of unrelated numbers on every screen. Group information into understandable decisions and provide advanced detail when requested.
+
+---
+
+# 2. MODE SELECTION, CAREER TYPES & START OPTIONS
+
+Create a dedicated Franchise / Manager Mode entry point from the main menu.
+
+## 2.1 Main Manager Mode choices
+
+Offer separate starting modes:
+
+1. **NBA Franchise** — manage one NBA team, with optional league-wide control.
+2. **NBA League Manager** — operate the entire NBA as commissioner or full-control manager.
+3. **College Program Manager** — run one NCAA program through recruiting, roster construction, coaching, conference play, and March Madness.
+4. **College Athletics Director** — manage several athletic-department-level decisions for a basketball program, with optional basketball-only focus.
+5. **International Club Manager** — manage a club in a supported real overseas league or continental competition.
+6. **Global Basketball Director** — manage a chosen club while the wider international, college, and NBA ecosystems evolve.
+7. **Custom League Manager** — create or import a fictional or customized league.
+8. **Multi-Team Sandbox** — switch between teams and control several organizations.
+
+Do not force the user to select a complex role structure before understanding the mode. Provide presets such as GM Only, Coach Only, Owner Mode, Sporting Director, and Full Control.
+
+## 2.2 Starting scenarios
+
+Include multiple career starts:
+
+- **Start Today:** begin from the selected season's current verified roster and schedule snapshot.
+- **Preseason Start:** begin before opening night with a full offseason and training camp available.
+- **Offseason Start:** begin at the end of a season, before the draft, free agency, and roster turnover.
+- **Trade Deadline Start:** inherit the standings and rosters from a verified midseason snapshot where available.
+- **Playoff Start:** take over a team at the beginning of a postseason, with an appropriate roster and bracket snapshot.
+- **Rebuild Challenge:** inherit a poorly performing organization with limited assets, aging players, bad contracts, or a weak roster.
+- **Contender Challenge:** inherit a strong team with championship expectations, cap pressure, aging stars, or limited future picks.
+- **Expansion Challenge:** create a new franchise and build its roster from scratch.
+- **Fantasy Draft:** redistribute the selected league's players through a configurable draft.
+- **Historical Challenge:** load a supported historical season and manage from that point forward.
+- **Custom Scenario:** user chooses league, season, team, roster source, finances, and difficulty settings.
+
+The scenario selector must explain the initial team's strengths, weaknesses, assets, obligations, and pressure points.
+
+## 2.3 Team selection
+
+Team selection must use the existing verified team database. Display:
+
+- Actual logo and colors.
+- Team name and location.
+- League, conference, division, and competition.
+- Arena or home venue.
+- Current roster quality.
+- Best players.
+- Weakest positions.
+- Current record and recent history.
+- Championship history.
+- Financial situation, when known.
+- Contract commitments, where data is verified.
+- Draft picks and future assets.
+- Current coach and staff, if verified.
+- Owner/board expectations or club objectives.
+
+Include search, conference/division filters, country filters, league filters, roster strength filters, and team comparison.
+
+## 2.4 Difficulty and simulation settings
+
+Provide presets:
+
+- Casual Manager.
+- Standard.
+- Realistic Front Office.
+- Expert / Hard Cap.
+- Hardcore Rebuild.
+- Custom.
+
+Difficulty should tune AI decision quality, owner patience, scouting uncertainty, trade negotiation behavior, budget pressure, and roster management complexity. It must not secretly alter game results to force wins or losses.
+
+Include toggles for:
+
+- Manual or automatic staff responsibilities.
+- Realistic or simplified finances.
+- Realistic or relaxed roster rules.
+- Injuries on/off or adjustable frequency.
+- Player morale on/off.
+- Trade approval rules.
+- Salary cap enforcement.
+- Draft lottery realism.
+- Expansion and relocation availability.
+- AI trade frequency.
+- AI free-agency aggressiveness.
+- Simulated league-wide player development.
+- News and storyline frequency.
+
+---
+
+# 3. THE FRONT OFFICE HUB — YOUR ORGANIZATION AT A GLANCE
+
+Build a polished management dashboard that feels like a professional front-office command center.
+
+The home screen should include:
+
+- Team logo, identity, and season.
+- Current record and league standing.
+- Recent form and next opponent.
+- Roster overview and team overall.
+- Salary cap / payroll summary where applicable.
+- Team budget and operating status.
+- Draft picks and future assets.
+- Injuries and player availability.
+- Player morale and chemistry alerts.
+- Contract expirations.
+- Trade proposals and trade-block activity.
+- Scouting assignments and upcoming scouting events.
+- Staff performance and vacancies.
+- Owner or board expectations.
+- Upcoming deadlines.
+- Current team goals.
+- News and league headlines.
+- Inbox / notifications.
+
+## 3.1 Executive summary
+
+Create an executive summary that answers:
+
+- Are we rebuilding, developing, competing, or contending?
+- What is our realistic ceiling this season?
+- What is our biggest roster weakness?
+- Which contracts are becoming urgent?
+- Which young players need minutes?
+- Which veterans may be trade candidates?
+- How much financial flexibility do we have?
+- What draft capital do we control?
+- How secure is the coach's position?
+- How satisfied is ownership/management?
+
+Use recommendations with reasons, not just arbitrary red/yellow/green grades.
+
+## 3.2 Organization dashboard widgets
+
+Allow the user to rearrange, resize, pin, and hide dashboard widgets. Include a reset-to-default layout option. Save dashboard preferences per manager save.
+
+Possible widgets:
+
+- Upcoming fixtures.
+- Recent results.
+- League standings.
+- Injury report.
+- Player development watchlist.
+- Prospect watchlist.
+- Trade rumors.
+- Contract calendar.
+- Financial forecast.
+- League leaders.
+- Draft order projection.
+- Team chemistry.
+- Coach confidence.
+- Staff tasks.
+- News ticker.
+
+## 3.3 Manager inbox
+
+Create an inbox for actual game events and requests:
+
+- Trade offers.
+- Contract negotiations.
+- Player concerns.
+- Agent messages.
+- Coach requests.
+- Scout reports.
+- Medical reports.
+- Owner directives.
+- Board reviews.
+- League announcements.
+- Draft declarations.
+- Free-agent decisions.
+- Disciplinary or eligibility concerns where appropriate.
+- Facility proposals.
+- Sponsorship opportunities.
+
+Every message must have an actionable response, archive option, and link to the relevant player/team/screen.
+
+---
+
+# 4. FRANCHISE IDENTITY, CULTURE & ORGANIZATIONAL DIRECTION
+
+A team should feel like an organization with its own history, identity, and expectations—not just a collection of ratings.
+
+## 4.1 Team identity profile
+
+Track:
+
+- Team history.
+- Championships.
+- Finals appearances.
+- Playoff appearances.
+- Retired jerseys.
+- Legendary players.
+- Historic coaches.
+- Rivalries.
+- Fanbase size and engagement.
+- Market size.
+- Regional appeal.
+- Franchise prestige.
+- Current reputation.
+- Preferred style of basketball.
+- Organizational culture.
+
+## 4.2 Team-building philosophy
+
+Choose or develop a franchise identity:
+
+- Draft and Develop.
+- Win Now.
+- Youth Movement.
+- Star-Driven Contender.
+- Defensive Identity.
+- Pace and Space.
+- International Talent Pipeline.
+- Local Talent Development.
+- Financial Flexibility.
+- Small-Market Sustainability.
+- Big-Market Superteam.
+- Long-Term Asset Accumulation.
+- Balanced Sustainable Contender.
+
+The identity affects AI recommendations, staff hiring, player interest, fan expectations, and ownership objectives. It should not be an arbitrary buff.
+
+## 4.3 Organizational timeline
+
+Maintain a timeline of major events:
+
+- General manager appointments.
+- Coach hires and dismissals.
+- Trades.
+- Draft selections.
+- Free-agent signings.
+- Contract extensions.
+- Player releases.
+- Playoff runs.
+- Championships.
+- Rebrands.
+- Relocations.
+- Arena openings.
+- Expansion.
+- Retirements.
+- Major injuries.
+- Franchise records.
+
+Every important action should be discoverable later in the organization's history.
+
+## 4.4 Team culture
+
+Track culture across dimensions such as:
+
+- Accountability.
+- Player development.
+- Professionalism.
+- Defense-first mentality.
+- Team-first mentality.
+- Competitive intensity.
+- Stability.
+- Youth confidence.
+- Veteran leadership.
+- Locker-room trust.
+
+Culture is influenced by coach personality, player personalities, leadership group, role clarity, organizational decisions, and results. Avoid a simplistic single chemistry number as the only representation.
+
+---
+
+# 5. ROSTER MANAGEMENT — THE CORE OF FRANCHISE MODE
+
+Create a complete roster management center using canonical player identities and the same player attributes, tendencies, badges, potential, age, and statistics used by MyPLAYER and simulation systems.
+
+## 5.1 Full roster browser
+
+For each player show:
+
+- Name and portrait where available.
+- Team and jersey number.
+- Position and secondary position.
+- Age and experience.
+- Height, weight, and wingspan when available.
+- Overall and potential.
+- NBA 2K overall source metadata when applicable.
+- Role and depth-chart placement.
+- Contract, salary, and years remaining where applicable.
+- Current-season and career statistics.
+- Health and fatigue.
+- Morale and chemistry indicators.
+- Badges and tendencies.
+- Development stage.
+- Trade value estimate with explanation.
+- Contract value estimate with explanation.
+
+Provide filters for position, age, overall, potential, salary, contract years, role, injury status, development status, player type, and trade availability.
+
+## 5.2 Roster spots and eligibility
+
+Support league-specific roster limits and registration rules. Use the selected league's verified rules when possible. If a league's rules are not available, expose a configurable simplified ruleset and label it clearly.
+
+Handle:
+
+- Active roster.
+- Inactive list.
+- Injured list where applicable.
+- Two-way contracts where applicable.
+- Developmental affiliate assignment.
+- Training squad or reserve roster for supported competitions.
+- Youth academy players for clubs that use one.
+- Waived/released players.
+- Free agents.
+- Suspended or ineligible players where relevant.
+
+Prevent illegal roster states when strict rules are enabled. Explain exactly why a roster move is blocked.
+
+## 5.3 Depth chart editor
+
+Build a drag-and-drop depth chart with:
+
+- PG, SG, SF, PF, C positions for basketball role mapping.
+- Primary and secondary positions.
+- Starting five.
+- Bench order.
+- Situational lineups.
+- Closing lineup.
+- Defensive lineup.
+- Small-ball lineup.
+- Big lineup.
+- Shooting lineup.
+- Development lineup.
+
+The system should identify position overlaps, weak defensive matchups, insufficient ball handling, poor spacing, and rebounding concerns.
+
+Allow manual control or AI-generated depth charts.
+
+## 5.4 Player roles and promises
+
+Set player roles:
+
+- Franchise Player.
+- Star.
+- Starter.
+- Key Rotation.
+- Sixth Man.
+- Rotation.
+- Developmental Prospect.
+- Bench.
+- Emergency Depth.
+- Prospect / Reserve.
+
+Roles should influence expected minutes, touches, development, satisfaction, and contract conversations. Do not guarantee a player a role without tracking the promise and consequences.
+
+## 5.5 Roster needs and fit
+
+Generate a live roster needs report:
+
+- Lack of point-of-attack defense.
+- No reliable rim protector.
+- Weak defensive rebounding.
+- Insufficient shooting.
+- Too many ball-dominant players.
+- No secondary creator.
+- Poor bench scoring.
+- Too many players at one position.
+- Inadequate size.
+- Lack of veteran leadership.
+- Unbalanced age curve.
+- Too much payroll committed to one position.
+
+Recommendations must be based on the current roster, expected rotations, team tactics, and upcoming contracts.
+
+---
+
+# 6. PLAYER VALUE, DEVELOPMENT, POTENTIAL & CAREER PLANNING
+
+Team-building should require more than sorting players by overall rating.
+
+## 6.1 Player value model
+
+Calculate multiple separate values rather than one universal trade-value number:
+
+- Current on-court impact.
+- Long-term upside.
+- Contract value.
+- Trade market value.
+- Role fit.
+- Culture fit.
+- Age-curve value.
+- Availability / durability risk.
+- Marketability.
+- Draft-pick value.
+
+Show a transparent explanation of the factors behind each estimate.
+
+## 6.2 Potential and uncertainty
+
+Potential must not be perfectly visible to the user by default.
+
+Use a range or scouting confidence level. A prospect could be described as having a likely outcome range, development ceiling, floor, and uncertainty level.
+
+Scouting may reveal:
+
+- Athletic upside.
+- Skill development ceiling.
+- Basketball IQ.
+- Work habits.
+- Defensive instincts.
+- Shot mechanics.
+- Consistency.
+- Injury risk indicators, handled sensitively and without presenting uncertain projections as medical facts.
+- Role projection.
+- Scheme fit.
+
+Different scouts may disagree. Keep a hidden underlying potential model for generated players, but reveal it only according to the selected realism setting.
+
+## 6.3 Development plans
+
+Assign individualized development plans:
+
+- Shooting mechanics.
+- Catch-and-shoot.
+- Off-dribble shooting.
+- Finishing.
+- Strength and conditioning.
+- Ball handling.
+- Passing and reads.
+- Perimeter defense.
+- Rim protection.
+- Rebounding.
+- Decision-making.
+- Position versatility.
+- Free throws.
+- Conditioning and durability.
+
+Development should depend on coach quality, player work ethic, age, minutes, practice load, facilities, role, and consistency. Do not let every player improve at the same rate.
+
+## 6.4 Developmental role and minutes
+
+Track whether a player is receiving appropriate minutes relative to their age, ability, and development goals. A young player may develop faster with meaningful minutes, but excessive responsibility can cause poor performance or confidence issues.
+
+Allow the manager to:
+
+- Send a player to a developmental affiliate where allowed.
+- Keep the player with the first team.
+- Assign a mentor.
+- Change a training plan.
+- Increase or reduce role expectations.
+- Set a development review date.
+
+## 6.5 Aging and regression
+
+Use position-aware aging curves. Athleticism, shooting, decision-making, strength, and experience should evolve differently. A veteran can maintain high-level shooting and awareness while losing some burst. A young player may improve quickly, plateau, or fail to meet expectations.
+
+Avoid guaranteed linear improvement and arbitrary sudden collapses.
+
+---
+
+# 7. COACHING STAFF, FRONT OFFICE & ORGANIZATION HIRING
+
+Create a complete staff ecosystem. Staff members must have identifiable skills, personality, reputation, salary expectations, career histories, and influence on the organization.
+
+## 7.1 Head coach profiles
+
+Each coach should have:
+
+- Offensive philosophy.
+- Defensive philosophy.
+- Preferred pace.
+- Rotation tendencies.
+- Player development ability.
+- Tactical adaptability.
+- In-game decision-making.
+- Young-player trust.
+- Veteran management.
+- Discipline.
+- Communication.
+- Motivation.
+- Talent evaluation.
+- Clutch management.
+- Reputation.
+- Contract length and salary where applicable.
+
+Coach styles may include:
+
+- Player Developer.
+- Defensive Strategist.
+- Offensive Innovator.
+- Motion Offense Specialist.
+- Pick-and-Roll Specialist.
+- Player's Coach.
+- Culture Builder.
+- Veteran Manager.
+- Youth Development Coach.
+- Tactical Traditionalist.
+- Adaptive Modern Coach.
+
+## 7.2 Assistant coaches
+
+Allow hiring assistant coaches with specialties:
+
+- Offensive coordinator.
+- Defensive coordinator.
+- Player development.
+- Shooting coach.
+- Big-man coach.
+- Guard development.
+- Scouting and analytics liaison.
+- Strength and conditioning.
+- Skills trainer.
+
+Their specialties should influence team tactics, practice quality, and player development.
+
+## 7.3 Front office positions
+
+Add:
+
+- General Manager.
+- Assistant GM.
+- President of Basketball Operations.
+- Director of Player Personnel.
+- Director of Scouting.
+- Director of Analytics.
+- Cap Specialist.
+- Director of Player Development.
+- Director of International Scouting.
+- Director of College Scouting.
+- Medical / Performance Director.
+- Team Operations Director.
+
+For user-controlled GM mode, the user occupies the GM position, but still hires a supporting staff.
+
+## 7.4 Scouts
+
+Scouts have:
+
+- Domestic or international region expertise.
+- Position expertise.
+- Talent identification.
+- Potential evaluation.
+- Attribute evaluation.
+- Work ethic evaluation.
+- Accuracy.
+- Bias tendencies.
+- Experience.
+- Reputation.
+- Travel or assignment cost.
+
+A scout should not reveal every prospect's exact ratings immediately. Better scouts reduce uncertainty and make fewer severe evaluation errors.
+
+## 7.5 Medical and performance staff
+
+Include team doctors, physiotherapists, sports scientists, athletic trainers, strength coaches, and recovery specialists as abstract game staff. Use them to influence availability, workload management, and recovery within an appropriate simulation model. Do not make medical guarantees or provide real-life medical advice.
+
+## 7.6 Hiring, firing, and staff careers
+
+Staff members should have contracts and ambitions. They can:
+
+- Receive offers from other teams.
+- Seek promotions.
+- Retire.
+- Improve their reputation.
+- Lose reputation after poor performance.
+- Develop into head coaches or executives.
+- Have disagreements with management.
+
+Create an annual coaching carousel and front-office hiring cycle.
+
+## 7.7 Staff chemistry
+
+Staff members may complement or clash with one another. For example, a coach may not fit a GM's preferred team-building philosophy. Show the likely impact and allow the user to manage the relationship.
+
+---
+
+# 8. TACTICAL TEAM MANAGEMENT & COACH MODE
+
+Manager Mode must include a deep basketball tactics layer. Reuse the existing Part 2 game engine, possession model, play types, tactics, substitutions, and simulation playback. Extend rather than duplicate them.
+
+## 8.1 Offensive identity
+
+Set a team offensive system:
+
+- Pace-and-space.
+- Motion offense.
+- Five-out.
+- Four-out, one-in.
+- Two-big interior offense.
+- Spread pick-and-roll.
+- Horns actions.
+- Princeton-inspired motion.
+- Post-centric offense.
+- Transition-heavy offense.
+- Isolation-heavy offense.
+- Drive-and-kick.
+- Balanced attack.
+
+Each system should influence shot distribution, spacing, ball movement, player roles, and turnover risk.
+
+## 8.2 Offensive settings
+
+Configure:
+
+- Pace.
+- Offensive rebounding priority.
+- Crash or retreat balance.
+- Early offense frequency.
+- Pick-and-roll frequency.
+- Post-up frequency.
+- Isolation frequency.
+- Off-ball screening.
+- Hand-offs.
+- Transition emphasis.
+- Three-point emphasis.
+- Rim pressure.
+- Mid-range frequency.
+- Ball movement.
+- Player touch distribution.
+- Primary and secondary creators.
+
+These settings must have sensible trade-offs. For example, aggressive offensive rebounding can increase second-chance opportunities while making the team more vulnerable in transition.
+
+## 8.3 Defensive identity
+
+Choose:
+
+- Man-to-man.
+- Switch-heavy.
+- Drop coverage.
+- Show / hedge.
+- Blitz coverage.
+- Ice / down coverage.
+- Zone defense.
+- 2–3 zone.
+- 3–2 zone.
+- Matchup zone.
+- Full-court pressure.
+- Half-court trap.
+- Pack-the-paint principles.
+- Perimeter pressure.
+- Hybrid defensive system.
+
+Only apply coverages when relevant to the rules and tactical engine. A scheme should be affected by personnel and communication.
+
+## 8.4 Defensive settings
+
+Configure:
+
+- On-ball pressure.
+- Off-ball pressure.
+- Pick-and-roll coverage.
+- Switch rules.
+- Help defense.
+- Rim protection priority.
+- Closeout aggressiveness.
+- Double-team frequency.
+- Transition defense.
+- Defensive rebounding priority.
+- Foul discipline.
+- Matchup assignments.
+- Zone frequency.
+
+## 8.5 Matchup planning
+
+Before each game, provide opponent scouting:
+
+- Opponent's best creators.
+- Primary scoring options.
+- Preferred actions.
+- Shooting strengths.
+- Interior weaknesses.
+- Defensive tendencies.
+- Rebounding profile.
+- Bench strengths.
+- Vulnerable lineups.
+
+Allow the user to assign:
+
+- Primary defender.
+- Help defender.
+- Double-team target.
+- Switch rules.
+- Deny-ball assignments.
+- Rebound responsibilities.
+
+The simulation must apply the assignments and produce understandable results.
+
+## 8.6 Playbook creator
+
+Create a playbook system that supports:
+
+- Play categories.
+- Play names.
+- Starting alignment.
+- Player roles.
+- Action sequence.
+- Primary option.
+- Secondary option.
+- Read progression.
+- Situational usage.
+
+Allow custom plays through a visual play designer or structured editor. Do not require users to write code to create a basic play. Provide a set of built-in generic play templates.
+
+## 8.7 Situational coaching
+
+Create separate tactical presets for:
+
+- End of quarter.
+- Last two minutes.
+- Protecting a lead.
+- Chasing a deficit.
+- Opponent run.
+- Foul trouble.
+- Star player resting.
+- Need a three.
+- Need a stop.
+- Final possession.
+- Overtime.
+
+## 8.8 In-game coaching controls
+
+During simulated games, allow the manager to:
+
+- Call timeout.
+- Change offensive settings.
+- Change defensive coverage.
+- Adjust matchups.
+- Change rotation.
+- Substitute players.
+- Alter pace.
+- Change rebounding priorities.
+- Change who handles the ball.
+- Call a play for a selected player.
+- Choose intentional fouling strategy where appropriate.
+
+The game remains simulated; the user is not required to control players in real time. The manager's decisions influence the next possessions through the existing simulation engine.
+
+## 8.9 Coaching impact report
+
+After games, show which tactical decisions helped or hurt:
+
+- Shot quality created.
+- Turnovers forced or committed.
+- Rebounding advantage.
+- Defensive matchup effectiveness.
+- Lineup net rating.
+- Timeout impact.
+- Substitution impact.
+- Opponent adjustments.
+
+Avoid falsely claiming causation from a tiny sample. Label small-sample results as indicative, not definitive.
+
+---
+
+# 9. TRAINING CAMP, PRACTICE & TEAM DEVELOPMENT
+
+Turn the offseason and regular-season training process into a meaningful management system.
+
+## 9.1 Preseason training camp
+
+Allow the manager to set:
+
+- Team conditioning intensity.
+- Tactical installation focus.
+- Defensive system teaching.
+- Offensive system teaching.
+- Shooting development.
+- Chemistry building.
+- Young-player development.
+- Veteran load management.
+- Role competition.
+
+Training camp should establish rotation readiness and reveal which players fit the new system.
+
+## 9.2 Practice schedule
+
+Provide weekly practice plans with:
+
+- Team tactics.
+- Shooting drills.
+- Ball movement.
+- Defensive rotations.
+- Rebounding drills.
+- Transition offense and defense.
+- Strength and conditioning.
+- Film study.
+- Recovery.
+- Individual development.
+
+Practice intensity creates trade-offs with fatigue, recovery, and injury risk in the simulation. Do not make maximum intensity the universally correct option.
+
+## 9.3 Player-specific practice
+
+Allow assigning a player to a focused skill plan. Track progress, practice participation, workload, and coach notes.
+
+## 9.4 Team chemistry sessions
+
+Include optional team activities such as:
+
+- Team meeting.
+- Film session.
+- Scrimmage.
+- Leadership meeting.
+- Team-building event.
+- Veteran mentoring.
+
+Use these to influence role clarity, chemistry, and culture gradually.
+
+## 9.5 Scrimmages and preseason games
+
+Simulate internal scrimmages and exhibition games. These can affect rotation decisions, player confidence, and tactical familiarity, but should not replace regular-season performance.
+
+---
+
+# 10. CONTRACTS, SALARY CAP, PAYROLL & COLLECTIVE BARGAINING
+
+This system must be league-aware. The NBA, college programs, and international clubs do not share one contract model.
+
+## 10.1 NBA contract center
+
+For each NBA contract, track:
+
+- Annual salary.
+- Contract length.
+- Guaranteed and non-guaranteed portions where known.
+- Options.
+- Bonuses or incentives where supported.
+- Trade restrictions where applicable.
+- Bird / Early Bird / Non-Bird rights where applicable.
+- Extension eligibility.
+- Cap hit.
+- Dead money.
+- Player and team options.
+- Contract status.
+
+When official contract details are not verified, mark them estimated or simplified.
+
+## 10.2 NBA salary cap model
+
+Implement a season-aware NBA financial ruleset. Research the applicable collective bargaining agreement and season-specific thresholds before enabling detailed cap logic.
+
+Where the complete rule model would be too complex or data is unavailable, provide a clearly labeled simplified cap mode. Do not represent a simplified cap as exact NBA compliance.
+
+Support, where verified and feasible:
+
+- Salary cap.
+- Luxury tax.
+- Apron thresholds.
+- Exceptions.
+- Minimum contracts.
+- Maximum contracts.
+- Rookie-scale contracts.
+- Cap holds.
+- Dead cap.
+- Sign-and-trade concepts.
+- Trade salary matching.
+- Hard-cap restrictions.
+- Roster charges.
+- Contract options.
+- Waivers.
+- Buyouts.
+- Stretch provision.
+
+The cap screen must show calculations and the reason a transaction is legal or illegal.
+
+## 10.3 Contract negotiation
+
+Allow the user to negotiate with players or agents on:
+
+- Salary.
+- Years.
+- Guaranteed money.
+- Option years.
+- Role promises.
+- Playing-time expectations.
+- Team direction.
+- Championship expectations.
+- No-trade clauses only when supported by the relevant ruleset.
+
+Player demands must be influenced by age, performance, potential, market, role, team success, and other offers.
+
+## 10.4 Contract extensions
+
+Create an extension calendar and alerts. Show projected future payroll, roster flexibility, and the risk of delaying a decision.
+
+## 10.5 Waivers, releases and buyouts
+
+Include functional release and waiver flows. Track dead salary and player availability. Do not let released players disappear from the global player database.
+
+## 10.6 International club finances
+
+Use each competition's real or configured financial structure. Support:
+
+- Player wages.
+- Contract duration.
+- Buyout clauses.
+- Transfer fees where relevant.
+- Bonuses.
+- Registration limits.
+- Foreign-player restrictions where verified.
+- Salary budgets.
+- Club debt and spending limits where represented.
+
+## 10.7 College financial structure
+
+Do not apply NBA salaries to NCAA players. Represent college program resources, scholarships, recruiting budget, NIL/collective activity, facilities, travel, staff payroll, and permitted benefits using a season-aware, clearly sourced or explicitly simplified framework. Research current rules rather than assuming old amateurism rules.
+
+---
+
+# 11. TRADES — A FULL TRADE MARKET, NOT A SINGLE OFFER BUTTON
+
+Trades should become one of the most replayable features.
+
+## 11.1 Trade center
+
+Build:
+
+- Trade finder.
+- Trade machine.
+- Trade block.
+- Team needs board.
+- Available players.
+- Available picks.
+- Rumor tracker.
+- Negotiation history.
+- Recent transactions.
+
+## 11.2 Build-a-trade tool
+
+Allow adding multiple players, draft picks, pick swaps, cash considerations where supported, and eligible trade exceptions or rights where relevant.
+
+Show a side-by-side breakdown:
+
+- Players sent and received.
+- Current overall and role.
+- Contract impact.
+- Team fit.
+- Age and timeline.
+- Draft capital exchanged.
+- Short-term value.
+- Long-term value.
+- Salary-cap impact.
+- Roster spot impact.
+- League rule validation.
+
+## 11.3 Trade evaluation
+
+Each AI team should value a trade according to its own situation:
+
+- Win-now or rebuild timeline.
+- Roster fit.
+- Position needs.
+- Age curve.
+- Contract value.
+- Player potential.
+- Player morale.
+- Coach preference.
+- Ownership pressure.
+- Market size and organizational direction.
+- Draft-pick value.
+- Risk tolerance.
+
+Do not make AI teams accept every trade. Avoid simple overall-rating matching.
+
+## 11.4 Trade negotiations
+
+Allow counteroffers and multi-step negotiation. AI teams can:
+
+- Reject immediately.
+- Counter with a different player.
+- Request another pick.
+- Ask for pick protections.
+- Offer a player on the trade block.
+- Withdraw due to another offer.
+- Require time to decide.
+
+Provide a reason for acceptance or rejection, but do not reveal hidden AI evaluation details in a way that makes exploitation trivial.
+
+## 11.5 Draft picks and protections
+
+Support:
+
+- Current-year picks.
+- Future first-round picks.
+- Future second-round picks.
+- Protected picks.
+- Pick swaps.
+- Conditional picks.
+- Conveyance rules.
+- Pick ownership tracking.
+
+Prevent illegal or impossible pick transfers when the selected NBA ruleset requires it. Where a full legal model is unavailable, clearly label simplified trade-rule mode.
+
+## 11.6 Trade deadline
+
+Create a deadline calendar, league-wide rumor cycle, buyer/seller classification, media coverage, and post-deadline recap.
+
+## 11.7 Trade consequences
+
+After a trade:
+
+- Recalculate roster and depth chart.
+- Update payroll and cap table.
+- Update player roles and morale.
+- Update chemistry gradually.
+- Update team ratings and tactical fit.
+- Update future draft assets.
+- Record franchise history.
+- Generate news coverage.
+- Update player/team transaction history.
+
+Never reset a player's career statistics after a trade.
+
+---
+
+# 12. NBA DRAFT, SCOUTING, COMBINE & DRAFT CLASS BUILDER
+
+Franchise Mode needs a complete recurring draft ecosystem, not just a one-time MyPLAYER draft.
+
+## 12.1 Draft class generation and import
+
+Support:
+
+- Real verified draft classes where available.
+- Historical draft classes where reliable data exists.
+- Generated fictional draft classes.
+- User-created draft classes.
+- JSON import/export.
+- Draft-class editing.
+
+Generated players must have plausible names, nationalities, positions, physical profiles, play styles, skill distributions, and development ranges. Avoid repetitive names, identical attribute patterns, and dozens of unrealistic superstars.
+
+## 12.2 Prospect pool
+
+Prospects may come from:
+
+- NCAA.
+- High school where applicable to the chosen ruleset.
+- International clubs.
+- International academies.
+- Developmental leagues.
+- Other eligible professional leagues.
+
+Eligibility must follow the selected season's applicable rules. Do not assume every high-school player can enter the NBA Draft.
+
+## 12.3 Scouting board
+
+Allow the user to create a draft board:
+
+- Overall ranking.
+- Position ranking.
+- Tier.
+- Role projection.
+- Floor/ceiling estimate.
+- Risk level.
+- Fit with current roster.
+- Workout results.
+- Interview notes.
+- Scout confidence.
+- Personal notes.
+
+Add watchlists, favorites, avoid lists, and scouting priorities.
+
+## 12.4 Scouting assignments
+
+Assign scouts to:
+
+- College conferences.
+- Specific schools.
+- International competitions.
+- Countries or regions.
+- High-school events where relevant.
+- Individual prospects.
+
+Scouting should take time and reveal information progressively.
+
+## 12.5 NBA Draft Combine
+
+Where supported by the selected ruleset, include:
+
+- Measurements.
+- Athletic testing.
+- Shooting drills.
+- Skill workouts.
+- Interviews.
+- Medical status summaries as fictional game data only.
+- Team workouts.
+
+Do not turn combine test scores into automatic player quality. Basketball skill, decision-making, and production should remain important.
+
+## 12.6 Prospect workouts and interviews
+
+Allow a limited number of private workouts. They can reveal fit, skill, coachability, and hidden tendencies, but should contain uncertainty.
+
+## 12.7 Draft-night experience
+
+Include:
+
+- Lottery show.
+- Draft order.
+- Trade activity.
+- Pick clock.
+- Prospect profiles.
+- User's draft board.
+- Best available players.
+- Team selection.
+- Draft grades.
+- Instant analysis.
+
+Allow the user to make each pick manually or delegate later picks to AI.
+
+## 12.8 Draft pick evaluation
+
+Grade picks over time, not only on draft night. Track rookie season impact, development, role, and career value.
+
+---
+
+# 13. FREE AGENCY, SIGNINGS & PLAYER MARKET
+
+Create a full offseason free-agency system.
+
+## 13.1 Free agency calendar
+
+Support league-specific offseason dates, moratorium or registration windows where applicable, qualifying offers where applicable, and contract deadlines. Use researched season-specific rules or a clearly identified simplified calendar.
+
+## 13.2 Free-agent board
+
+Show:
+
+- Available players.
+- Overall and potential.
+- Position.
+- Age.
+- Statistics.
+- Role projection.
+- Contract expectations.
+- Market interest.
+- Player preferences.
+- Fit with the user's team.
+- Agent information where implemented.
+
+## 13.3 Player preferences
+
+A free agent may care about:
+
+- Money.
+- Role.
+- Minutes.
+- Starting opportunity.
+- Coach relationship.
+- Teammates.
+- Team success.
+- Championship chances.
+- Market size.
+- Location preferences.
+- Franchise prestige.
+- Development opportunity.
+- Tactical fit.
+
+Preferences can be hidden or partially revealed depending on scouting and communication.
+
+## 13.4 Offers and negotiations
+
+Allow multiple contract offers, counteroffers, deadlines, and competing teams. The AI should not always choose the highest salary if role or winning opportunity is more important.
+
+## 13.5 Free agency news and signing period
+
+Create a live signing tracker, team needs board, cap-space tracker, and league-wide recap. Ensure no player can sign with multiple teams at once.
+
+---
+
+# 14. EXPANSION, RELOCATION, REBRANDING & CUSTOM FRANCHISE BUILDER
+
+This is a major sandbox feature. Let users reshape the basketball world while retaining the original real-world data snapshot.
+
+## 14.1 Expansion teams
+
+Allow creating new NBA franchises or expansion clubs in supported custom leagues.
+
+Customize:
+
+- Team name.
+- City.
+- State/country.
+- Abbreviation.
+- Primary and secondary colors.
+- Logo.
+- Wordmark.
+- Mascot.
+- Arena.
+- Division/conference assignment.
+- Market size.
+- Fanbase potential.
+- Ownership budget.
+- Team identity.
+
+Use a custom logo upload or a built-in emblem/wordmark builder. Do not pretend a generated logo is an official existing team logo.
+
+## 14.2 Expansion draft
+
+Create configurable expansion draft rules:
+
+- Number of expansion teams.
+- Number of protected players.
+- Number of players each existing team may lose.
+- Draft order.
+- Roster requirements.
+- Expansion pick rules.
+
+Make the draft process visible and fair. Teams should protect key players based on value, contracts, and team direction.
+
+## 14.3 Relocation
+
+Allow franchise relocation where sandbox settings permit. The user should evaluate:
+
+- Current market health.
+- Arena condition.
+- Attendance trends.
+- Ownership objectives.
+- Local fan support.
+- New market potential.
+- Travel burden.
+- Rivalries and league geography.
+- Financial impact.
+
+Relocation should have a multi-step approval/storyline process in realistic mode, and instant relocation in sandbox mode.
+
+## 14.4 Rebranding
+
+Create a rebrand editor for:
+
+- Name.
+- Nickname.
+- Colors.
+- Logo.
+- Uniform set.
+- Court design.
+- Arena presentation.
+- Social identity.
+
+Preserve historical records under the franchise's canonical identity, even after rebranding.
+
+## 14.5 Custom arenas
+
+Allow configuring:
+
+- Arena name.
+- Capacity.
+- Court style.
+- Scoreboard style.
+- Lighting theme.
+- Seating tiers.
+- Premium areas.
+- Training facilities.
+- Fan amenities.
+- Sponsorship placements.
+
+Arena capacity and quality should influence finances, attendance, and home-court environment in a balanced way.
+
+## 14.6 Conference and league realignment
+
+For custom or sandbox universes, allow moving teams between conferences, divisions, and competitions. Preserve the original real-world alignment as a source snapshot and record every user-created realignment as an alternate-universe event.
+
+## 14.7 New league creation
+
+Support custom league creation with:
+
+- Number of teams.
+- Team identities.
+- Conferences/divisions.
+- Season length.
+- Playoff format.
+- Roster rules.
+- Salary cap model.
+- Draft settings.
+- Promotion/relegation if desired.
+- Cup competitions.
+- Importable player pool.
+
+---
+
+# 15. OWNERSHIP, TEAM FINANCES & BUSINESS MANAGEMENT
+
+Add a meaningful business layer for users who want to manage more than on-court basketball.
+
+## 15.1 Team financial dashboard
+
+Track where applicable:
+
+- Player payroll.
+- Coaching and staff payroll.
+- Arena operating costs.
+- Travel costs.
+- Training and performance costs.
+- Scouting costs.
+- Sponsorship revenue.
+- Ticket revenue.
+- Premium seating revenue.
+- Merchandise revenue.
+- Broadcasting or league distributions where modeled.
+- Local partnerships.
+- Debt and financing.
+- Net operating result.
+
+Use estimated labels when actual figures are unavailable. Do not fabricate precise official team finances.
+
+## 15.2 Ticket pricing
+
+Allow setting:
+
+- Average ticket price.
+- Premium seating price.
+- Student/family offers where appropriate.
+- Promotional nights.
+- Rivalry and playoff pricing.
+
+Ticket demand should be influenced by:
+
+- Team performance.
+- Star players.
+- Opponent appeal.
+- Market size.
+- Arena capacity.
+- Ticket price.
+- Day of week.
+- Recent attendance.
+- Fan sentiment.
+- Season importance.
+
+Pricing too aggressively can reduce attendance and fan satisfaction.
+
+## 15.3 Attendance model
+
+Simulate attendance and arena utilization for each home game. Track attendance records, sellouts, average attendance, and trends.
+
+## 15.4 Sponsorships and partnerships
+
+Allow the team to pursue:
+
+- Jersey sponsorship.
+- Arena naming rights.
+- Local business partnerships.
+- Equipment partnerships.
+- Broadcast partnerships where modeled.
+- Community programs.
+
+Offers should depend on market, performance, reputation, star power, and audience reach.
+
+## 15.5 Merchandise and fan engagement
+
+Track merchandise demand based on team success, star popularity, jersey sales, rivalries, and brand identity. Include a simple merchandise catalog and sales dashboard. Do not turn this into an unrelated ecommerce simulator.
+
+## 15.6 Facilities
+
+Build, upgrade, or maintain:
+
+- Practice facility.
+- Weight room.
+- Recovery center.
+- Medical/performance center.
+- Training courts.
+- Analytics room.
+- Youth academy facilities where relevant.
+- Scouting infrastructure.
+
+Facility upgrades should cost money and take time. They should improve relevant development or operations rather than granting universal bonuses.
+
+## 15.7 Arena projects
+
+Allow renovation, expansion, premium seating upgrades, technology upgrades, and new arena proposals. Include cost, timeline, financing, expected return, and temporary disruption.
+
+## 15.8 Ownership expectations
+
+Owners or boards may set objectives such as:
+
+- Make the playoffs.
+- Reach a conference semifinal.
+- Win a championship.
+- Develop young players.
+- Reduce payroll.
+- Improve attendance.
+- Maintain financial stability.
+- Improve franchise reputation.
+- Build a sustainable contender.
+
+Track owner satisfaction over time. Do not fire the user after one poor game; use performance across a meaningful period and the selected difficulty.
+
+---
+
+# 16. FANBASE, MEDIA, REPUTATION & PUBLIC RELATIONS
+
+The organization should have a relationship with its community and fanbase.
+
+## 16.1 Fan sentiment
+
+Track:
+
+- Excitement.
+- Confidence in management.
+- Satisfaction with coaching.
+- Satisfaction with roster direction.
+- Star-player attachment.
+- Ticket-price sensitivity.
+- Trust in rebuild plan.
+- Rivalry intensity.
+
+Fans should react to meaningful events, not every individual game with exaggerated swings.
+
+## 16.2 Media environment
+
+Generate context-aware media coverage around:
+
+- Trade decisions.
+- Draft picks.
+- Free-agent signings.
+- Coaching changes.
+- Losing streaks.
+- Winning streaks.
+- Contract disputes.
+- Player development.
+- Playoff exits.
+- Championships.
+- Rebuilds.
+- Major injuries.
+- Expansion or relocation.
+
+Headlines must be grounded in actual events in the simulated world.
+
+## 16.3 Press conferences
+
+Offer optional press conferences before or after important moments. The manager may choose responses such as:
+
+- Support the coach.
+- Defend a player.
+- Set expectations.
+- Take responsibility.
+- Avoid commenting.
+- Emphasize long-term development.
+- Confirm a roster direction.
+
+Responses can affect media narrative, fan confidence, and player relationships, but effects should be modest and explainable.
+
+## 16.4 Public reputation
+
+Track the manager's reputation as:
+
+- Talent evaluator.
+- Negotiator.
+- Developer.
+- Culture builder.
+- Risk taker.
+- Financial manager.
+- Championship builder.
+
+This may unlock job opportunities in other organizations if a career-based executive path is implemented.
+
+---
+
+# 17. COLLEGE PROGRAM MANAGER MODE
+
+College Manager Mode is not simply NBA franchise mode with university logos. It must reflect the structure and pressures of running a college basketball program.
+
+## 17.1 Role options
+
+Support:
+
+- Head Coach.
+- General Manager / Basketball Operations Director where represented.
+- Athletic Director.
+- Recruiting Coordinator.
+- Full Program Control.
+
+The user may delegate recruiting, player development, scheduling, NIL planning, or tactics to staff.
+
+## 17.2 Program overview
+
+Display:
+
+- School and team identity.
+- Conference.
+- Current record.
+- Ranking and selection outlook.
+- Roster and class year.
+- Scholarship availability under the selected ruleset.
+- Recruiting class.
+- Transfer targets.
+- NIL / collective resources where modeled.
+- Staff.
+- Facilities.
+- Academic/eligibility dashboard.
+- Fan and alumni support.
+- Program prestige.
+- Board or athletic director expectations.
+
+## 17.3 Recruiting department
+
+Recruiting must be one of the strongest parts of College Manager Mode.
+
+Manage:
+
+- High-school prospects.
+- Prep-school prospects.
+- Junior-college prospects where appropriate.
+- Transfer-portal players.
+- International prospects where eligible.
+- Walk-ons.
+- Local/regional prospects.
+
+Each prospect should have:
+
+- Position.
+- Height and physical profile.
+- Class year.
+- Rating or scouting grade.
+- Potential range.
+- Strengths and weaknesses.
+- Academic/eligibility status where known.
+- Interest level.
+- Preferred play style.
+- Playing-time expectations.
+- Program prestige preference.
+- Geography preference.
+- Coach relationship.
+- Competing offers.
+- Recruitment timeline.
+
+## 17.4 Recruiting actions
+
+Allow the user to:
+
+- Assign scouts/recruiters.
+- Contact a prospect.
+- Invite to campus.
+- Attend games.
+- Offer scholarship or roster opportunity where applicable.
+- Schedule an official visit where rules permit.
+- Make a pitch.
+- Show a depth-chart path.
+- Highlight development opportunities.
+- Build relationships with the prospect and family/support network in a respectful, non-invasive simulation.
+- Track competing schools.
+- Set recruiting priorities.
+
+Recruiting must take time. Prospects may commit elsewhere, decommit, change priorities, or remain undecided.
+
+## 17.5 NIL and program resources
+
+Represent NIL opportunities and collective resources in a season-aware, rules-conscious way. Avoid pretending that all schools have identical budgets or that the game knows confidential deal terms.
+
+The program manager may:
+
+- Set an NIL resource allocation strategy.
+- Coordinate broad sponsorship opportunities.
+- Prioritize returning starters, star recruits, or balanced roster retention.
+- Evaluate whether resource promises are sustainable.
+
+Do not create pay-for-play claims about real athletes. All simulated NIL deals should be clearly fictional alternate-universe data.
+
+## 17.6 Transfer portal management
+
+Include:
+
+- Portal entry alerts.
+- Transfer target board.
+- Current roster retention.
+- Player role discussions.
+- Recruiting competition.
+- Eligibility and transfer-rule verification.
+- Roster needs.
+- Scholarship/roster planning under selected rules.
+
+The AI must also manage transfers autonomously across the entire college landscape.
+
+## 17.7 Scholarship and roster planning
+
+Track available roster spots, eligibility years, class balance, position needs, and relevant scholarship limits. Rules change; use the selected season's verified policy or a visible configurable approximation.
+
+## 17.8 Academic and eligibility oversight
+
+Represent academic progress at a high level:
+
+- Eligibility status.
+- Academic support usage.
+- Study hall / advising participation.
+- Schedule conflicts.
+- Graduation progress.
+
+Do not invent real students' private academic information. Any private values in simulated careers must be fictional.
+
+## 17.9 College program prestige
+
+Program prestige should evolve according to:
+
+- Wins and losses.
+- Tournament success.
+- Coach quality.
+- Recruiting classes.
+- Player development.
+- Alumni support.
+- Facilities.
+- Conference strength.
+- National recognition.
+
+A smaller program should be able to build prestige over time.
+
+## 17.10 Scheduling and tournaments
+
+Allow scheduling nonconference games within the selected rules. Manage strength of schedule, home games, neutral-site events, rivalry games, and tournament invitations. Ensure scheduling decisions have consequences for travel, fatigue, finances, and selection résumé.
+
+## 17.11 Conference realignment and program changes
+
+In custom/sandbox mode, allow conferences to change membership, add programs, or adjust tournament formats while preserving the original real-world snapshot and labeling changes as alternate-universe changes.
+
+---
+
+# 18. INTERNATIONAL CLUB MANAGER MODE
+
+Use the real overseas clubs and competition structures added by Part 3. International Manager Mode must be a first-class manager experience, not a small appendix.
+
+## 18.1 Club operations
+
+Manage:
+
+- First team.
+- Reserve team where supported.
+- Youth academy.
+- Coaching staff.
+- Sporting director.
+- Recruitment/scouting network.
+- Player contracts.
+- Transfer budget.
+- Wage budget.
+- Facilities.
+- Arena.
+- Sponsors.
+- Fan expectations.
+
+## 18.2 League-specific rules
+
+Each country and competition should have a league profile containing:
+
+- Roster registration rules.
+- Foreign-player limits where applicable.
+- Domestic-player requirements where applicable.
+- Salary or spending rules where applicable.
+- Season structure.
+- Cup structure.
+- Playoff format.
+- Promotion/relegation rules.
+- Continental qualification.
+
+If a rule is not verified, mark it as configurable or simplified. Do not impose one universal European ruleset on every league.
+
+## 18.3 Transfers and buyouts
+
+Support:
+
+- Transfer fees where common and applicable.
+- Buyout clauses.
+- Contract termination.
+- Loan or temporary moves where appropriate.
+- Free agents.
+- Agent negotiations.
+- Registration windows.
+- International transfer interest.
+
+## 18.4 Continental competitions
+
+Allow qualified clubs to compete in their actual continental competitions, including appropriate league or cup structures. Use each competition's season format, qualification rules, and schedule. Do not create fictitious qualification routes when the real format is available.
+
+## 18.5 Promotion and relegation
+
+For competitions that use it, implement multi-tier league movement. Teams should experience the financial and roster consequences of promotion or relegation. Protect the integrity of leagues that do not use promotion/relegation.
+
+## 18.6 Academy pipeline
+
+Manage youth prospects, academy coaches, scouting regions, development plans, and promotion to the senior roster. Youth players should have age-appropriate development and eligibility handling.
+
+## 18.7 International club goals
+
+Provide board objectives appropriate to a club's stature:
+
+- Avoid relegation.
+- Finish in the top half.
+- Qualify for playoffs.
+- Reach domestic cup rounds.
+- Qualify for continental competition.
+- Develop academy players.
+- Maintain financial stability.
+- Win domestic title.
+- Reach continental knockout stages.
+
+---
+
+# 19. GLOBAL PLAYER MOVEMENT & MULTI-LEAGUE ROSTER ECOSYSTEM
+
+Manager Mode must operate on the shared global player market established in Part 3.
+
+## 19.1 One player, one identity
+
+A player must maintain a canonical identity across high school, college, international clubs, NBA, national-team appearances, and historical data. Transfers must create time-bounded team memberships, not duplicate the player.
+
+## 19.2 Global transactions
+
+Players may move through supported pathways:
+
+- High school to college.
+- High school to academy.
+- High school to eligible professional route.
+- College to NBA.
+- College to overseas professional club.
+- Overseas club to NBA.
+- Overseas club to overseas club.
+- NBA to overseas club.
+- International academy to first team.
+- Reserve team to first team.
+
+Rules and eligibility must be respected or clearly labeled as sandbox exceptions.
+
+## 19.3 Global transfer market
+
+Create a search-driven player market that supports filters for:
+
+- League.
+- Country.
+- Club.
+- Position.
+- Age.
+- Overall.
+- Potential.
+- Contract status.
+- Nationality.
+- Transfer availability.
+- Salary/wage expectations.
+- Loan availability.
+
+## 19.4 AI global movement
+
+AI clubs and teams must recruit and transfer players based on finances, tactical fit, league prestige, player role, and competition. Avoid every elite overseas player automatically moving to the NBA or every promising player joining the richest club.
+
+---
+
+# 20. G LEAGUE, DEVELOPMENT AFFILIATES & TWO-WAY PATHWAYS
+
+For the NBA ecosystem, add a meaningful developmental affiliate system where the real or configured league structure supports it.
+
+Include:
+
+- Affiliate team identity.
+- Roster.
+- Schedule.
+- Standings.
+- Staff.
+- Player assignments.
+- Call-ups and returns.
+- Development plans.
+- Two-way players where applicable.
+- Affiliate coaching style.
+- Player performance reports.
+
+The NBA manager should be able to align the affiliate's tactics with the parent team. A prospect should not be sent down without considering role, minutes, development, and the rules of the selected season.
+
+Where a real affiliate relationship is verified, use it. Where not available, mark the affiliate as generated or custom.
+
+---
+
+# 21. INJURIES, FATIGUE, MEDICAL AVAILABILITY & LOAD MANAGEMENT
+
+Reuse the existing Part 2 injury and fatigue engine, but expose manager controls.
+
+## 21.1 Availability dashboard
+
+Show:
+
+- Available players.
+- Day-to-day players.
+- Injured players.
+- Suspended/ineligible players where applicable.
+- Fatigue levels.
+- Recent workload.
+- Expected return window when the simulation has one.
+- Rotation replacements.
+
+## 21.2 Workload management
+
+Allow:
+
+- Rest decisions.
+- Minute caps.
+- Practice intensity reduction.
+- Recovery sessions.
+- Rotation adjustments.
+- Veteran load management.
+
+The system should balance short-term performance and long-term availability without promising injury prevention.
+
+## 21.3 Medical staff reports
+
+Provide fictional in-game reports that summarize simulated injury severity and recovery estimates. Do not offer real medical advice or present fictional data as real diagnosis.
+
+## 21.4 Injury impact on roster
+
+An injury should trigger:
+
+- Depth-chart changes.
+- Rotation reallocation.
+- Potential signing or call-up recommendation.
+- Tactical changes.
+- Player workload adjustments.
+- News and player morale consequences when appropriate.
+
+---
+
+# 22. SEASON CALENDAR, LEAGUE OPERATIONS & SIMULATION CONTROL
+
+Create a comprehensive calendar for every manager save.
+
+## 22.1 Calendar events
+
+Track:
+
+- Training camp.
+- Preseason.
+- Regular-season games.
+- Cup games.
+- Rivalry games.
+- Scouting trips.
+- Draft declarations.
+- Combine and workouts.
+- Trade deadlines.
+- Contract deadlines.
+- Free agency.
+- Draft lottery.
+- Draft night.
+- Awards.
+- Playoffs.
+- Promotion/relegation decisions.
+- Offseason training.
+- Staff contract expiry.
+- Board reviews.
+- Facility milestones.
+
+## 22.2 Simulation speed options
+
+Support:
+
+- Simulate one game.
+- Simulate one day.
+- Simulate one week.
+- Simulate until next user game.
+- Simulate until next important event.
+- Simulate through the next deadline.
+- Simulate remaining regular season.
+- Simulate postseason.
+- Simulate full season.
+- Advance to offseason.
+
+## 22.3 User's team games
+
+When the user's team plays, offer:
+
+- Watch full simulation.
+- Watch key moments.
+- SimCast / live game center.
+- Fast simulation.
+- Instant result (when enabled).
+- Coach mode with tactical decisions.
+
+For games not involving the user's team, allow quick simulation or detailed viewing.
+
+## 22.4 League-wide simulation integrity
+
+When simulating a day/week/season, process all relevant games, player statistics, standings, player development, fatigue, injuries, transactions, awards races, and historical records. Never skip the user's team or silently omit games.
+
+## 22.5 Interruptions and notifications
+
+During long simulations, show progress and allow safe cancellation at a game/event boundary. Save the simulation state so that a browser refresh or interruption cannot corrupt the league.
+
+---
+
+# 23. LEAGUE-WIDE AI — EVERY OTHER TEAM MUST BE COMPETENT
+
+This is essential. The user's team should not be the only organization making sensible decisions.
+
+## 23.1 AI team-building philosophies
+
+Give every AI organization a distinct strategy:
+
+- Aggressive contender.
+- Patient rebuild.
+- Draft-focused rebuild.
+- Star acquisition.
+- Youth development.
+- Financially conservative.
+- Win-now veteran team.
+- Balanced long-term build.
+
+Strategies may change after results, ownership changes, or staff changes.
+
+## 23.2 AI roster evaluation
+
+AI teams should evaluate:
+
+- Current talent.
+- Position balance.
+- Age curve.
+- Contract timeline.
+- Player potential.
+- Tactical fit.
+- Chemistry.
+- Coaching preferences.
+- Injury history in the game's simulation model.
+- Draft capital.
+- Financial flexibility.
+- Ownership goals.
+
+## 23.3 AI trade behavior
+
+AI teams must initiate and respond to trades intelligently. They should understand timelines, positional needs, contract value, pick protections, and roster construction. Prevent nonsensical trades such as a strong contender repeatedly trading its best players for unrelated low-value assets.
+
+## 23.4 AI free agency
+
+Teams should identify targets, make offers, and compete for players. AI should respect roster limits, financial rules, and player preferences.
+
+## 23.5 AI draft decisions
+
+Teams should draft based on talent, upside, team needs, and board value. A team may draft best player available rather than always selecting the highest-rated player at a positional need.
+
+## 23.6 AI coaching decisions
+
+AI coaches should adjust lineups, minutes, matchups, and tactical systems based on personnel, performance, fatigue, and opponent tendencies.
+
+## 23.7 AI organizations evolve
+
+AI teams may:
+
+- Fire and hire coaches.
+- Change GMs.
+- Rebuild.
+- Trade veterans.
+- Extend stars.
+- Draft and develop players.
+- Change tactical identity.
+- Rebrand or relocate in sandbox mode.
+- Improve facilities.
+- Shift ownership expectations.
+
+## 23.8 Avoid repetitive league behavior
+
+Use personality, strategy weights, organizational history, and random variation to prevent every team from following identical decision logic.
+
+---
+
+# 24. DRAFT CLASSES, GENERATED PLAYERS & HISTORICAL UNIVERSE CONTINUITY
+
+Build a consistent future player pipeline for every simulated season.
+
+## 24.1 Prospect generation
+
+New fictional players should enter the ecosystem through appropriate pipelines:
+
+- High-school graduating classes.
+- Prep schools.
+- College recruiting.
+- International youth academies.
+- Overseas professional development.
+- Reserve teams.
+- Draft-eligible players.
+
+Generated players need unique identities, realistic attribute distributions, and plausible career paths.
+
+## 24.2 Class diversity
+
+Avoid every draft class containing multiple 90-overall prospects. Use realistic talent distributions. Most prospects should have development uncertainty, and some will fail to reach expected potential.
+
+## 24.3 Player personality and tendencies
+
+Generate distinct play styles and tendencies. Two players with similar overall ratings should not behave identically.
+
+## 24.4 Career continuity
+
+Keep the same player ID through all seasons and teams. Track development, awards, transactions, statistics, injuries, contracts, and career history.
+
+## 24.5 Retirements
+
+Players should retire based on age, ability, health/availability within the simulation, contract opportunities, role, and personal career arc. Do not retire every player at the same age.
+
+## 24.6 Post-retirement roles
+
+Some former players may become coaches, scouts, executives, broadcasters, or mentors in the generated world if the game supports staff career paths.
+
+---
+
+# 25. HISTORICAL FRANCHISES, ERAS & MULTI-SEASON SANDBOX
+
+Provide a broader historical management experience where reliable data is available.
+
+## 25.1 Historical season selection
+
+Allow selecting a supported historical season with:
+
+- Rosters.
+- Team identities.
+- Logos where available.
+- Schedule.
+- Standings.
+- Draft class.
+- Ruleset.
+- Competition structure.
+
+Do not imply that every historical season is fully supported unless the dataset is complete enough.
+
+## 25.2 Start in a past season and continue forward
+
+The user should be able to start in a historical year and allow the universe to evolve. Future seasons should be generated by simulation, not copied from real-world history.
+
+## 25.3 Historical roster sets
+
+Support official historical snapshots or user-imported rosters with clear source/date metadata. Preserve player identities and season context.
+
+## 25.4 Era rules
+
+Where feasible, configure:
+
+- Game length.
+- Three-point line rules.
+- Defensive rules.
+- Roster size.
+- Playoff format.
+- Draft structure.
+- Salary-cap era.
+- Competition format.
+
+A simplified era profile is acceptable when complete historical rule details are not available, but label it honestly.
+
+## 25.5 All-Time / Fantasy League
+
+Allow creating custom all-time rosters, legends teams, fantasy drafts, and mixed-era leagues using only data the game can support. Do not assume every historic player has a verified modern overall rating.
+
+---
+
+# 26. FANTASY DRAFT, CUSTOM ROSTERS & SANDBOX TOOLS
+
+These are beloved replayability features and should receive first-class support.
+
+## 26.1 Fantasy draft setup
+
+Configure:
+
+- Snake or linear order.
+- Number of rounds.
+- Draft pool.
+- Salary inclusion or no salary.
+- Auto-pick.
+- Draft clock.
+- Team count.
+- Position requirements.
+- Protection rules.
+
+## 26.2 Fantasy draft execution
+
+Provide a live draft room with:
+
+- Draft board.
+- Current pick.
+- Picks remaining.
+- Best available players.
+- Position needs.
+- Team roster composition.
+- Trade-pick option where supported.
+- AI pick explanations.
+
+## 26.3 Custom roster editor
+
+Allow editing:
+
+- Player attributes.
+- Overall calculation inputs.
+- Potential.
+- Position.
+- Height and weight.
+- Tendencies.
+- Badges.
+- Contract data for the alternate simulation.
+- Team assignment.
+- Jersey number.
+
+Preserve real-world source snapshots separately. User edits should affect the current custom save, not overwrite the base dataset.
+
+## 26.4 Custom team editor
+
+Create, duplicate, relocate, rebrand, or remove custom teams in a sandbox universe. Support team logo upload, color palette, abbreviation, home city, arena, and league placement.
+
+## 26.5 Roster and league import/export
+
+Support structured JSON import/export with schema versioning, validation, and an error report. Reject invalid player IDs, duplicate teams, impossible roster structures, and malformed ratings. Never silently partially import a broken file.
+
+## 26.6 Scenario editor
+
+Allow creating shareable scenarios containing:
+
+- League setup.
+- Team rosters.
+- Salaries/contracts.
+- Draft assets.
+- Standings.
+- Player ages and development.
+- Staff.
+- Rules.
+- Starting date.
+
+---
+
+# 27. AWARDS, TEAM HONORS & FRANCHISE LEGACY
+
+The manager should be judged by more than a single championship.
+
+## 27.1 Team achievements
+
+Track:
+
+- Division titles.
+- Conference titles.
+- League championships.
+- Cup championships.
+- Playoff appearances.
+- Finals appearances.
+- Winning seasons.
+- Rebuild milestones.
+- Best regular-season record.
+- Longest winning streak.
+- Franchise records.
+- Player development success.
+- Draft success.
+- International competition achievements.
+
+## 27.2 Front-office awards
+
+Where appropriate, include:
+
+- Executive of the Year.
+- Coach of the Year.
+- Best Draft Class.
+- Best Offseason.
+- Best Rebuild.
+- Best Player Development Program.
+- Best International Recruitment.
+
+These awards should be based on outcomes and transparent criteria, not random assignment.
+
+## 27.3 Franchise Hall of Fame
+
+Track the organization's greatest players, coaches, executives, and teams. Display career statistics, awards, championships, retired numbers, and defining seasons.
+
+## 27.4 Retired jerseys and ring of honor
+
+Allow teams to retire jersey numbers or honor former players based on configurable achievement thresholds. Prevent accidental duplicate retired numbers unless explicitly allowed in custom mode.
+
+## 27.5 Manager legacy
+
+Evaluate:
+
+- Championships.
+- Win percentage.
+- Playoff consistency.
+- Rebuild quality.
+- Draft results.
+- Player development.
+- Financial management.
+- Organizational stability.
+- Fan sentiment.
+- Long-term sustainability.
+
+A manager who builds a perennial contender should receive recognition even without winning every championship.
+
+---
+
+# 28. ADVANCED STATISTICS, FRONT-OFFICE ANALYTICS & DECISION SUPPORT
+
+Add an analytics department that can help the user make better basketball decisions.
+
+## 28.1 Team analytics
+
+Display:
+
+- Offensive rating.
+- Defensive rating.
+- Net rating.
+- Pace.
+- Effective field goal percentage.
+- True shooting percentage.
+- Turnover percentage.
+- Offensive rebound percentage.
+- Free-throw rate.
+- Shot distribution.
+- Points per possession.
+- Transition efficiency.
+- Half-court efficiency.
+- Clutch performance.
+- Lineup net rating.
+
+## 28.2 Player analytics
+
+Display:
+
+- Usage.
+- True shooting.
+- Effective field goal.
+- Assist rate.
+- Turnover rate.
+- Rebound rates.
+- Steal and block rates.
+- On/off impact.
+- Plus/minus.
+- Role-adjusted production.
+- Shot profile.
+- Defensive matchup results where modeled.
+
+Do not imply advanced metrics are official if they are calculated approximations.
+
+## 28.3 Lineup analytics
+
+Compare five-player lineups by:
+
+- Minutes.
+- Offensive rating.
+- Defensive rating.
+- Net rating.
+- Pace.
+- Rebounding.
+- Shooting.
+- Turnovers.
+- Matchup usage.
+
+Require a sample-size warning for small samples.
+
+## 28.4 Trade and contract analytics
+
+Show:
+
+- Projected team impact.
+- Role overlap.
+- Future payroll.
+- Cap space.
+- Age curve.
+- Draft capital cost.
+- Risk profile.
+- Opportunity cost.
+
+Use clear assumptions and do not present projections as guaranteed outcomes.
+
+## 28.5 Draft analytics
+
+Compare prospect value, expected role, current team fit, age, potential range, and uncertainty. Allow custom draft models but keep the default understandable.
+
+## 28.6 Scouting analytics
+
+Create a scout dashboard showing accuracy history, hit rate by position, region, player type, and years of experience. This should help users learn which scouts are reliable.
+
+---
+
+# 29. MANAGER MODE USER INTERFACE & PRESENTATION
+
+The mode should look like a premium sports management game—not a generic admin dashboard.
+
+## 29.1 Visual direction
+
+Use a professional basketball front-office visual identity:
+
+- Dark charcoal or black foundation.
+- Team-specific accent colors.
+- Strong typography and clear hierarchy.
+- Genuine team logos and player portraits.
+- Broadcast-inspired game presentation.
+- Dense but readable roster tables.
+- Clear financial visualizations.
+- Tactical court diagrams.
+- Draft-room presentation.
+- Franchise history timelines.
+
+Avoid overusing cards, gradients, glassmorphism, decorative empty charts, and oversized empty space. Keep the interface data-rich but organized.
+
+## 29.2 Main navigation
+
+Add a manager-specific navigation structure:
+
+1. Front Office.
+2. Roster.
+3. Lineups.
+4. Coaching.
+5. Tactics.
+6. Schedule.
+7. Standings.
+8. Transactions.
+9. Trade Center.
+10. Scouting.
+11. Draft.
+12. Free Agency.
+13. Staff.
+14. Finances.
+15. Facilities.
+16. Recruiting (college).
+17. International Market.
+18. Analytics.
+19. News.
+20. History.
+21. League Office / Settings.
+
+Hide irrelevant tabs based on mode, but never remove access to a supported system simply because the user starts in a different career stage.
+
+## 29.3 Important screen designs
+
+Build functional screens for:
+
+- Mode selection.
+- Scenario selection.
+- Team selection.
+- Manager role selection.
+- Organization dashboard.
+- Roster management.
+- Player profile from manager view.
+- Depth chart editor.
+- Rotation editor.
+- Coaching staff.
+- Front office staff.
+- Tactics and playbook.
+- Training camp.
+- Practice planner.
+- Game-day hub.
+- Live simulated game.
+- Postgame report.
+- Trade center.
+- Trade builder.
+- Trade block.
+- Contract center.
+- Salary cap.
+- Free-agent market.
+- Draft room.
+- Scouting board.
+- Prospect profile.
+- Draft class editor.
+- Recruiting hub.
+- Transfer portal.
+- Club transfer market.
+- Finance dashboard.
+- Ticket pricing.
+- Sponsor center.
+- Facilities.
+- Expansion creator.
+- Relocation flow.
+- Rebrand editor.
+- Fan sentiment.
+- Media / press conference.
+- Team history.
+- Manager history.
+- League history.
+- Settings and data integrity.
+
+## 29.4 Search everywhere
+
+Add a global search palette. Search teams, players, coaches, prospects, contracts, transactions, draft picks, leagues, competitions, and historical seasons. Search results must use canonical entity IDs and open the correct profile.
+
+## 29.5 Contextual actions
+
+Right-click or open a contextual menu on players, teams, games, picks, and staff to access relevant actions. Make keyboard navigation and responsive layouts work.
+
+---
+
+# 30. CAREER STORYLINES & EMERGENT MANAGEMENT DRAMA
+
+Create stories from actual simulation events rather than scripted repetition.
+
+Examples:
+
+- A young player requests a larger role after strong performances.
+- A veteran becomes unhappy with a reduced role.
+- A coach asks for a player matching their tactical system.
+- An owner pushes for a playoff appearance.
+- A scout strongly recommends a prospect that another scout dislikes.
+- A star player is approaching free agency.
+- A rebuilding team receives offers for its veteran players.
+- A contender struggles with chemistry after a major trade.
+- A draft pick outperforms expectations.
+- A top prospect falls in the draft.
+- A coach becomes a candidate for another job.
+- A former player becomes a respected assistant coach.
+- A small-market team develops a loyal fanbase.
+- A club faces financial stress after relegation.
+- An academy graduate earns a first-team role.
+
+Storylines should be stateful and have consequences. Avoid generating the same generic rumor every week.
+
+## 30.1 Storyline memory
+
+Track each storyline's origin, characters, current status, choices, and outcome. Close or evolve storylines when their underlying situation changes.
+
+## 30.2 Manager decision moments
+
+Present important choices with:
+
+- Context.
+- Available options.
+- Likely consequences.
+- Uncertain outcomes.
+- Deadline.
+- A record of the final decision.
+
+Do not show false certainty. A suggested choice can backfire.
+
+---
+
+# 31. MODDING, CUSTOM LEAGUES & COMMUNITY CONTENT
+
+Franchise Mode should be highly moddable.
+
+## 31.1 Mod support
+
+Support importable content for:
+
+- Rosters.
+- Draft classes.
+- Players.
+- Teams.
+- Logos and uniforms.
+- Arenas.
+- Leagues.
+- Conferences and divisions.
+- Competition formats.
+- Awards.
+- Rulesets.
+- Historical seasons.
+- Tactics/playbooks.
+- Scenarios.
+
+## 31.2 Mod format
+
+Use documented JSON-based schemas or a versioned package format that can contain a manifest and data assets. Choose a safe, browser-compatible format. Validate all imported content before applying it.
+
+Every mod should declare:
+
+- Mod ID.
+- Name.
+- Version.
+- Author field.
+- Description.
+- Required game-data version.
+- Dependencies.
+- Files/assets included.
+- Compatibility.
+
+## 31.3 Mod manager
+
+Create a UI to:
+
+- Import a mod.
+- Preview its contents.
+- Enable/disable it.
+- Reorder compatible mods where load order matters.
+- View conflicts.
+- Export a custom roster or league.
+- Restore defaults.
+
+## 31.4 Safe mod application
+
+Never overwrite a user's base data silently. Apply mods as layers with a conflict report and support returning to the previous state. Protect save compatibility.
+
+---
+
+# 32. SAVE SYSTEM, MULTIPLE MANAGER CAREERS & LONG-TERM RELIABILITY
+
+Manager Mode creates substantially more state than an individual player career. Saving must be robust.
+
+## 32.1 Multiple saves
+
+Support separate manager careers with:
+
+- Save name.
+- Mode.
+- League.
+- Team.
+- Starting scenario.
+- Current season/date.
+- Last saved time.
+- Game version.
+- Mod list.
+
+## 32.2 Save contents
+
+Save:
+
+- User role and responsibilities.
+- Team identity changes.
+- Current roster and roster history.
+- Player identities and team memberships.
+- Contracts and payroll.
+- Draft picks and protections.
+- Transactions.
+- Free-agent offers.
+- Staff and contracts.
+- Tactics and playbooks.
+- Rotations and depth charts.
+- Training plans.
+- Injuries and fatigue.
+- Morale and chemistry.
+- League schedule and results.
+- Standings and playoffs.
+- Draft classes and draft history.
+- Awards and records.
+- Finances and facilities.
+- Owner goals.
+- Fan sentiment.
+- News and storylines.
+- Historical timeline.
+- Custom teams and league settings.
+- Mod dependencies and data versions.
+
+## 32.3 Versioned migrations
+
+Every save should contain a schema version. Create migration steps when new features are added. Never assume an old save has newly introduced fields.
+
+## 32.4 Recovery and backup
+
+- Autosave after major transactions and milestones.
+- Keep rolling backups.
+- Validate before replacing the last known-good save.
+- Support manual export/import.
+- Provide a recovery path for partially corrupted data.
+- Show clear errors when a mod or dataset is missing.
+
+## 32.5 Deterministic results
+
+Use a seeded random-number system per manager save and game where possible. This supports replayable tests, debugging, and consistent game results after refresh. Allow user-configured random seed for sandbox starts.
+
+---
+
+# 33. PERFORMANCE & ENGINEERING REQUIREMENTS
+
+The global basketball universe may contain thousands of players, many leagues, decades of history, and large transaction logs.
+
+Requirements:
+
+- Keep simulation logic separate from presentation.
+- Use the existing centralized game engine.
+- Use efficient selectors and derived-state caching.
+- Virtualize large player and transaction tables.
+- Lazy-load large profile sections and imagery.
+- Store long career histories efficiently.
+- Avoid re-rendering the whole application after one transaction.
+- Run long simulations in cancellable chunks or a worker where supported by the existing architecture.
+- Persist progress between chunks.
+- Keep browser memory usage under control.
+- Use indexed queries for players, teams, contracts, and transactions.
+- Avoid repeated recalculation of league-wide statistics.
+- Use schema validation on all imported data.
+- Provide graceful handling for missing logos, portraits, and source links.
+- Maintain a clear error log for the current save.
+
+Do not introduce a mandatory backend just to support basic Franchise Mode unless the existing project already requires one. The browser build must remain the primary playable environment.
+
+---
+
+# 34. DATA SOURCING, LEGAL HONESTY & RULESET ACCURACY
+
+## 34.1 Use existing data first
+
+Reuse the project’s verified NBA, NCAA, high-school, and overseas team/roster datasets. Do not re-download or duplicate data unnecessarily.
+
+## 34.2 Verify season-specific rules
+
+Research current and historical rules where manager logic depends on them:
+
+- NBA salary cap and CBA rules.
+- NBA roster and two-way rules.
+- NBA draft and draft eligibility.
+- NCAA roster and eligibility rules.
+- College scholarship and NIL framework.
+- International league registration rules.
+- International transfer windows and foreign-player rules.
+- Competition formats and promotion/relegation.
+
+## 34.3 Honest approximations
+
+If exact data is unavailable, implement a clearly labeled game approximation. Provide a setting for simplified rules where necessary. Never label approximate rules as official.
+
+## 34.4 Data source provenance
+
+Preserve source URL, source name, season, retrieval date, and confidence/status for source-backed facts. For user-created alternate universes, keep the original data source metadata separate from simulation changes.
+
+---
+
+# 35. DEVELOPMENT PLAN — DO NOT RUSH THIS
+
+This is a major addition. Build and validate it in milestones. Do not attempt every screen at once. Do not produce an attractive dashboard while leaving the management systems fake.
+
+## Phase 0 — Existing project audit and integration plan
+
+Tasks:
+
+1. Inspect the complete repository.
+2. Map the existing data models and simulation engine.
+3. Identify what Part 1, Part 2, and Part 3 already implemented.
+4. Identify existing roster editors, global player IDs, league data, staff, contracts, tactics, and save services.
+5. Create a dependency map for Manager Mode.
+6. Identify missing rules data and missing verified fields.
+7. Create a regression test baseline.
+8. Produce a concrete implementation checklist.
+
+Deliverables:
+
+- Architecture audit.
+- Reuse map.
+- New module plan.
+- Data gap report.
+- Regression baseline.
+
+Do not make major code changes until this audit is complete.
+
+## Phase 1 — Manager Mode foundation
+
+Build:
+
+- Manager Mode entry point.
+- Mode and role selection.
+- Scenario selection.
+- Team selection.
+- Manager save creation.
+- Front-office dashboard.
+- Manager inbox.
+- Organization identity.
+- Manager-specific navigation.
+
+Acceptance:
+
+A user can start an NBA, NCAA, or international manager save and reach a real organization dashboard populated with existing project data.
+
+## Phase 2 — Roster and depth-chart operations
+
+Build:
+
+- Roster browser.
+- Player profiles in manager context.
+- Roster limits.
+- Active/inactive status.
+- Depth chart editor.
+- Roles and promises.
+- Roster needs report.
+- Player value models.
+
+Acceptance:
+
+Roster edits persist, affect team lineups, and change simulation outcomes.
+
+## Phase 3 — Coaching and tactical management
+
+Build:
+
+- Head coach and staff profiles.
+- Tactics editor.
+- Offensive and defensive systems.
+- Matchup planning.
+- Playbook templates.
+- Situational coaching.
+- In-game manager controls.
+- Coaching impact report.
+
+Acceptance:
+
+User-selected tactics measurably and consistently influence simulation behavior.
+
+## Phase 4 — Training and staff operations
+
+Build:
+
+- Staff hiring.
+- Scout assignments.
+- Player development plans.
+- Training camp.
+- Practice planner.
+- Chemistry sessions.
+- Staff contracts and career movement.
+
+Acceptance:
+
+Staff quality and training plans influence player/team development using testable rules.
+
+## Phase 5 — NBA contracts and trade market
+
+Build:
+
+- Contract center.
+- Cap/payroll model.
+- Contract negotiations.
+- Extensions.
+- Waivers and releases.
+- Trade finder.
+- Trade machine.
+- Trade negotiation.
+- Draft-pick protections.
+- Trade deadline.
+
+Acceptance:
+
+Legal/allowed transactions validate, rejected transactions explain why, accepted transactions update rosters, contracts, assets, and history correctly.
+
+## Phase 6 — Scouting, draft and free agency
+
+Build:
+
+- Draft class pipeline.
+- Prospect generation/import.
+- Scouting assignments.
+- Scouting board.
+- Workouts/interviews.
+- Draft lottery and draft room.
+- Free-agent market.
+- Contract offers and signing tracker.
+
+Acceptance:
+
+The user can complete a full offseason with an autonomous AI draft and free-agency market.
+
+## Phase 7 — Ownership, finances and facilities
+
+Build:
+
+- Team financial dashboard.
+- Ticket pricing.
+- Attendance simulation.
+- Sponsorships.
+- Merchandise.
+- Facilities.
+- Arena projects.
+- Owner goals and satisfaction.
+
+Acceptance:
+
+Financial choices create visible, balanced consequences across a season.
+
+## Phase 8 — College Program Manager
+
+Build:
+
+- Program dashboard.
+- Recruiting staff.
+- High-school/transfer prospect boards.
+- Recruiting actions.
+- Roster and eligibility planning.
+- NIL resource management with season-aware rule labeling.
+- Program prestige.
+- Athletic director/board expectations.
+
+Acceptance:
+
+The user can manage recruiting and roster turnover through a full college cycle without using NBA contract assumptions.
+
+## Phase 9 — International Club Manager
+
+Build:
+
+- Club operations.
+- League-specific rules profiles.
+- Wage/transfer budgets.
+- Transfer market.
+- Continental qualification.
+- Promotion/relegation where appropriate.
+- Youth academy and reserve-team pathways.
+
+Acceptance:
+
+At least one complete supported international league can be managed end-to-end, with additional league profiles added through validated data.
+
+## Phase 10 — Expansion, relocation and custom league tools
+
+Build:
+
+- Expansion team creator.
+- Expansion draft.
+- Relocation flow.
+- Rebranding.
+- Arena editor.
+- Conference/division realignment.
+- Custom league builder.
+- Fantasy draft.
+- Historical/custom scenario starts.
+
+Acceptance:
+
+Custom teams and custom leagues persist without corrupting original real-world datasets.
+
+## Phase 11 — Global AI and living league
+
+Build:
+
+- AI team philosophies.
+- AI trade and signing decisions.
+- AI drafting.
+- AI player development.
+- AI coaching changes.
+- AI rebuild/contender cycles.
+- League-wide storylines.
+- Retirements and staff career paths.
+
+Acceptance:
+
+Simulating multiple seasons produces varied but plausible league history without the user manually controlling every organization.
+
+## Phase 12 — Analytics, immersion and interface polish
+
+Build:
+
+- Front-office analytics.
+- Fan sentiment.
+- Media and press conferences.
+- Franchise timeline.
+- Hall of Fame and retired jerseys.
+- Global search.
+- Dashboard customization.
+- Visual polish and accessibility.
+
+Acceptance:
+
+The mode feels coherent, information-rich, and understandable, with every important choice connected to a real system.
+
+## Phase 13 — Long-run validation and regression
+
+Run multi-season simulations and audit the economy, roster movement, player development, and competition integrity. Fix systemic issues before declaring completion.
+
+---
+
+# 36. TESTING & ACCEPTANCE — PROVE THE MODE WORKS
+
+Do not rely on a visual demonstration. Validate actual simulation and state transitions.
+
+## 36.1 Core manager-mode tests
+
+- Manager career can be created, saved, loaded, renamed, duplicated/exported where supported, and deleted.
+- Multiple manager saves remain isolated.
+- User can switch between supported responsibilities.
+- Existing MyPLAYER saves still load.
+- Manager Mode uses canonical player/team IDs.
+
+## 36.2 Roster tests
+
+- No duplicate player IDs on a roster.
+- A player cannot occupy two teams simultaneously unless a supported loan/assignment rule explicitly permits it.
+- Roster limits are respected in strict mode.
+- Depth charts update after transactions.
+- Injured/inactive players are handled properly.
+- Players retain career statistics after moving teams.
+
+## 36.3 Contract and transaction tests
+
+- Salary totals reconcile.
+- Contract years and options advance correctly.
+- Expired contracts create correct free-agent status.
+- Waived players remain in the global player database.
+- Trades update every team and player membership.
+- Draft-pick ownership/protections remain valid.
+- AI teams do not exceed roster or financial limits in strict mode.
+
+## 36.4 Basketball tactic tests
+
+- Offensive style changes shot distribution and action frequency.
+- Defensive scheme affects opponent shot quality and turnovers.
+- Defensive assignments influence relevant matchups.
+- Rotation changes player minutes.
+- Coach and assistant attributes influence relevant systems.
+- No single tactic dominates all matchups.
+
+## 36.5 Draft and free agency tests
+
+- Draft order and picks are unique.
+- A player can be drafted only once in a draft.
+- Teams make plausible selections.
+- Free agents sign with only one team.
+- Contract offers update payroll and roster status correctly.
+- Imported draft classes pass validation.
+
+## 36.6 College Manager tests
+
+- Recruiting interests and commitments update correctly.
+- Roster limits/eligibility are consistent with the chosen ruleset.
+- Transfer actions preserve player identity.
+- NIL/collective information is labeled correctly.
+- College schedules and postseason qualification remain valid.
+
+## 36.7 International Manager tests
+
+- League-specific roster rules are applied only to the relevant competitions.
+- Transfer windows are respected when implemented.
+- Promotion/relegation changes the correct teams.
+- Domestic and continental schedules do not duplicate or lose fixtures.
+- Club finances remain isolated by club and season.
+
+## 36.8 Financial tests
+
+- Revenue and expense categories reconcile with the dashboard.
+- Ticket pricing affects attendance.
+- Attendance never exceeds venue capacity.
+- Facility projects have correct costs and completion dates.
+- Owner objectives update only from actual results.
+
+## 36.9 Long-run simulation tests
+
+Run at minimum:
+
+- Five full NBA seasons with AI-controlled teams.
+- Five full college seasons including recruiting and transfers.
+- Five full seasons in one supported international league.
+- One full NBA offseason, including draft and free agency.
+- One expansion draft scenario.
+- One fantasy draft scenario.
+- One historical-start scenario continuing into generated seasons.
+
+Inspect:
+
+- Player age and development.
+- Retirements.
+- Roster turnover.
+- Contract expiration.
+- Salary inflation/financial balance.
+- Trade frequency and trade quality.
+- Draft class quality.
+- Competitive balance.
+- Tanking and rebuilding behavior.
+- Award distribution.
+- Championship variety.
+- Team identity persistence.
+- Data duplication.
+- Save size and performance.
+
+## 36.10 Balance tests
+
+Ensure:
+
+- The richest team cannot automatically sign every star.
+- Every rebuilding team does not stay bad forever.
+- Every contender does not collapse immediately.
+- Draft picks have uncertain value.
+- Young players do not all become stars.
+- Veterans do not all retire at the same age.
+- Coaches are not fired after every losing streak.
+- Players do not demand trades after every benching.
+- AI trades are not consistently exploitable.
+- Financial systems do not create runaway inflation.
+
+## 36.11 Regression tests
+
+After adding Manager Mode, run the existing test suites for MyPLAYER, NCAA, NBA, high-school, international leagues, saves, data imports, and simulation integrity.
+
+---
+
+# 37. REQUIRED MANAGER MODE SCREENS
+
+All of the following should become functional sections as the relevant mode supports them:
+
+1. Manager Mode main menu.
+2. Mode selection.
+3. Manager role selection.
+4. Scenario selection.
+5. Team/club/school selection.
+6. Front-office dashboard.
+7. Manager inbox.
+8. Organization profile.
+9. Franchise history.
+10. Roster browser.
+11. Player manager profile.
+12. Contract profile.
+13. Roster needs report.
+14. Depth chart editor.
+15. Rotation editor.
+16. Lineup comparison.
+17. Coaching staff.
+18. Front-office staff.
+19. Staff hiring market.
+20. Staff contract center.
+21. Offensive tactics.
+22. Defensive tactics.
+23. Matchup planning.
+24. Playbook editor.
+25. Situational strategy editor.
+26. Training camp.
+27. Practice planner.
+28. Player development plans.
+29. Team chemistry center.
+30. Injury and availability center.
+31. Team schedule.
+32. Calendar.
+33. Standings.
+34. Live game manager center.
+35. Postgame coaching report.
+36. Trade center.
+37. Trade finder.
+38. Trade builder.
+39. Trade block.
+40. Transaction history.
+41. Draft board.
+42. Prospect profile.
+43. Scouting assignment center.
+44. Scout report.
+45. Draft combine/workouts.
+46. Draft lottery.
+47. Draft room.
+48. Draft class editor.
+49. Free-agent market.
+50. Contract offer screen.
+51. Salary-cap dashboard.
+52. Payroll forecast.
+53. Waiver/release center.
+54. College recruiting dashboard.
+55. Transfer portal manager.
+56. College roster/eligibility planner.
+57. NIL/resource strategy screen.
+58. International transfer market.
+59. Club registration manager.
+60. Youth academy manager.
+61. Affiliate/development team manager.
+62. Team finance dashboard.
+63. Ticket pricing.
+64. Attendance dashboard.
+65. Sponsorship center.
+66. Merchandise dashboard.
+67. Facilities manager.
+68. Arena project manager.
+69. Owner/board objectives.
+70. Fan sentiment dashboard.
+71. Media and press conference.
+72. Expansion team creator.
+73. Expansion draft.
+74. Relocation manager.
+75. Rebrand editor.
+76. Custom arena editor.
+77. Conference/league realignment.
+78. Custom league builder.
+79. Fantasy draft room.
+80. Historical scenario selector.
+81. Analytics center.
+82. League leaders.
+83. Awards and honors.
+84. Franchise Hall of Fame.
+85. Retired jersey manager.
+86. Manager legacy profile.
+87. League news.
+88. League history.
+89. Mod manager.
+90. Data integrity / source status.
+91. Manager settings.
+92. Save management.
+
+Do not create all 92 as empty navigation tabs. Implement a coherent subset per mode, then expand according to the phased plan. Every visible section must have real behavior and useful data.
+
+---
+
+# 38. STRICT DESIGN & GAMEPLAY PRINCIPLES
+
+1. **Roster construction must matter.** A team needs a coherent roster, not just the highest overall players.
+2. **Coaching must matter.** A talented roster can underperform if tactics, rotations, and staff are poor.
+3. **Player development must matter.** Young players should improve through opportunity, training, staff, and work habits, but outcomes should vary.
+4. **Contracts must matter.** A great player on an unmanageable contract can limit roster flexibility.
+5. **Drafting must matter.** The draft should be a long-term talent pipeline with uncertainty.
+6. **Scouting must matter.** Good scouts reduce uncertainty, but no scout should be perfect.
+7. **Trades must matter.** AI teams need believable motivations and should reject bad offers.
+8. **Finances must matter.** Spending should create trade-offs, not just a decorative balance number.
+9. **Fans must matter.** Team performance, star players, identity, pricing, and management decisions should influence sentiment.
+10. **League AI must matter.** Every other team must build, compete, rebuild, and evolve.
+11. **Competition identity must remain distinct.** NBA, NCAA, and international club management should not share inappropriate rules.
+12. **History must matter.** Every season should add to the story of the organization and league.
+13. **The user must have freedom.** Offer realistic rules and sandbox controls without forcing one play style.
+14. **The game must explain itself.** Important decisions need understandable previews and consequences.
+15. **No fake depth.** A system is not complete merely because it has a screen, chart, or button.
+
+---
+
+# 39. FINAL DEFINITION OF DONE
+
+Franchise / Manager Mode is not complete until the user can:
+
+1. Start a manager career in the NBA, NCAA, or a supported international club environment.
+2. Select a real or custom team using the existing database.
+3. Choose GM, coach, owner, athletic director, sporting director, or full-control responsibilities as appropriate.
+4. Inspect and manage the complete roster.
+5. Build a depth chart and rotation.
+6. Hire and manage coaches, scouts, and front-office staff.
+7. Configure offensive and defensive systems that affect the match engine.
+8. Plan training and player development.
+9. Negotiate contracts or college roster opportunities using the correct ruleset.
+10. Make and evaluate trades/transfers.
+11. Scout prospects and build a draft/recruiting board.
+12. Complete a draft and/or recruiting cycle.
+13. Manage free agency and offseason roster changes.
+14. Run a full regular season with league-wide AI simulation.
+15. Coach or watch team games through the existing simulated-game system.
+16. Track standings, statistics, awards, and records.
+17. Manage finances, facilities, and organizational expectations where supported.
+18. Experience meaningful fan, media, staff, and player reactions.
+19. Build a team across multiple seasons.
+20. Preserve all relevant career and franchise history.
+21. Create expansion teams, custom leagues, fantasy drafts, and alternate universes in sandbox mode.
+22. Save, reload, export, and continue the manager career without corruption.
+
+A complete NBA manager career should support a multi-season loop:
+
+**Evaluate roster → set goals → manage staff → train players → scout talent → play/simulate games → adjust tactics → negotiate trades/contracts → compete for playoffs → manage offseason → draft → sign free agents → develop the next roster → repeat.**
+
+A complete college program manager career should support:
+
+**Evaluate roster → hire staff → scout recruits → manage recruiting and transfers → develop players → schedule games → compete in conference play → qualify for postseason → recruit the next class → repeat.**
+
+A complete international club manager career should support:
+
+**Set club strategy → manage budget → recruit and transfer players → develop academy talent → configure tactics → compete domestically and continentally → manage promotion/relegation or qualification → rebuild the squad → repeat.**
+
+---
+
+# 40. FINAL INSTRUCTIONS TO THE DEVELOPMENT AGENT
+
+This is a major expansion to an existing basketball simulator. Do not treat it as a request to create a separate prototype, a disconnected dashboard, or a new codebase.
+
+Start by auditing the working project. Reuse the canonical players, teams, competitions, schedules, rosters, tactics, simulation engine, and save infrastructure. Write an implementation map. Then execute the phases in order, testing each layer before adding the next.
+
+Do not sacrifice the depth of the requested mode for a superficial early visual result. A polished trade screen is worthless if trades do not update the roster. A salary-cap chart is worthless if the underlying contract math is inconsistent. A draft room is worthless if the league does not generate a real draft class. A coaching screen is worthless if tactics do not affect game simulation.
+
+The user should be able to choose between realistic management and a powerful sandbox. Both should be supported by the same reliable underlying systems.
+
+Make the AI organizations behave like basketball organizations with different philosophies, budgets, timelines, risk tolerance, and needs. Let unexpected stories emerge from the simulation, but keep those stories grounded in actual events.
+
+The ultimate goal is to create a basketball universe where the user can either become a player in MyPLAYER mode or become the person building the teams, managing the league, developing talent, and shaping basketball history in Franchise / Manager Mode.
+
+**Do not just add a franchise menu. Build the front office, basketball operations, business operations, and evolving league ecosystem behind it.**

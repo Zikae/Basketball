@@ -341,3 +341,260 @@ test('Part 2: Career Life loop (weekly prep, coach talk, teammate chemistry, NIL
   assert.ok(parsedPkg.pkg && !parsedPkg.error, 'Exported custom package must pass schema validation');
 });
 
+test('Part 3: U.S. High School dataset integrity (all 50 states + DC, unique IDs, honest verified vs simulation provenance)', async () => {
+  const { US_STATE_ASSOCIATIONS } = await import('../../src/data/highSchool/stateAssociations');
+  const { buildInitialHighSchoolTeams } = await import('../../src/data/highSchool/schools');
+  const { buildInitialHighSchoolPlayers, VERIFIED_HIGH_SCHOOL_PLAYERS } = await import(
+    '../../src/data/highSchool/rosters'
+  );
+  const { computeGlobalCoverageSummary } = await import('../../src/data/globalDataValidation');
+
+  assert.equal(US_STATE_ASSOCIATIONS.length, 51, 'Must cover all 50 U.S. states + Washington, D.C.');
+  const hsTeams = buildInitialHighSchoolTeams();
+  const teamList = Object.values(hsTeams);
+  assert.ok(teamList.length >= 55, `Expected 55+ real HS programs, got ${teamList.length}`);
+
+  const summary = computeGlobalCoverageSummary(null);
+  assert.equal(summary.statesCoveredCount, 51, 'Every state + D.C. must have at least one real program');
+  assert.equal(summary.duplicateIdsFound.length, 0, 'Global entity IDs must have zero duplicates');
+
+  const hsPlayers = buildInitialHighSchoolPlayers(hsTeams);
+  const verified = Object.values(hsPlayers).filter((p) => p.dataProvenance === 'verified_real');
+  const simDepth = Object.values(hsPlayers).filter((p) => p.dataProvenance !== 'verified_real');
+  assert.equal(verified.length, VERIFIED_HIGH_SCHOOL_PLAYERS.length);
+  assert.ok(verified.length >= 40, 'Must include 40+ verified 2025-26 varsity athletes');
+  assert.ok(simDepth.length > 0, 'Must include clearly labeled GENERATED_SIMULATION bench depth');
+  for (const vp of verified) {
+    assert.equal(vp.ratingContext, 'HS_SIM_OVR', 'HS players must use HS_SIM_OVR, never NBA 2K ratings');
+    assert.equal(vp.nba2kMeta, undefined, 'HS players must never carry fabricated NBA 2K metadata');
+  }
+});
+
+test('Part 3: International dataset integrity (20 EuroLeague clubs, 26 countries, canonical multi-comp clubs, FIBA provenance)', async () => {
+  const { INTERNATIONAL_COUNTRIES, INTERNATIONAL_LEAGUES } = await import(
+    '../../src/data/international/countriesAndLeagues'
+  );
+  const { buildInitialInternationalClubs } = await import('../../src/data/international/clubs');
+  const { buildInitialInternationalPlayers, VERIFIED_INTL_PLAYERS } = await import(
+    '../../src/data/international/rosters'
+  );
+
+  assert.ok(INTERNATIONAL_COUNTRIES.length >= 24, 'Expected 24+ countries');
+  assert.ok(INTERNATIONAL_LEAGUES.length >= 20, 'Expected 20+ real global competitions');
+
+  const clubs = buildInitialInternationalClubs();
+  const clubList = Object.values(clubs);
+  assert.ok(clubList.length >= 55, `Expected 55+ international clubs, got ${clubList.length}`);
+
+  const euroLeagueClubs = clubList.filter((c) => c.continentalLeagueIds.includes('euroleague'));
+  assert.equal(euroLeagueClubs.length, 20, '2025-26 EuroLeague must have all 20 real clubs');
+
+  // Verify Real Madrid is a single canonical entity competing in both ACB and EuroLeague
+  const realMadrid = clubs.club_real_madrid_es;
+  assert.ok(realMadrid, 'Real Madrid must exist');
+  assert.equal(realMadrid.domesticLeagueId, 'acb_spain');
+  assert.ok(realMadrid.continentalLeagueIds.includes('euroleague'));
+
+  const intlPlayers = buildInitialInternationalPlayers(clubs);
+  const verified = Object.values(intlPlayers).filter((p) => p.dataProvenance === 'verified_real');
+  assert.equal(verified.length, VERIFIED_INTL_PLAYERS.length);
+  assert.ok(verified.length >= 80, 'Must include 80+ verified 2025-26 international pros');
+  for (const vp of verified) {
+    assert.equal(vp.ratingContext, 'INTL_SIM_OVR');
+    assert.equal(vp.nba2kMeta, undefined, 'International pros must never carry fabricated NBA 2K metadata');
+  }
+});
+
+test('Part 3: 100 HS NFHS (4x8m = 160m) + 100 FIBA Pro (4x10m = 200m) game simulations pass strict math & realism invariants', async () => {
+  const { buildInitialHighSchoolTeams } = await import('../../src/data/highSchool/schools');
+  const { buildInitialHighSchoolPlayers } = await import('../../src/data/highSchool/rosters');
+  const { buildInitialInternationalClubs } = await import('../../src/data/international/clubs');
+  const { buildInitialInternationalPlayers } = await import('../../src/data/international/rosters');
+
+  const hsTeams = buildInitialHighSchoolTeams();
+  const hsPlayers = buildInitialHighSchoolPlayers(hsTeams);
+  const sierra = hsTeams.hs_sierra_canyon_ca;
+  const montverde = hsTeams.hs_montverde_fl;
+  const sierraRoster = Object.values(hsPlayers).filter((p) => p.teamId === sierra.id);
+  const montverdeRoster = Object.values(hsPlayers).filter((p) => p.teamId === montverde.id);
+
+  let hsTotalPts = 0;
+  for (let i = 0; i < 100; i++) {
+    const box = simulateBasketballGame({
+      gameId: `sim_hs_${i}`,
+      date: '2025-12-15',
+      seasonLabel: '2025–26',
+      league: 'HS',
+      competitionType: 'HS Regular Season',
+      rulesetId: 'HS_NFHS',
+      home: { id: sierra.id, name: sierra.commonName, abbr: sierra.abbr, pace: sierra.pace, coachingStyle: sierra.coachingStyle, roster: sierraRoster },
+      away: { id: montverde.id, name: montverde.commonName, abbr: montverde.abbr, pace: montverde.pace, coachingStyle: montverde.coachingStyle, roster: montverdeRoster },
+    });
+    assert.notEqual(box.home.points, box.away.points);
+    assert.equal(box.home.quarterScores.length, 4 + box.overtimePeriods, 'HS games must have 4 quarters + OT');
+    for (const side of [box.home, box.away]) {
+      const sumPts = side.players.reduce((s, p) => s + p.points, 0);
+      const sumMin = side.players.reduce((s, p) => s + p.minutes, 0);
+      assert.equal(side.points, sumPts);
+      assert.equal(side.points, side.fgm * 2 + side.tpm + side.ftm);
+      assert.equal(sumMin, 160 + box.overtimePeriods * 20, 'HS NFHS minutes must sum to 160 + 20*OT');
+      hsTotalPts += side.points;
+    }
+  }
+  const avgHsPpg = hsTotalPts / 200;
+  assert.ok(avgHsPpg >= 48 && avgHsPpg <= 82, `HS average PPG (${avgHsPpg.toFixed(1)}) out of realistic bounds`);
+
+  const clubs = buildInitialInternationalClubs();
+  const intlPlayers = buildInitialInternationalPlayers(clubs);
+  const oly = clubs.club_olympiacos_gr;
+  const rm = clubs.club_real_madrid_es;
+  const olyRoster = Object.values(intlPlayers).filter((p) => p.teamId === oly.id);
+  const rmRoster = Object.values(intlPlayers).filter((p) => p.teamId === rm.id);
+
+  let fibaTotalPts = 0;
+  for (let i = 0; i < 100; i++) {
+    const box = simulateBasketballGame({
+      gameId: `sim_fiba_${i}`,
+      date: '2026-01-22',
+      seasonLabel: '2025–26',
+      league: 'INTL',
+      competitionType: 'EuroLeague',
+      rulesetId: 'FIBA_PRO',
+      home: { id: oly.id, name: oly.shortName, abbr: oly.abbr, pace: oly.pace, coachingStyle: oly.coachingStyle, roster: olyRoster },
+      away: { id: rm.id, name: rm.shortName, abbr: rm.abbr, pace: rm.pace, coachingStyle: rm.coachingStyle, roster: rmRoster },
+    });
+    assert.notEqual(box.home.points, box.away.points);
+    assert.equal(box.home.quarterScores.length, 4 + box.overtimePeriods, 'FIBA games must have 4 quarters + OT');
+    for (const side of [box.home, box.away]) {
+      const sumPts = side.players.reduce((s, p) => s + p.points, 0);
+      const sumMin = side.players.reduce((s, p) => s + p.minutes, 0);
+      assert.equal(side.points, sumPts);
+      assert.equal(side.points, side.fgm * 2 + side.tpm + side.ftm);
+      assert.equal(sumMin, 200 + box.overtimePeriods * 25, 'FIBA minutes must sum to 200 + 25*OT');
+      fibaTotalPts += side.points;
+    }
+  }
+  const avgFibaPpg = fibaTotalPts / 200;
+  assert.ok(avgFibaPpg >= 66 && avgFibaPpg <= 98, `FIBA average PPG (${avgFibaPpg.toFixed(1)}) out of realistic bounds`);
+});
+
+test('Part 3: Connected Global Career Pathways (HS -> State Playoffs -> NCAA Recruiting AND International Pro -> EuroLeague Playoffs -> NBA Draft) + Save v3 migration', async () => {
+  const {
+    advanceHSPlayoffsAction,
+    graduateHSToCollegeRecruitingAction,
+    signWithInternationalClubAction,
+    advanceIntlPlayoffsAction,
+    declareForNBADraftFromIntlAction,
+    ensureGlobalWorldLoaded,
+  } = await import('../../src/engine/season-management/careerManager');
+  const { CURRENT_SAVE_VERSION, migrateCareerState } = await import('../../src/services/saves/saveManager');
+
+  // Path A: U.S. High School Senior -> State Playoffs -> NCAA Recruiting
+  const hsAttrs = applyArchetype('PG', 'shot_creating_playmaker', 72);
+  let hsState = createCareerFromCharacter(2, {
+    firstName: 'Devon',
+    lastName: 'Brooks',
+    nickname: 'Flash',
+    jerseyNumber: 2,
+    dateOfBirth: '2008-03-11',
+    age: 17,
+    nationality: 'American',
+    country: 'United States',
+    hometown: 'Montverde',
+    stateOrRegion: 'Florida',
+    highSchool: 'Montverde Academy',
+    preferredHand: 'Right',
+    secondaryHand: 'Left',
+    position: 'PG',
+    secondaryPosition: 'SG',
+    heightInches: 75,
+    weightLbs: 190,
+    wingspanInches: 79,
+    standingReachInches: 99,
+    bodyFrame: 'Athletic',
+    shoeSize: 12.5,
+    playStyle: 'Shot-Creating Playmaker',
+    archetypeId: 'shot_creating_playmaker',
+    attributes: hsAttrs,
+    overdriveEnabled: false,
+    pathway: 'US_PREP_SCHOOL',
+    startingTeamId: 'hs_montverde_fl',
+    hsClassYear: 'SR',
+  });
+
+  assert.equal(hsState.stage, 'HS_SEASON');
+  assert.equal(hsState.players[hsState.myPlayer.playerId].league, 'HS');
+  assert.equal(hsState.players[hsState.myPlayer.playerId].teamId, 'hs_montverde_fl');
+
+  hsState = simulateRemainingRegularSeason(hsState);
+  assert.equal(hsState.stage, 'HS_STATE_PLAYOFFS');
+  assert.ok(hsState.hsPlayoffs, 'HS Playoff bracket must be built');
+
+  hsState = advanceHSPlayoffsAction(hsState, true);
+  assert.equal(hsState.stage, 'HS_OFFSEASON');
+  assert.ok(hsState.hsPlayoffs?.championId, 'HS Playoff Champion must be crowned');
+  assert.ok((hsState.intlOffers?.length ?? 0) >= 2, 'HS graduates should also receive overseas pro offers');
+
+  hsState = graduateHSToCollegeRecruitingAction(hsState);
+  assert.equal(hsState.stage, 'RECRUITING');
+  assert.equal(hsState.players[hsState.myPlayer.playerId].league, 'NCAA');
+
+  // Path B: International Pro (Real Madrid) -> Regular Season (ACB + EuroLeague) -> Playoffs -> NBA Draft
+  let intlState = signWithInternationalClubAction(
+    createCareerFromCharacter(3, {
+      firstName: 'Luka',
+      lastName: 'Novak',
+      nickname: 'Maestro',
+      jerseyNumber: 7,
+      dateOfBirth: '2006-02-20',
+      age: 19,
+      nationality: 'Slovenian',
+      country: 'Slovenia',
+      hometown: 'Ljubljana',
+      stateOrRegion: 'Europe',
+      highSchool: 'Real Madrid Junior',
+      preferredHand: 'Right',
+      secondaryHand: 'Left',
+      position: 'SF',
+      secondaryPosition: 'PG',
+      heightInches: 79,
+      weightLbs: 218,
+      wingspanInches: 83,
+      standingReachInches: 105,
+      bodyFrame: 'Solid',
+      shoeSize: 14,
+      playStyle: 'Point Forward',
+      archetypeId: 'point_forward',
+      attributes: applyArchetype('SF', 'point_forward', 78),
+      overdriveEnabled: false,
+      pathway: 'INTL_PRO_DEV',
+      startingTeamId: 'club_real_madrid_es',
+    }),
+    'club_real_madrid_es',
+  );
+
+  assert.equal(intlState.stage, 'INTL_SEASON');
+  assert.equal(intlState.players[intlState.myPlayer.playerId].league, 'INTL');
+  intlState = simulateRemainingRegularSeason(intlState);
+  assert.equal(intlState.stage, 'INTL_PLAYOFFS');
+  assert.ok(intlState.intlPlayoffs, 'International playoffs must be generated');
+
+  intlState = advanceIntlPlayoffsAction(intlState, true);
+  assert.equal(intlState.stage, 'INTL_OFFSEASON');
+  assert.ok(intlState.intlPlayoffs?.continentalChampionId, 'EuroLeague Champion must be crowned');
+
+  intlState = declareForNBADraftFromIntlAction(intlState);
+  assert.equal(intlState.stage, 'NBA_DRAFT_PREP');
+
+  // Save v2 -> v3 lossless migration + global world hydration
+  const legacyV2 = structuredClone(hsState);
+  legacyV2.version = 2;
+  delete legacyV2.highSchoolTeams;
+  delete legacyV2.intlClubs;
+  const migratedV3 = ensureGlobalWorldLoaded(migrateCareerState(legacyV2));
+  assert.equal(migratedV3.version, CURRENT_SAVE_VERSION);
+  assert.ok(Object.keys(migratedV3.highSchoolTeams ?? {}).length >= 55);
+  assert.ok(Object.keys(migratedV3.intlClubs ?? {}).length >= 55);
+});
+
+

@@ -7,7 +7,9 @@ import {
   FreeAgentOffer,
   GameBoxScore,
   GameSettings,
+  GlobalCareerPathway,
   HandPreference,
+  LeagueType,
   NBARole,
   NewsItem,
   Player,
@@ -22,8 +24,27 @@ import { evaluateBadges } from '../../data/badges';
 import { COLLEGE_CONFERENCES } from '../../data/college/conferences';
 import { buildInitialCollegePlayers } from '../../data/college/rosters';
 import { buildInitialCollegeTeams } from '../../data/college/schools';
+import { buildInitialHighSchoolPlayers } from '../../data/highSchool/rosters';
+import { buildInitialHighSchoolTeams } from '../../data/highSchool/schools';
+import { buildInitialInternationalClubs } from '../../data/international/clubs';
+import {
+  INTERNATIONAL_COUNTRIES,
+  INTERNATIONAL_LEAGUES,
+} from '../../data/international/countriesAndLeagues';
+import { buildInitialInternationalPlayers } from '../../data/international/rosters';
 import { buildInitialNBAPlayers, createEmptyStats } from '../../data/nba/rosters';
 import { buildInitialNBATeams, createEmptyTeamRecord } from '../../data/nba/teams';
+import {
+  buildHighSchoolPlayoffBracket,
+  buildInternationalPlayoffState,
+  computeHighSchoolSeasonAwards,
+  computeInternationalSeasonAwards,
+  generateHighSchoolSchedule,
+  generateInternationalContractOffers,
+  generateInternationalSchedule,
+  simulateHSPlayoffRound,
+  simulateIntlPlayoffsRound,
+} from '../global/globalSeasonEngine';
 import {
   CURRENT_SAVE_VERSION,
   CustomRosterPackage,
@@ -95,6 +116,9 @@ export interface CharacterCreationInput {
   archetypeId: string;
   attributes: PlayerAttributes;
   overdriveEnabled: boolean;
+  pathway?: GlobalCareerPathway;
+  startingTeamId?: string;
+  hsClassYear?: CollegeClassYear;
 }
 
 export function formatSeasonLabel(year: number): string {
@@ -128,7 +152,7 @@ function recordMilestone(
   key: string,
   title: string,
   description: string,
-  league: 'NCAA' | 'NBA',
+  league: LeagueType,
 ): void {
   if (state.myPlayer.milestones.some((m) => m.id === key)) return;
   state.myPlayer.milestones.unshift({
@@ -174,15 +198,44 @@ export function createCareerFromCharacter(
 
   const collegeTeams = buildInitialCollegeTeams();
   const nbaTeams = buildInitialNBATeams();
+  const highSchoolTeams = buildInitialHighSchoolTeams();
+  const intlClubs = buildInitialInternationalClubs();
+
   const collegePlayers = buildInitialCollegePlayers(collegeTeams);
   const nbaPlayers = buildInitialNBAPlayers();
+  const highSchoolPlayers = buildInitialHighSchoolPlayers(highSchoolTeams);
+  const intlPlayers = buildInitialInternationalPlayers(intlClubs);
 
+  const pathway: GlobalCareerPathway = input.pathway ?? 'NCAA_DIRECT';
   const userId = 'myplayer_user';
   const maxCap = input.overdriveEnabled || settings.overdriveAttributes ? 120 : 99;
   const cleanAttrs = clampAttributes(input.attributes, maxCap);
   const overall = calculateOverallRating(cleanAttrs, input.position, input.overdriveEnabled);
   const badges = evaluateBadges(cleanAttrs, input.position);
   const archetype = classifyDynamicArchetype(cleanAttrs, input.position);
+
+  let startLeague: LeagueType = 'NCAA';
+  let startTeamId = 'uncommitted';
+  let startStage: CareerState['stage'] = 'RECRUITING';
+  let startClassYear: CollegeClassYear | undefined = 'FR';
+
+  if (pathway === 'US_HIGH_SCHOOL' || pathway === 'US_PREP_SCHOOL') {
+    startLeague = 'HS';
+    startStage = 'HS_SEASON';
+    startClassYear = input.hsClassYear ?? 'JR';
+    const fallbackHs = pathway === 'US_PREP_SCHOOL' ? 'hs_montverde_fl' : 'hs_sierra_canyon_ca';
+    startTeamId = input.startingTeamId && highSchoolTeams[input.startingTeamId] ? input.startingTeamId : fallbackHs;
+  } else if (pathway === 'INTL_ACADEMY' || pathway === 'INTL_PRO_DEV') {
+    startLeague = 'INTL';
+    startStage = 'INTL_SEASON';
+    startClassYear = undefined;
+    startTeamId = input.startingTeamId && intlClubs[input.startingTeamId] ? input.startingTeamId : 'club_real_madrid_es';
+  } else if (pathway === 'NBA_SANDBOX') {
+    startLeague = 'NBA';
+    startStage = 'NBA_SEASON';
+    startClassYear = undefined;
+    startTeamId = input.startingTeamId && nbaTeams[input.startingTeamId] ? input.startingTeamId : 'nba_lal';
+  }
 
   const userPlayer: Player = {
     id: userId,
@@ -200,10 +253,10 @@ export function createCareerFromCharacter(
     bodyFrame: input.bodyFrame,
     preferredHand: input.preferredHand,
     nationality: input.nationality,
-    classYear: 'FR',
+    classYear: startClassYear,
     nbaExperience: 0,
-    teamId: 'uncommitted',
-    league: 'NCAA',
+    teamId: startTeamId,
+    league: startLeague,
     overall,
     potential: Math.max(overall, Math.min(99, overall + 14)),
     archetype,
@@ -211,6 +264,15 @@ export function createCareerFromCharacter(
     badges,
     dataProvenance: 'simulated',
     attributesProvenance: 'simulated',
+    dataStatus: 'GENERATED_SIMULATION',
+    ratingContext:
+      startLeague === 'HS'
+        ? 'HS_SIM_OVR'
+        : startLeague === 'INTL'
+        ? 'INTL_SIM_OVR'
+        : startLeague === 'NBA'
+        ? 'NBA_SIM_OVR'
+        : 'COLLEGE_SIM_OVR',
     isUser: true,
     fatigue: 0,
     recentForm: 0,
@@ -222,6 +284,8 @@ export function createCareerFromCharacter(
   const players: Record<string, Player> = {
     ...collegePlayers,
     ...nbaPlayers,
+    ...highSchoolPlayers,
+    ...intlPlayers,
     [userId]: userPlayer,
   };
 
@@ -230,6 +294,26 @@ export function createCareerFromCharacter(
   const recruitingProfile = generateRecruitingProfile(userPlayer, collegeTeams, players);
   const collegeSchedule = generateCollegeSchedule(seasonYear, COLLEGE_CONFERENCES, collegeTeams);
   const nbaSchedule = generateNBASchedule(seasonYear, nbaTeams);
+  const highSchoolSchedule = generateHighSchoolSchedule(seasonYear, highSchoolTeams);
+  const intlSchedule = generateInternationalSchedule(seasonYear, intlClubs);
+
+  const startTeamName =
+    startLeague === 'HS'
+      ? highSchoolTeams[startTeamId]?.commonName ?? input.highSchool
+      : startLeague === 'INTL'
+      ? intlClubs[startTeamId]?.shortName ?? 'International Club'
+      : startLeague === 'NBA'
+      ? nbaTeams[startTeamId]?.fullName ?? 'NBA Franchise'
+      : 'Uncommitted';
+
+  const startDate =
+    startLeague === 'INTL'
+      ? `${seasonYear - 1}-10-04`
+      : startLeague === 'NBA'
+      ? `${seasonYear - 1}-10-21`
+      : startLeague === 'HS'
+      ? `${seasonYear - 1}-11-12`
+      : `${seasonYear - 1}-11-01`;
 
   const state: CareerState = {
     version: CURRENT_SAVE_VERSION,
@@ -241,27 +325,54 @@ export function createCareerFromCharacter(
     currentDay: 0,
     lineupOverrides: {},
     nbaStrategies: {},
-    currentDate: `${seasonYear - 1}-11-01`,
-    stage: 'RECRUITING',
+    currentDate: startDate,
+    stage: startStage,
     myPlayer: {
       playerId: userId,
       dateOfBirth: input.dateOfBirth,
       country: input.country,
       hometown: input.hometown,
       stateOrRegion: input.stateOrRegion,
-      highSchool: input.highSchool,
+      highSchool: startLeague === 'HS' ? startTeamName : input.highSchool,
       secondaryHand: input.secondaryHand,
       shoeSize: input.shoeSize,
       playStyle: input.playStyle,
       overdriveEnabled: input.overdriveEnabled,
       experienceXp: 0,
       reputation: recruitingProfile.stars * 12,
-      coachTrust: 50,
+      coachTrust: startLeague === 'HS' ? 68 : startLeague === 'INTL' ? 58 : 50,
       fanPopularity: recruitingProfile.stars * 10,
-      collegeRole: 'Rotation Player',
-      nbaRole: 'Developmental Prospect',
+      collegeRole: startLeague === 'HS' ? 'Starter' : 'Rotation Player',
+      nbaRole: startLeague === 'INTL' ? 'Rotation Player' : 'Developmental Prospect',
       manualRoleOverride: null,
       collegeYearsCompleted: 0,
+      hsYearsCompleted: 0,
+      intlYearsCompleted: 0,
+      pathway,
+      memberships:
+        startTeamId !== 'uncommitted'
+          ? [
+              {
+                id: `mem_start_${seasonYear}`,
+                playerId: userId,
+                teamId: startTeamId,
+                teamName: startTeamName,
+                league: startLeague,
+                competitionName:
+                  startLeague === 'HS'
+                    ? highSchoolTeams[startTeamId]?.conferenceOrCircuit ?? 'Varsity Basketball'
+                    : startLeague === 'INTL'
+                    ? intlClubs[startTeamId]?.continentalLeagueIds.includes('euroleague')
+                      ? 'Domestic League + EuroLeague'
+                      : 'International Pro League'
+                    : 'NBA',
+                seasonLabel,
+                startDate,
+                role: startLeague === 'HS' ? 'Varsity Starter' : 'Roster Member',
+                status: 'Active',
+              },
+            ]
+          : [],
       redshirtUsed: false,
       commitmentDate: null,
       commitmentCoachQuote: null,
@@ -282,9 +393,20 @@ export function createCareerFromCharacter(
     collegeConferences: COLLEGE_CONFERENCES,
     collegeTeams,
     nbaTeams,
+    highSchoolTeams,
+    intlCountries: INTERNATIONAL_COUNTRIES,
+    intlLeagues: INTERNATIONAL_LEAGUES,
+    intlClubs,
+    highSchoolSchedule,
+    intlSchedule,
     collegeSchedule,
     nbaSchedule,
     boxScores: {},
+    hsPlayoffs: null,
+    intlPlayoffs: null,
+    intlOffers: [],
+    hsAwards: [],
+    intlAwards: [],
     conferenceTournaments: {},
     marchMadness: null,
     nbaCup: null,
@@ -302,22 +424,85 @@ export function createCareerFromCharacter(
     settings: { ...settings, overdriveAttributes: input.overdriveEnabled },
   };
 
-  pushNews(state, {
-    category: 'Recruiting',
-    headline: `${recruitingProfile.stars}-Star ${input.position} ${userPlayer.firstName} ${userPlayer.lastName} Opens College Recruitment`,
-    summary: `Ranked #${recruitingProfile.nationalRank} nationally by the Court Legacy Scouting Model out of ${input.highSchool} (${input.hometown}, ${input.stateOrRegion}), ${userPlayer.lastName} holds ${recruitingProfile.offers.length} Division I scholarship offers.`,
-    relatedPlayerId: userId,
-  });
+  if (startLeague === 'HS') {
+    const hs = highSchoolTeams[startTeamId];
+    pushNews(state, {
+      category: 'High School',
+      headline: `${userPlayer.firstName} ${userPlayer.lastName} Headlines ${hs?.commonName ?? startTeamName} Entering ${seasonLabel}`,
+      summary: `Competing in ${hs?.conferenceOrCircuit ?? 'Varsity Basketball'} (${hs?.city ?? ''}, ${hs?.stateCode ?? ''}), ${userPlayer.lastName} opens the high school season as a ${recruitingProfile.stars}-star national prospect.`,
+      relatedTeamId: startTeamId,
+      relatedPlayerId: userId,
+      isSimulatedEvent: true,
+    });
+  } else if (startLeague === 'INTL') {
+    const club = intlClubs[startTeamId];
+    pushNews(state, {
+      category: 'International',
+      headline: `${club?.canonicalName ?? startTeamName} Sign ${userPlayer.firstName} ${userPlayer.lastName} for ${seasonLabel}`,
+      summary: `${userPlayer.lastName} begins an international pro journey in ${club?.city ?? ''}, ${club?.countryName ?? ''} under FIBA rules.`,
+      relatedTeamId: startTeamId,
+      relatedPlayerId: userId,
+      isSimulatedEvent: true,
+    });
+  } else {
+    pushNews(state, {
+      category: 'Recruiting',
+      headline: `${recruitingProfile.stars}-Star ${input.position} ${userPlayer.firstName} ${userPlayer.lastName} Opens College Recruitment`,
+      summary: `Ranked #${recruitingProfile.nationalRank} nationally by the Court Legacy Scouting Model out of ${input.highSchool} (${input.hometown}, ${input.stateOrRegion}), ${userPlayer.lastName} holds ${recruitingProfile.offers.length} Division I scholarship offers.`,
+      relatedPlayerId: userId,
+      isSimulatedEvent: true,
+    });
+  }
 
   ensureCareerLife(state);
   assignNBAFrontOfficeStrategies(state);
   addTimelineEvent(state, {
-    category: 'Recruiting',
-    title: `${recruitingProfile.stars}-Star National Prospect Ranked #${recruitingProfile.nationalRank}`,
-    description: `Opened Division I recruiting with ${recruitingProfile.offers.length} scholarship offers out of ${input.highSchool}.`,
+    category: startLeague === 'NCAA' ? 'Recruiting' : 'Debut',
+    title:
+      startLeague === 'HS'
+        ? `Joined ${startTeamName} (${startClassYear})`
+        : startLeague === 'INTL'
+        ? `Signed with ${startTeamName}`
+        : `${recruitingProfile.stars}-Star National Prospect Ranked #${recruitingProfile.nationalRank}`,
+    description:
+      startLeague === 'HS'
+        ? `Began high school career at ${startTeamName} with ${recruitingProfile.offers.length} early Division I programs watching.`
+        : startLeague === 'INTL'
+        ? `Entered international professional basketball with ${startTeamName}.`
+        : `Opened Division I recruiting with ${recruitingProfile.offers.length} scholarship offers out of ${input.highSchool}.`,
   });
 
   return state;
+}
+
+/**
+ * Lazily hydrates High School & International datasets on older v1/v2 saves migrated to v3.
+ */
+export function ensureGlobalWorldLoaded(state: CareerState): CareerState {
+  if (
+    state.highSchoolTeams &&
+    Object.keys(state.highSchoolTeams).length > 0 &&
+    state.intlClubs &&
+    Object.keys(state.intlClubs).length > 0
+  ) {
+    return state;
+  }
+  const next = cloneState(state);
+  if (!next.highSchoolTeams || Object.keys(next.highSchoolTeams).length === 0) {
+    next.highSchoolTeams = buildInitialHighSchoolTeams();
+    const hsPlayers = buildInitialHighSchoolPlayers(next.highSchoolTeams);
+    Object.assign(next.players, hsPlayers);
+    next.highSchoolSchedule = generateHighSchoolSchedule(next.seasonYear, next.highSchoolTeams);
+  }
+  if (!next.intlClubs || Object.keys(next.intlClubs).length === 0) {
+    next.intlCountries = INTERNATIONAL_COUNTRIES;
+    next.intlLeagues = INTERNATIONAL_LEAGUES;
+    next.intlClubs = buildInitialInternationalClubs();
+    const intlPlayers = buildInitialInternationalPlayers(next.intlClubs);
+    Object.assign(next.players, intlPlayers);
+    next.intlSchedule = generateInternationalSchedule(next.seasonYear, next.intlClubs);
+  }
+  return next;
 }
 
 /**
@@ -509,6 +694,23 @@ function buildRosterIndex(players: Record<string, Player>): Record<string, Playe
   return byTeam;
 }
 
+function resolveGenericTeam(state: CareerState, league: LeagueType, teamId: string) {
+  if (league === 'NBA') {
+    const t = state.nbaTeams[teamId];
+    return t ? { id: t.id, name: t.fullName, abbr: t.abbr, pace: t.pace, coachingStyle: t.coachingStyle, record: t.record } : null;
+  }
+  if (league === 'HS') {
+    const t = state.highSchoolTeams?.[teamId];
+    return t ? { id: t.id, name: t.commonName, abbr: t.abbr, pace: t.pace, coachingStyle: t.coachingStyle, record: t.record } : null;
+  }
+  if (league === 'INTL') {
+    const t = state.intlClubs?.[teamId];
+    return t ? { id: t.id, name: t.shortName, abbr: t.abbr, pace: t.pace, coachingStyle: t.coachingStyle, record: t.record, continentalRecord: t.continentalRecord } : null;
+  }
+  const t = state.collegeTeams[teamId];
+  return t ? { id: t.id, name: t.commonName, abbr: t.abbr, pace: t.pace, coachingStyle: t.coachingStyle, record: t.record } : null;
+}
+
 function buildSimInputForGame(
   state: CareerState,
   game: ScheduledGame,
@@ -516,9 +718,8 @@ function buildSimInputForGame(
   planOverride?: PregamePlan,
   seedOverride?: number,
 ) {
-  const isNBA = game.league === 'NBA';
-  const homeTeam = isNBA ? state.nbaTeams[game.homeTeamId] : state.collegeTeams[game.homeTeamId];
-  const awayTeam = isNBA ? state.nbaTeams[game.awayTeamId] : state.collegeTeams[game.awayTeamId];
+  const homeTeam = resolveGenericTeam(state, game.league, game.homeTeamId);
+  const awayTeam = resolveGenericTeam(state, game.league, game.awayTeamId);
   if (!homeTeam || !awayTeam) return null;
 
   const user = state.players[state.myPlayer.playerId];
@@ -546,14 +747,14 @@ function buildSimInputForGame(
       seasonLabel: state.seasonLabel,
       league: game.league,
       competitionType: game.competitionType,
+      rulesetId: game.rulesetId,
+      competitionId: game.competitionId,
       neutralSite: game.neutralSite,
       detailed: involvesUser,
       seed: seedOverride,
       home: {
         id: homeTeam.id,
-        name: isNBA
-          ? (homeTeam as typeof state.nbaTeams[string]).fullName
-          : (homeTeam as typeof state.collegeTeams[string]).commonName,
+        name: homeTeam.name,
         abbr: homeTeam.abbr,
         pace: homeTeam.pace,
         coachingStyle: homeTeam.coachingStyle,
@@ -568,9 +769,7 @@ function buildSimInputForGame(
       },
       away: {
         id: awayTeam.id,
-        name: isNBA
-          ? (awayTeam as typeof state.nbaTeams[string]).fullName
-          : (awayTeam as typeof state.collegeTeams[string]).commonName,
+        name: awayTeam.name,
         abbr: awayTeam.abbr,
         pace: awayTeam.pace,
         coachingStyle: awayTeam.coachingStyle,
@@ -595,8 +794,8 @@ function applySimulatedGameBoxScore(
   rosterIndex?: Record<string, Player[]>,
 ): void {
   const isNBA = game.league === 'NBA';
-  const homeTeam = isNBA ? state.nbaTeams[game.homeTeamId] : state.collegeTeams[game.homeTeamId];
-  const awayTeam = isNBA ? state.nbaTeams[game.awayTeamId] : state.collegeTeams[game.awayTeamId];
+  const homeTeam = resolveGenericTeam(state, game.league, game.homeTeamId);
+  const awayTeam = resolveGenericTeam(state, game.league, game.awayTeamId);
   if (!homeTeam || !awayTeam) return;
 
   const user = state.players[state.myPlayer.playerId];
@@ -612,9 +811,14 @@ function applySimulatedGameBoxScore(
     state.boxScores[box.gameId] = box;
   }
 
-  // Update team standings
+  // Update team standings (International EuroLeague / Continental tracked on continentalRecord!)
+  const isIntlContinental =
+    game.league === 'INTL' && (game.competitionType === 'EuroLeague' || game.competitionType === 'Continental Cup');
+  const homeRec = isIntlContinental && homeTeam.continentalRecord ? homeTeam.continentalRecord : homeTeam.record;
+  const awayRec = isIntlContinental && awayTeam.continentalRecord ? awayTeam.continentalRecord : awayTeam.record;
+
   applyGameToTeamRecord(
-    homeTeam.record,
+    homeRec,
     box.home.points,
     box.away.points,
     box.home.possessions,
@@ -622,7 +826,7 @@ function applySimulatedGameBoxScore(
     Boolean(game.isConferenceGame),
   );
   applyGameToTeamRecord(
-    awayTeam.record,
+    awayRec,
     box.away.points,
     box.home.points,
     box.away.possessions,
@@ -717,7 +921,11 @@ function applySimulatedGameBoxScore(
       // Career Life updates: shot chart history, confidence, readiness reset, weekly actions replenished
       const life = ensureCareerLife(state);
       if (box.shots?.length) {
-        const userShots = box.shots.filter((s) => s.playerId === user.id);
+        const userShots = box.shots
+          .filter((s) => s.playerId === user.id)
+          .map((s, idx) =>
+            s.id.startsWith(`${game.id}_`) ? s : { ...s, id: `${game.id}_${s.id}_${idx}` },
+          );
         life.userShotHistory.push(...userShots);
         if (life.userShotHistory.length > 600) {
           life.userShotHistory = life.userShotHistory.slice(-600);
@@ -848,17 +1056,23 @@ function runScheduledGame(
  * Advances background league games up to (but NOT playing) the user's next scheduled game,
  * returning the updated CareerState and the ScheduledGame ready for Pregame Hub / Live Game Center.
  */
+function getActiveScheduleForStage(state: CareerState): ScheduledGame[] {
+  if (state.stage === 'NBA_SEASON') return state.nbaSchedule;
+  if (state.stage === 'HS_SEASON') return state.highSchoolSchedule ?? [];
+  if (state.stage === 'INTL_SEASON') return state.intlSchedule ?? [];
+  return state.collegeSchedule;
+}
+
 export function prepareNextUserGame(state: CareerState): {
   state: CareerState;
   game: ScheduledGame | null;
 } {
   const user = state.players[state.myPlayer.playerId];
   if (!user) return { state, game: null };
-  const isNBA = state.stage === 'NBA_SEASON';
-  const isCollege = state.stage === 'COLLEGE_SEASON';
-  if (!isNBA && !isCollege) return { state, game: null };
+  const playableStages: CareerState['stage'][] = ['HS_SEASON', 'COLLEGE_SEASON', 'INTL_SEASON', 'NBA_SEASON'];
+  if (!playableStages.includes(state.stage)) return { state, game: null };
 
-  const sched = isNBA ? state.nbaSchedule : state.collegeSchedule;
+  const sched = getActiveScheduleForStage(state);
   const nextGame = sched.find(
     (g) => !g.played && (g.homeTeamId === user.teamId || g.awayTeamId === user.teamId),
   );
@@ -868,7 +1082,7 @@ export function prepareNextUserGame(state: CareerState): {
   if (nextGame.day > state.currentDay + 1) {
     updated = simulateDays(state, nextGame.day - state.currentDay - 1);
   }
-  const updatedSched = isNBA ? updated.nbaSchedule : updated.collegeSchedule;
+  const updatedSched = getActiveScheduleForStage(updated);
   const freshGame = updatedSched.find((g) => g.id === nextGame.id) ?? null;
   return { state: updated, game: freshGame };
 }
@@ -883,7 +1097,7 @@ export function simulateLiveUserGameBox(
   plan: PregamePlan,
   seedOverride?: number,
 ): GameBoxScore | null {
-  const sched = state.stage === 'NBA_SEASON' ? state.nbaSchedule : state.collegeSchedule;
+  const sched = getActiveScheduleForStage(state);
   const game = sched.find((g) => g.id === gameId);
   if (!game) return null;
   const built = buildSimInputForGame(state, game, undefined, plan, seedOverride);
@@ -905,8 +1119,7 @@ export function commitPlayedUserGame(
   const life = ensureCareerLife(next);
   life.defaultGamePlan = { ...plan };
 
-  const isNBA = next.stage === 'NBA_SEASON';
-  const sched = isNBA ? next.nbaSchedule : next.collegeSchedule;
+  const sched = getActiveScheduleForStage(next);
   const game = sched.find((g) => g.id === gameId);
   if (!game || game.played) return next;
 
@@ -994,24 +1207,44 @@ export function simulateDays(state: CareerState, daysCount: number): CareerState
   const user = next.players[next.myPlayer.playerId];
   if (!user) return next;
 
+  const isHSCareer = next.stage === 'HS_SEASON';
   const isCollegeCareer = next.stage === 'COLLEGE_SEASON';
+  const isIntlCareer = next.stage === 'INTL_SEASON';
   const isNBACareer = next.stage === 'NBA_SEASON';
-  if (!isCollegeCareer && !isNBACareer) return next;
+  if (!isHSCareer && !isCollegeCareer && !isIntlCareer && !isNBACareer) return next;
 
   const targetDay = next.currentDay + daysCount;
   const userTeamId = user.teamId;
   let rosterIndex = buildRosterIndex(next.players);
+
+  // Simulate High School games up to targetDay
+  for (const g of next.highSchoolSchedule ?? []) {
+    if (!g.played && g.day <= targetDay) {
+      const isUserGame = g.homeTeamId === userTeamId || g.awayTeamId === userTeamId;
+      runScheduledGame(next, g, isUserGame, rosterIndex);
+      if (isHSCareer && g.date > next.currentDate) next.currentDate = g.date;
+    }
+  }
+
+  // Simulate International Pro games up to targetDay
+  for (const g of next.intlSchedule ?? []) {
+    if (!g.played && g.day <= targetDay) {
+      const isUserGame = g.homeTeamId === userTeamId || g.awayTeamId === userTeamId;
+      runScheduledGame(next, g, isUserGame, rosterIndex);
+      if (isIntlCareer && g.date > next.currentDate) next.currentDate = g.date;
+    }
+  }
 
   // Simulate college games up to targetDay
   for (const g of next.collegeSchedule) {
     if (!g.played && g.day <= targetDay) {
       const isUserGame = g.homeTeamId === userTeamId || g.awayTeamId === userTeamId;
       runScheduledGame(next, g, isUserGame, rosterIndex);
-      if (g.date > next.currentDate) next.currentDate = g.date;
+      if (isCollegeCareer && g.date > next.currentDate) next.currentDate = g.date;
     }
   }
 
-  // Simulate NBA games up to targetDay (keep NBA ecosystem alive even while user is in college!)
+  // Simulate NBA games up to targetDay
   for (const g of next.nbaSchedule) {
     if (!g.played && g.day <= targetDay) {
       const isUserGame = g.homeTeamId === userTeamId || g.awayTeamId === userTeamId;
@@ -1068,7 +1301,31 @@ export function simulateDays(state: CareerState, daysCount: number): CareerState
   }
 
   // Check if regular season finished for user's active league
-  if (isCollegeCareer) {
+  if (isHSCareer) {
+    const remainingHS = (next.highSchoolSchedule ?? []).some((g) => !g.played);
+    if (!remainingHS) {
+      next.hsPlayoffs = buildHighSchoolPlayoffBracket(next);
+      next.stage = 'HS_STATE_PLAYOFFS';
+      pushNews(next, {
+        category: 'High School',
+        headline: `${next.seasonLabel} High School Regular Season Concludes — Championship Playoffs Tip Off`,
+        summary: `The 16-team State & National Championship bracket is set.`,
+        isSimulatedEvent: true,
+      });
+    }
+  } else if (isIntlCareer) {
+    const remainingIntl = (next.intlSchedule ?? []).some((g) => !g.played);
+    if (!remainingIntl) {
+      next.intlPlayoffs = buildInternationalPlayoffState(next);
+      next.stage = 'INTL_PLAYOFFS';
+      pushNews(next, {
+        category: 'International',
+        headline: `${next.seasonLabel} EuroLeague & International Domestic Regular Seasons Complete`,
+        summary: `EuroLeague Playoffs, Final Four, and Domestic Championship brackets are locked in.`,
+        isSimulatedEvent: true,
+      });
+    }
+  } else if (isCollegeCareer) {
     const remainingCollege = next.collegeSchedule.some((g) => !g.played);
     if (!remainingCollege) {
       next.conferenceTournaments = buildConferenceTournaments(next);
@@ -1082,7 +1339,6 @@ export function simulateDays(state: CareerState, daysCount: number): CareerState
   } else if (isNBACareer) {
     const remainingNBA = next.nbaSchedule.some((g) => !g.played);
     if (!remainingNBA) {
-      // Ensure college season also finishes in background so draft class is ready
       finishBackgroundCollegeSeason(next);
       const nbaAw = computeNBASeasonAwards(next);
       next.nbaAwards.unshift(nbaAw);
@@ -1104,12 +1360,11 @@ export function simulateDays(state: CareerState, daysCount: number): CareerState
 export function simulateUntilNextUserGame(state: CareerState, playThatGame = true): CareerState {
   const user = state.players[state.myPlayer.playerId];
   if (!user) return state;
-  const sched = state.stage === 'NBA_SEASON' ? state.nbaSchedule : state.collegeSchedule;
+  const sched = getActiveScheduleForStage(state);
   const nextGame = sched.find(
     (g) => !g.played && (g.homeTeamId === user.teamId || g.awayTeamId === user.teamId),
   );
   if (!nextGame) {
-    // Finish remaining regular season days
     const lastUnplayed = sched.reduce((m, g) => (!g.played ? Math.max(m, g.day) : m), state.currentDay);
     return simulateDays(state, Math.max(1, lastUnplayed - state.currentDay));
   }
@@ -1118,7 +1373,7 @@ export function simulateUntilNextUserGame(state: CareerState, playThatGame = tru
 }
 
 export function simulateRemainingRegularSeason(state: CareerState): CareerState {
-  const sched = state.stage === 'NBA_SEASON' ? state.nbaSchedule : state.collegeSchedule;
+  const sched = getActiveScheduleForStage(state);
   const maxDay = sched.reduce((m, g) => Math.max(m, g.day), state.currentDay);
   return simulateDays(state, Math.max(1, maxDay - state.currentDay + 2));
 }
@@ -1729,14 +1984,19 @@ function recordHistoricalSeasonSnapshot(state: CareerState): void {
   });
 }
 
-export function startNextSeason(state: CareerState, mode: 'COLLEGE' | 'NBA'): CareerState {
+export function startNextSeason(
+  state: CareerState,
+  mode: 'HS' | 'COLLEGE' | 'INTL' | 'NBA',
+): CareerState {
   const next = cloneState(state);
   next.seasonYear += 1;
   next.seasonLabel = formatSeasonLabel(next.seasonYear);
   next.currentDay = 0;
-  next.currentDate = `${next.seasonYear - 1}-${mode === 'NBA' ? '10-21' : '11-04'}`;
+  next.currentDate = `${next.seasonYear - 1}-${
+    mode === 'NBA' ? '10-21' : mode === 'INTL' ? '10-04' : mode === 'HS' ? '11-12' : '11-04'
+  }`;
 
-  // Reset team records
+  // Reset team records across all global leagues
   for (const t of Object.values(next.collegeTeams)) {
     t.record = createEmptyTeamRecord();
   }
@@ -1746,8 +2006,14 @@ export function startNextSeason(state: CareerState, mode: 'COLLEGE' | 'NBA'): Ca
     t.cupLosses = 0;
     t.cupPointDiff = 0;
   }
+  for (const t of Object.values(next.highSchoolTeams ?? {})) {
+    t.record = createEmptyTeamRecord();
+  }
+  for (const c of Object.values(next.intlClubs ?? {})) {
+    c.record = createEmptyTeamRecord();
+    c.continentalRecord = createEmptyTeamRecord();
+  }
 
-  // Age players, reset season stats, progress young players / decline older vets, advance college classes
   const nextClass: Record<CollegeClassYear, CollegeClassYear> = {
     FR: 'SO',
     SO: 'JR',
@@ -1762,8 +2028,8 @@ export function startNextSeason(state: CareerState, mode: 'COLLEGE' | 'NBA'): Ca
     p.recentForm = 0;
     p.injury = null;
 
-    if (p.league === 'NBA') {
-      p.nbaExperience += 1;
+    if (p.league === 'NBA' || p.league === 'INTL') {
+      if (p.league === 'NBA') p.nbaExperience += 1;
       if (!p.isUser) {
         const delta = p.age <= 24 ? 2 : p.age <= 28 ? 0 : p.age <= 32 ? -1 : -2;
         p.overall = Math.max(66, Math.min(99, p.overall + delta));
@@ -1771,12 +2037,24 @@ export function startNextSeason(state: CareerState, mode: 'COLLEGE' | 'NBA'): Ca
           p.contract.yearsRemaining = Math.max(1, p.contract.yearsRemaining - 1);
         }
       }
+    } else if (p.league === 'HS') {
+      if (p.isUser) {
+        p.classYear = nextClass[p.classYear ?? 'JR'];
+      } else if (p.classYear === 'SR') {
+        p.classYear = 'FR';
+        p.age = 15;
+        p.overall = Math.max(60, Math.min(82, p.overall - 4));
+        p.dataProvenance = 'generated_fictional';
+        p.attributesProvenance = 'generated_fictional';
+        p.dataStatus = 'GENERATED_SIMULATION';
+      } else {
+        p.classYear = nextClass[p.classYear ?? 'SO'];
+        p.overall = Math.min(91, p.overall + 2);
+      }
     } else {
-      // College progression & turnover
       if (p.isUser) {
         p.classYear = nextClass[p.classYear ?? 'FR'];
       } else if (p.classYear === 'SR') {
-        // Replace graduating senior with an incoming generated freshman on the same school
         p.classYear = 'FR';
         p.age = 19;
         const school = next.collegeTeams[p.teamId];
@@ -1791,13 +2069,15 @@ export function startNextSeason(state: CareerState, mode: 'COLLEGE' | 'NBA'): Ca
     }
   }
 
-  // Clear per-season tournaments & build fresh schedules
+  // Clear per-season tournaments & build fresh global schedules
   next.conferenceTournaments = {};
   next.marchMadness = null;
   next.nbaCup = null;
   next.allStarWeekend = null;
   next.nbaPlayoffs = null;
   next.nbaDraft = null;
+  next.hsPlayoffs = null;
+  next.intlPlayoffs = null;
   next.transferOffers = [];
   next.freeAgentOffers = [];
 
@@ -1808,7 +2088,21 @@ export function startNextSeason(state: CareerState, mode: 'COLLEGE' | 'NBA'): Ca
     next.collegeTeams,
   );
   next.nbaSchedule = generateNBASchedule(next.seasonYear, next.nbaTeams);
-  next.stage = mode === 'NBA' ? 'NBA_SEASON' : 'COLLEGE_SEASON';
+  if (next.highSchoolTeams && Object.keys(next.highSchoolTeams).length > 0) {
+    next.highSchoolSchedule = generateHighSchoolSchedule(next.seasonYear, next.highSchoolTeams);
+  }
+  if (next.intlClubs && Object.keys(next.intlClubs).length > 0) {
+    next.intlSchedule = generateInternationalSchedule(next.seasonYear, next.intlClubs);
+  }
+
+  next.stage =
+    mode === 'NBA'
+      ? 'NBA_SEASON'
+      : mode === 'HS'
+      ? 'HS_SEASON'
+      : mode === 'INTL'
+      ? 'INTL_SEASON'
+      : 'COLLEGE_SEASON';
 
   recomputeMyPlayerDerived(next);
   assignNBAFrontOfficeStrategies(next);
@@ -1817,13 +2111,294 @@ export function startNextSeason(state: CareerState, mode: 'COLLEGE' | 'NBA'): Ca
   life.readiness = 85;
   life.userShotHistory = [];
 
+  const modeLabel =
+    mode === 'NBA'
+      ? 'NBA'
+      : mode === 'HS'
+      ? 'U.S. High School'
+      : mode === 'INTL'
+      ? 'International Pro'
+      : 'NCAA Division I';
   pushNews(next, {
-    category: mode === 'NBA' ? 'NBA' : 'NCAA',
-    headline: `Welcome to the ${next.seasonLabel} ${mode === 'NBA' ? 'NBA' : 'NCAA Division I'} Basketball Season`,
-    summary: `Training camps are complete, offseason roster turnover and recruiting classes are locked in, and opening night schedules are live.`,
+    category: mode === 'NBA' ? 'NBA' : mode === 'HS' ? 'High School' : mode === 'INTL' ? 'International' : 'NCAA',
+    headline: `Welcome to the ${next.seasonLabel} ${modeLabel} Basketball Season`,
+    summary: `Training camps are complete, offseason roster turnover is locked in, and opening night schedules are live.`,
+    isSimulatedEvent: true,
   });
 
   return next;
+}
+
+// ============================================================================
+// PART 3 GLOBAL PATHWAY ACTIONS (HIGH SCHOOL & INTERNATIONAL PRO)
+// ============================================================================
+
+export function advanceHSPlayoffsAction(state: CareerState, full = false): CareerState {
+  const next = cloneState(state);
+  const bracket = simulateHSPlayoffRound(next, full);
+  if (bracket.completed) {
+    const awards = computeHighSchoolSeasonAwards(next);
+    next.hsAwards = [awards, ...(next.hsAwards ?? [])];
+
+    const user = next.players[next.myPlayer.playerId];
+    const champ = bracket.championId ? next.highSchoolTeams?.[bracket.championId] : null;
+
+    if (user && user.league === 'HS') {
+      const school = next.highSchoolTeams?.[user.teamId];
+      const wonTitle = champ && champ.id === user.teamId;
+      if (wonTitle && champ) {
+        next.myPlayer.championships.push({
+          season: next.seasonLabel,
+          league: 'HS',
+          teamName: champ.commonName,
+        });
+        recordMilestone(
+          next,
+          `hs_champ_${next.seasonYear}`,
+          'High School Championship Winner',
+          `Led ${champ.commonName} to the ${next.seasonLabel} ${bracket.title}!`,
+          'HS',
+        );
+      }
+
+      const seasonLog: CareerSeasonLog = {
+        seasonLabel: next.seasonLabel,
+        seasonYear: next.seasonYear,
+        league: 'HS',
+        teamId: user.teamId,
+        teamName: school?.commonName ?? 'High School',
+        teamAbbr: school?.abbr ?? 'HS',
+        classYear: user.classYear,
+        role: next.myPlayer.collegeRole,
+        overallAtEnd: user.overall,
+        stats: { ...user.seasonStats },
+        awards: awards.individual.filter((a) => a.playerId === user.id).map((a) => a.awardName),
+        teamRecord: school ? `${school.record.wins}-${school.record.losses}` : '0-0',
+        postseasonResult: wonTitle ? 'HS National/State Champion' : 'HS Playoffs',
+      };
+      next.myPlayer.careerSeasons.push(seasonLog);
+      next.myPlayer.hsYearsCompleted = (next.myPlayer.hsYearsCompleted ?? 0) + 1;
+
+      // Refresh NCAA recruiting offers & overseas pro offers based on HS production
+      next.myPlayer.recruitingProfile = generateRecruitingProfile(user, next.collegeTeams, next.players);
+      next.intlOffers = generateInternationalContractOffers(next);
+    }
+
+    if (champ) {
+      pushNews(next, {
+        category: 'High School',
+        headline: `${champ.commonName} ${champ.mascot} Capture ${next.seasonLabel} High School Championship`,
+        summary: `${champ.officialName} (${champ.city}, ${champ.stateCode}) finished atop the 16-team playoff bracket.`,
+        relatedTeamId: champ.id,
+        isSimulatedEvent: true,
+      });
+    }
+    next.stage = 'HS_OFFSEASON';
+  }
+  return next;
+}
+
+export function returnToHighSchoolAction(state: CareerState, transferSchoolId?: string): CareerState {
+  const next = cloneState(state);
+  const user = next.players[next.myPlayer.playerId];
+  if (!user) return next;
+  if (transferSchoolId && next.highSchoolTeams?.[transferSchoolId]) {
+    const dest = next.highSchoolTeams[transferSchoolId];
+    user.teamId = dest.id;
+    user.league = 'HS';
+    next.myPlayer.highSchool = dest.commonName;
+    next.myPlayer.memberships = [
+      ...(next.myPlayer.memberships ?? []),
+      {
+        id: `mem_hs_${next.seasonYear + 1}`,
+        playerId: user.id,
+        teamId: dest.id,
+        teamName: dest.commonName,
+        league: 'HS',
+        competitionName: dest.conferenceOrCircuit,
+        seasonLabel: formatSeasonLabel(next.seasonYear + 1),
+        startDate: next.currentDate,
+        role: 'Varsity Transfer',
+        status: 'Active',
+      },
+    ];
+    pushNews(next, {
+      category: 'High School',
+      headline: `${user.firstName} ${user.lastName} Transfers to ${dest.commonName} (${dest.stateCode})`,
+      summary: `In a major high school transfer move, ${user.lastName} joins ${dest.officialName} for next season.`,
+      relatedTeamId: dest.id,
+      relatedPlayerId: user.id,
+      isSimulatedEvent: true,
+    });
+  }
+  return startNextSeason(next, 'HS');
+}
+
+export function graduateHSToCollegeRecruitingAction(state: CareerState): CareerState {
+  const next = cloneState(state);
+  const user = next.players[next.myPlayer.playerId];
+  if (!user) return next;
+  user.league = 'NCAA';
+  user.teamId = 'uncommitted';
+  user.classYear = 'FR';
+  user.age = Math.max(18, user.age + 1);
+  user.ratingContext = 'COLLEGE_SIM_OVR';
+  user.seasonStats = createEmptyStats();
+  next.myPlayer.recruitingProfile = generateRecruitingProfile(user, next.collegeTeams, next.players);
+  next.stage = 'RECRUITING';
+  pushNews(next, {
+    category: 'Recruiting',
+    headline: `${user.firstName} ${user.lastName} Graduates High School — Opens Official NCAA Recruiting`,
+    summary: `Holding ${next.myPlayer.recruitingProfile.offers.length} Division I scholarship offers after starring at ${next.myPlayer.highSchool}.`,
+    relatedPlayerId: user.id,
+    isSimulatedEvent: true,
+  });
+  return next;
+}
+
+export function signWithInternationalClubAction(
+  state: CareerState,
+  clubId: string,
+): CareerState {
+  const next = cloneState(state);
+  const user = next.players[next.myPlayer.playerId];
+  const club = next.intlClubs?.[clubId];
+  if (!user || !club) return next;
+
+  user.league = 'INTL';
+  user.teamId = club.id;
+  user.classYear = undefined;
+  user.ratingContext = 'INTL_SIM_OVR';
+  user.age = Math.max(18, user.age);
+  next.myPlayer.memberships = [
+    ...(next.myPlayer.memberships ?? []),
+    {
+      id: `mem_intl_${club.id}_${next.seasonYear + 1}`,
+      playerId: user.id,
+      teamId: club.id,
+      teamName: club.shortName,
+      league: 'INTL',
+      competitionName: club.continentalLeagueIds.includes('euroleague')
+        ? 'Domestic + EuroLeague'
+        : 'International Pro',
+      seasonLabel: formatSeasonLabel(next.seasonYear + 1),
+      startDate: next.currentDate,
+      role: 'International Signing',
+      status: 'Active',
+    },
+  ];
+
+  pushNews(next, {
+    category: 'International',
+    headline: `${club.canonicalName} Sign ${user.firstName} ${user.lastName} to International Pro Contract`,
+    summary: `${user.lastName} heads to ${club.city}, ${club.countryName} to compete in ${club.continentalLeagueIds.includes('euroleague') ? 'EuroLeague and domestic play' : 'top-tier international pro basketball'}.`,
+    relatedTeamId: club.id,
+    relatedPlayerId: user.id,
+    isSimulatedEvent: true,
+  });
+
+  return startNextSeason(next, 'INTL');
+}
+
+export function advanceIntlPlayoffsAction(state: CareerState, full = false): CareerState {
+  const next = cloneState(state);
+  const po = simulateIntlPlayoffsRound(next, full);
+  if (po.completed) {
+    const awards = computeInternationalSeasonAwards(next);
+    next.intlAwards = [awards, ...(next.intlAwards ?? [])];
+
+    const user = next.players[next.myPlayer.playerId];
+    const euroChamp = po.continentalChampionId ? next.intlClubs?.[po.continentalChampionId] : null;
+    if (user && user.league === 'INTL') {
+      const club = next.intlClubs?.[user.teamId];
+      const wonEuro = euroChamp && euroChamp.id === user.teamId;
+      const wonDom = po.userPlayoffChampionId === user.teamId;
+      if (wonEuro && euroChamp) {
+        next.myPlayer.championships.push({
+          season: next.seasonLabel,
+          league: 'INTL',
+          teamName: `${euroChamp.shortName} (EuroLeague)`,
+        });
+        recordMilestone(
+          next,
+          `euro_champ_${next.seasonYear}`,
+          'EuroLeague Champion',
+          `Won the ${next.seasonLabel} EuroLeague Championship with ${euroChamp.shortName}!`,
+          'INTL',
+        );
+      } else if (wonDom && club) {
+        next.myPlayer.championships.push({
+          season: next.seasonLabel,
+          league: 'INTL',
+          teamName: `${club.shortName} (Domestic)`,
+        });
+      }
+
+      const seasonLog: CareerSeasonLog = {
+        seasonLabel: next.seasonLabel,
+        seasonYear: next.seasonYear,
+        league: 'INTL',
+        teamId: user.teamId,
+        teamName: club?.shortName ?? 'International Club',
+        teamAbbr: club?.abbr ?? 'INT',
+        role: next.myPlayer.nbaRole,
+        overallAtEnd: user.overall,
+        stats: { ...user.seasonStats },
+        awards: awards.individual.filter((a) => a.playerId === user.id).map((a) => a.awardName),
+        teamRecord: club ? `${club.record.wins}-${club.record.losses}` : '0-0',
+        postseasonResult: wonEuro
+          ? 'EuroLeague Champion'
+          : wonDom
+          ? `${po.userPlayoffTitle} Champion`
+          : 'International Playoffs',
+      };
+      next.myPlayer.careerSeasons.push(seasonLog);
+      next.myPlayer.intlYearsCompleted = (next.myPlayer.intlYearsCompleted ?? 0) + 1;
+      next.intlOffers = generateInternationalContractOffers(next);
+    }
+
+    // Finish background NBA season so NBA Draft eligibility works cleanly if user declares
+    finishBackgroundNBASeason(next);
+    if (euroChamp) {
+      pushNews(next, {
+        category: 'International',
+        headline: `${euroChamp.canonicalName} Win the ${next.seasonLabel} EuroLeague Championship`,
+        summary: `${euroChamp.shortName} hoisted the European crown in the Final Four.`,
+        relatedTeamId: euroChamp.id,
+        isSimulatedEvent: true,
+      });
+    }
+    next.stage = 'INTL_OFFSEASON';
+  }
+  return next;
+}
+
+export function declareForNBADraftFromIntlAction(state: CareerState): CareerState {
+  const next = cloneState(state);
+  const user = next.players[next.myPlayer.playerId];
+  if (!user) return next;
+  const club = next.intlClubs?.[user.teamId];
+  user.college = club ? `${club.shortName} (${club.countryName})` : 'International Pro';
+  next.nbaDraft = initializeNBADraft(next, true);
+  next.stage = 'NBA_DRAFT_PREP';
+  pushNews(next, {
+    category: 'Draft',
+    headline: `International Standout ${user.firstName} ${user.lastName} Declares for the ${next.seasonYear} NBA Draft`,
+    summary: `After starring overseas with ${club?.canonicalName ?? 'international pro competition'}, ${user.lastName} enters the NBA Draft Combine.`,
+    relatedPlayerId: user.id,
+    isSimulatedEvent: true,
+  });
+  return next;
+}
+
+export function continueInternationalCareerAction(
+  state: CareerState,
+  targetClubId?: string,
+): CareerState {
+  if (targetClubId) {
+    return signWithInternationalClubAction(state, targetClubId);
+  }
+  return startNextSeason(state, 'INTL');
 }
 
 export function retireMyPlayerAction(state: CareerState): CareerState {

@@ -2,13 +2,13 @@ import React, { useMemo, useState } from 'react';
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Calendar, TrendingUp } from 'lucide-react';
 import { computePlayerAverages } from '../../engine/statistics/statsEngine';
-import { CareerState } from '../../types/basketball';
+import { CareerState, LeagueType } from '../../types/basketball';
 
 interface StatsAndSchedulePageProps {
   state: CareerState;
   onSelectBoxScore: (boxScoreId: string) => void;
   onSelectPlayer: (playerId: string) => void;
-  onSelectTeam: (teamId: string, league: 'NCAA' | 'NBA') => void;
+  onSelectTeam: (teamId: string, league: LeagueType) => void;
 }
 
 type LeaderStat = 'ppg' | 'rpg' | 'apg' | 'spg' | 'bpg' | 'tsPct';
@@ -20,20 +20,35 @@ export const StatsAndSchedulePage: React.FC<StatsAndSchedulePageProps> = ({
   onSelectTeam,
 }) => {
   const user = state.players[state.myPlayer.playerId];
-  const defaultLeague = user?.league === 'NBA' ? 'NBA' : 'NCAA';
+  const defaultLeague: LeagueType = user?.league ?? 'NCAA';
 
   const [subTab, setSubTab] = useState<'schedule' | 'leaders'>('schedule');
-  const [leagueFilter, setLeagueFilter] = useState<'NCAA' | 'NBA'>(defaultLeague);
+  const [leagueFilter, setLeagueFilter] = useState<LeagueType>(defaultLeague);
   const [onlyMyTeam, setOnlyMyTeam] = useState<boolean>(true);
   const [statCat, setStatCat] = useState<LeaderStat>('ppg');
 
   const scheduleGames = useMemo(() => {
-    const raw = leagueFilter === 'NBA' ? state.nbaSchedule : state.collegeSchedule;
+    const raw =
+      leagueFilter === 'NBA'
+        ? state.nbaSchedule
+        : leagueFilter === 'HS'
+        ? state.highSchoolSchedule ?? []
+        : leagueFilter === 'INTL'
+        ? state.intlSchedule ?? []
+        : state.collegeSchedule;
     if (onlyMyTeam && user && user.league === leagueFilter && user.teamId !== 'uncommitted') {
       return raw.filter((g) => g.homeTeamId === user.teamId || g.awayTeamId === user.teamId);
     }
     return raw.slice(0, 120);
-  }, [leagueFilter, state.nbaSchedule, state.collegeSchedule, onlyMyTeam, user]);
+  }, [
+    leagueFilter,
+    state.nbaSchedule,
+    state.collegeSchedule,
+    state.highSchoolSchedule,
+    state.intlSchedule,
+    onlyMyTeam,
+    user,
+  ]);
 
   const leaders = useMemo(() => {
     return Object.values(state.players)
@@ -55,13 +70,19 @@ export const StatsAndSchedulePage: React.FC<StatsAndSchedulePageProps> = ({
     [leaders, statCat],
   );
 
-  const getTeamLabel = (id: string, league: 'NCAA' | 'NBA') =>
-    league === 'NBA'
-      ? state.nbaTeams[id]?.fullName ?? id
-      : state.collegeTeams[id]?.commonName ?? id;
+  const getTeamLabel = (id: string, league: LeagueType) => {
+    if (league === 'NBA') return state.nbaTeams[id]?.fullName ?? id;
+    if (league === 'HS') return state.highSchoolTeams?.[id]?.commonName ?? id;
+    if (league === 'INTL') return state.intlClubs?.[id]?.shortName ?? id;
+    return state.collegeTeams[id]?.commonName ?? id;
+  };
 
-  const getTeamAbbr = (id: string, league: 'NCAA' | 'NBA') =>
-    league === 'NBA' ? state.nbaTeams[id]?.abbr ?? 'NBA' : state.collegeTeams[id]?.abbr ?? 'NCAA';
+  const getTeamAbbr = (id: string, league: LeagueType) => {
+    if (league === 'NBA') return state.nbaTeams[id]?.abbr ?? 'NBA';
+    if (league === 'HS') return state.highSchoolTeams?.[id]?.abbr ?? 'HS';
+    if (league === 'INTL') return state.intlClubs?.[id]?.abbr ?? 'INTL';
+    return state.collegeTeams[id]?.abbr ?? 'NCAA';
+  };
 
   return (
     <div className="space-y-6">
@@ -100,7 +121,7 @@ export const StatsAndSchedulePage: React.FC<StatsAndSchedulePageProps> = ({
             League Leaders
           </button>
           <div className="h-5 w-px bg-white/10 mx-1" />
-          {(['NCAA', 'NBA'] as const).map((lg) => (
+          {(['HS', 'NCAA', 'INTL', 'NBA'] as const).map((lg) => (
             <button
               key={lg}
               type="button"

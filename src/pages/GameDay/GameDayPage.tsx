@@ -153,8 +153,8 @@ export const GameDayPage: React.FC<GameDayPageProps> = ({
   const events = liveBox?.playByPlay ?? [];
   const totalEvents = events.length;
 
-  // Halftime index detection (period 2 for NCAA 2 halves, period 3 for NBA 4 quarters)
-  const halftimePeriodStart = liveBox?.league === 'NBA' ? 3 : 2;
+  // Halftime index detection (period 2 for NCAA 2 halves, period 3 for 4-quarter HS/INTL/NBA)
+  const halftimePeriodStart = liveBox?.league === 'NCAA' ? 2 : 3;
   const halftimeIndex = useMemo(() => {
     if (!events.length) return -1;
     return events.findIndex((e) => e.period === halftimePeriodStart);
@@ -282,12 +282,18 @@ export const GameDayPage: React.FC<GameDayPageProps> = ({
           No Regular-Season Game Queued
         </h2>
         <p className="text-sm text-slate-400 mt-2">
-          {state.stage === 'COLLEGE_SEASON' || state.stage === 'NBA_SEASON'
+          {state.stage === 'HS_SEASON' ||
+          state.stage === 'COLLEGE_SEASON' ||
+          state.stage === 'INTL_SEASON' ||
+          state.stage === 'NBA_SEASON'
             ? 'Advance the calendar to your next scheduled matchup to open the Pregame Hub and Live Game Center.'
             : 'Game Day Hub is active during regular-season play. Continue your current postseason or offseason stage from Career Home.'}
         </p>
         <div className="flex items-center justify-center gap-3 mt-6">
-          {(state.stage === 'COLLEGE_SEASON' || state.stage === 'NBA_SEASON') && (
+          {(state.stage === 'HS_SEASON' ||
+            state.stage === 'COLLEGE_SEASON' ||
+            state.stage === 'INTL_SEASON' ||
+            state.stage === 'NBA_SEASON') && (
             <button
               onClick={onPrepareNextGame}
               className="px-5 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm transition-colors"
@@ -606,15 +612,23 @@ export const GameDayPage: React.FC<GameDayPageProps> = ({
     const curHome = currentEvent?.homeScore ?? 0;
     const curAway = currentEvent?.awayScore ?? 0;
     const curPeriod = currentEvent?.period ?? 1;
-    const curClock = currentEvent?.clock ?? (liveBox.league === 'NBA' ? '12:00' : '20:00');
+    const curClock =
+      currentEvent?.clock ??
+      (liveBox.league === 'NBA'
+        ? '12:00'
+        : liveBox.league === 'INTL'
+        ? '10:00'
+        : liveBox.league === 'HS'
+        ? '8:00'
+        : '20:00');
     const periodLabel =
-      liveBox.league === 'NBA'
-        ? curPeriod <= 4
-          ? `Q${curPeriod}`
-          : `OT${curPeriod - 4}`
-        : curPeriod <= 2
-        ? `${curPeriod}H`
-        : `OT${curPeriod - 2}`;
+      liveBox.league === 'NCAA'
+        ? curPeriod <= 2
+          ? `${curPeriod}H`
+          : `OT${curPeriod - 2}`
+        : curPeriod <= 4
+        ? `Q${curPeriod}`
+        : `OT${curPeriod - 4}`;
 
     const myFinalLine = [...liveBox.home.players, ...liveBox.away.players].find(
       (p) => p.playerId === state.myPlayer.playerId,

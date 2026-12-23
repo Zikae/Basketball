@@ -1,31 +1,49 @@
 import React, { useRef, useState } from 'react';
-import { ArrowRight, Database, FolderOpen, Plus, Trash2, Upload } from 'lucide-react';
+import { ArrowRight, Building2, Database, FolderOpen, Plus, Trash2, Upload } from 'lucide-react';
 import arenaHero from '../../assets/images/arena_hardwood_hero_1797979480098.jpg';
 import { SaveSlotMeta } from '../../types/basketball';
+import { FranchiseSaveSlotMeta } from '../../types/franchise';
 
 interface MainMenuPageProps {
   slots: SaveSlotMeta[];
+  franchiseSlots: FranchiseSaveSlotMeta[];
   onStartNewCareer: (slotId: number) => void;
   onLoadSlot: (slotId: number) => void;
   onDeleteSlot: (slotId: number) => void;
   onImportSave: (jsonText: string, slotId: number) => string | null;
+  onStartNewFranchise: (slotId: number) => void;
+  onLoadFranchiseSlot: (slotId: number) => void;
+  onDeleteFranchiseSlot: (slotId: number) => void;
+  onImportFranchiseSave: (jsonText: string, slotId: number) => string | null;
   onOpenDataSources: () => void;
 }
 
 export const MainMenuPage: React.FC<MainMenuPageProps> = ({
   slots,
+  franchiseSlots,
   onStartNewCareer,
   onLoadSlot,
   onDeleteSlot,
   onImportSave,
+  onStartNewFranchise,
+  onLoadFranchiseSlot,
+  onDeleteFranchiseSlot,
+  onImportFranchiseSave,
   onOpenDataSources,
 }) => {
   const fileRef = useRef<HTMLInputElement>(null);
+  const franchiseFileRef = useRef<HTMLInputElement>(null);
   const [importSlot, setImportSlot] = useState<number>(1);
   const [importError, setImportError] = useState<string | null>(null);
+  const [franchiseImportSlot, setFranchiseImportSlot] = useState<number>(1);
+  const [franchiseImportError, setFranchiseImportError] = useState<string | null>(null);
 
   const firstEmptySlot = slots.find((s) => !s.exists)?.slotId ?? 1;
+  const firstEmptyFranchiseSlot = franchiseSlots.find((s) => !s.exists)?.slotId ?? 1;
   const latestSaved = slots
+    .filter((s) => s.exists)
+    .sort((a, b) => (b.lastSavedAt ?? '').localeCompare(a.lastSavedAt ?? ''))[0];
+  const latestFranchise = franchiseSlots
     .filter((s) => s.exists)
     .sort((a, b) => (b.lastSavedAt ?? '').localeCompare(a.lastSavedAt ?? ''))[0];
 
@@ -42,33 +60,60 @@ export const MainMenuPage: React.FC<MainMenuPageProps> = ({
     e.target.value = '';
   };
 
+  const handleFranchiseFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = String(reader.result ?? '');
+      const err = onImportFranchiseSave(text, franchiseImportSlot);
+      setFranchiseImportError(err);
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
   return (
     <div className="min-h-screen bg-[#090B10] text-slate-100 flex flex-col">
       {/* Top Bar Contract (3 zones) */}
-      <header className="flex items-center justify-between gap-8 px-8 py-4 border-b border-white/10 bg-[#0D1017]">
+      <header className="flex items-center justify-between gap-6 px-8 py-4 border-b border-white/10 bg-[#0D1017]">
         <div className="font-display text-2xl font-extrabold tracking-wide text-white whitespace-nowrap shrink-0">
           COURT LEGACY
         </div>
-        <nav className="hidden md:flex items-center gap-6 text-sm text-slate-400">
-          <span className="whitespace-nowrap shrink-0">362 NCAA Division I Programs</span>
+        <nav className="hidden lg:flex items-center gap-5 text-sm text-slate-400">
+          <span className="whitespace-nowrap shrink-0">U.S. High School (50 States + D.C.)</span>
           <span aria-hidden="true">·</span>
-          <span className="whitespace-nowrap shrink-0">30 NBA Franchises · NBA 2K26 Ratings</span>
+          <span className="whitespace-nowrap shrink-0">365 NCAA D1</span>
+          <span aria-hidden="true">·</span>
+          <span className="whitespace-nowrap shrink-0">61 Intl Clubs</span>
+          <span aria-hidden="true">·</span>
+          <span className="whitespace-nowrap shrink-0">30 NBA Franchises</span>
           <span aria-hidden="true">·</span>
           <button
             type="button"
             onClick={onOpenDataSources}
             className="text-slate-300 hover:text-amber-400 transition-colors whitespace-nowrap shrink-0"
           >
-            Data Sources &amp; Provenance
+            Data Sources
           </button>
         </nav>
-        <button
-          type="button"
-          onClick={() => onStartNewCareer(firstEmptySlot)}
-          className="px-4 py-2 text-sm font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded transition-colors whitespace-nowrap shrink-0"
-        >
-          New MyPLAYER Career
-        </button>
+        <div className="flex items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            data-testid="header-franchise-btn"
+            onClick={() => onStartNewFranchise(firstEmptyFranchiseSlot)}
+            className="px-3.5 py-2 text-xs sm:text-sm font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded transition-colors whitespace-nowrap shrink-0"
+          >
+            Franchise / GM Mode
+          </button>
+          <button
+            type="button"
+            onClick={() => onStartNewCareer(firstEmptySlot)}
+            className="px-3.5 py-2 text-xs sm:text-sm font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded transition-colors whitespace-nowrap shrink-0"
+          >
+            New MyPLAYER
+          </button>
+        </div>
       </header>
 
       {/* Hero Banner with Generated Arena Photography & Measured Scrim */}
@@ -82,13 +127,13 @@ export const MainMenuPage: React.FC<MainMenuPageProps> = ({
         <div className="relative z-10 max-w-6xl mx-auto w-full px-8 py-12 flex flex-col lg:flex-row lg:items-end justify-between gap-8">
           <div className="max-w-2xl">
             <div className="text-xs font-medium text-amber-400 tracking-wide mb-2">
-              2025–26 NCAA Division I &amp; NBA Career Simulation
+              2025–26 Global Basketball Simulation · MyPLAYER Career &amp; Full Franchise / GM Operations
             </div>
             <h1 className="font-display text-5xl sm:text-6xl font-extrabold text-white leading-[0.98] tracking-tight">
-              From Five-Star Recruit to Hall of Fame Legend
+              Play Your Legacy or Run the Entire Front Office
             </h1>
             <p className="text-slate-300 text-base mt-4 max-w-xl leading-relaxed">
-              Build your MyPLAYER with unlimited sandbox attribute upgrades, compete across all 362 Division I programs and 68-team March Madness, enter the two-round NBA Draft, and chase championships across all 30 NBA franchises.
+              Rise as a MyPLAYER from High School to the Hall of Fame, or take full control as General Manager, Head Coach, Athletic Director, or Sporting Director across all 30 NBA franchises, 365 NCAA D1 programs, and 61 international pro clubs.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3 shrink-0">
@@ -115,138 +160,285 @@ export const MainMenuPage: React.FC<MainMenuPageProps> = ({
               <Plus className="w-4 h-4" />
               Create New MyPLAYER
             </button>
+            <button
+              type="button"
+              data-testid="open-franchise-setup-btn"
+              onClick={() => onStartNewFranchise(firstEmptyFranchiseSlot)}
+              className="flex items-center gap-2 px-5 py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm rounded transition-colors whitespace-nowrap"
+            >
+              <Building2 className="w-4 h-4" />
+              Launch Franchise / GM Mode
+            </button>
+            {latestFranchise && (
+              <button
+                type="button"
+                onClick={() => onLoadFranchiseSlot(latestFranchise.slotId)}
+                className="flex items-center gap-2 px-4 py-3 bg-[#171C28] hover:bg-[#1E2536] text-emerald-300 border border-emerald-500/35 font-semibold text-sm rounded transition-colors whitespace-nowrap"
+              >
+                <FolderOpen className="w-4 h-4" />
+                Resume {latestFranchise.teamName}
+              </button>
+            )}
           </div>
         </div>
       </section>
 
-      {/* Career Save Slots & Import */}
-      <main className="max-w-6xl mx-auto w-full px-8 py-10 flex-1 space-y-8">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h2 className="font-display text-2xl font-bold text-white">Career Save Slots</h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Careers auto-save locally in IndexedDB and support full JSON export and import.
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            <label className="text-xs text-slate-400 flex items-center gap-2">
-              Import into:
-              <select
-                value={importSlot}
-                onChange={(e) => setImportSlot(Number(e.target.value))}
-                className="bg-[#11151E] border border-white/15 rounded px-2.5 py-1.5 text-xs text-white"
+      {/* Save Slots & Import */}
+      <main className="max-w-6xl mx-auto w-full px-8 py-10 flex-1 space-y-12">
+        {/* SECTION 1: FRANCHISE & BASKETBALL OPERATIONS SLOTS */}
+        <section className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 className="font-display text-2xl font-bold text-white flex items-center gap-2.5">
+                <Building2 className="w-5 h-5 text-emerald-400" />
+                Franchise, GM &amp; Coaching Save Slots
+              </h2>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Run NBA franchises, Expansion or Fantasy Draft leagues, NCAA D1 programs, or International clubs with full CBA cap, tactics, scouting, and business ops.
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              <label className="text-xs text-slate-400 flex items-center gap-2">
+                Import into:
+                <select
+                  value={franchiseImportSlot}
+                  onChange={(e) => setFranchiseImportSlot(Number(e.target.value))}
+                  className="bg-[#11151E] border border-white/15 rounded px-2.5 py-1.5 text-xs text-white"
+                >
+                  {franchiseSlots.map((s) => (
+                    <option key={s.slotId} value={s.slotId}>
+                      Franchise Slot {s.slotId}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <input
+                ref={franchiseFileRef}
+                type="file"
+                accept=".json,application/json"
+                onChange={handleFranchiseFileChange}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => franchiseFileRef.current?.click()}
+                className="flex items-center gap-2 px-3.5 py-2 text-xs font-medium bg-[#11151E] hover:bg-[#171C28] border border-white/15 rounded text-slate-200 transition-colors"
               >
-                {slots.map((s) => (
-                  <option key={s.slotId} value={s.slotId}>
-                    Slot {s.slotId}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".json,application/json"
-              onChange={handleFileChange}
-              className="hidden"
-            />
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              className="flex items-center gap-2 px-3.5 py-2 text-xs font-medium bg-[#11151E] hover:bg-[#171C28] border border-white/15 rounded text-slate-200 transition-colors"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              Import Save JSON
-            </button>
-            <button
-              type="button"
-              onClick={onOpenDataSources}
-              className="flex items-center gap-2 px-3.5 py-2 text-xs font-medium bg-[#11151E] hover:bg-[#171C28] border border-white/15 rounded text-slate-200 transition-colors"
-            >
-              <Database className="w-3.5 h-3.5" />
-              Data Sources
-            </button>
+                <Upload className="w-3.5 h-3.5" />
+                Import Franchise JSON
+              </button>
+            </div>
           </div>
-        </div>
 
-        {importError && (
-          <div className="p-3 bg-rose-950/50 border border-rose-500/40 rounded text-xs text-rose-200">
-            Import error: {importError}
-          </div>
-        )}
+          {franchiseImportError && (
+            <div className="p-3 bg-rose-950/50 border border-rose-500/40 rounded text-xs text-rose-200">
+              Franchise import error: {franchiseImportError}
+            </div>
+          )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          {slots.map((slot) => (
-            <div
-              key={slot.slotId}
-              className="bg-[#11151E] border border-white/10 rounded-md p-5 flex flex-col justify-between min-h-[188px]"
-            >
-              <div>
-                <div className="flex items-center justify-between text-xs text-slate-400">
-                  <span>Save Slot {slot.slotId}</span>
-                  {slot.exists && slot.overall && (
-                    <span className="font-mono tabular-nums font-bold text-amber-400">
-                      {slot.overall} OVR
-                    </span>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            {franchiseSlots.map((slot) => (
+              <div
+                key={slot.slotId}
+                className="bg-[#11151E] border border-emerald-500/20 rounded-md p-5 flex flex-col justify-between min-h-[188px]"
+              >
+                <div>
+                  <div className="flex items-center justify-between text-xs text-slate-400">
+                    <span>Franchise Slot {slot.slotId}</span>
+                    {slot.exists && slot.recordLabel && (
+                      <span className="font-mono tabular-nums font-bold text-emerald-400">
+                        {slot.recordLabel}
+                      </span>
+                    )}
+                  </div>
+
+                  {slot.exists ? (
+                    <div className="mt-3 space-y-1">
+                      <div className="font-display text-xl font-bold text-white leading-tight truncate">
+                        {slot.teamName}
+                      </div>
+                      <div className="text-xs text-emerald-300 truncate">
+                        {slot.league} · {slot.mode?.replace(/_/g, ' ')}
+                      </div>
+                      <div className="text-xs text-slate-400 truncate">
+                        {slot.seasonLabel} · {slot.stage?.replace(/_/g, ' ')}
+                      </div>
+                      {slot.lastSavedAt && (
+                        <div className="text-[11px] text-slate-500 font-mono pt-1">
+                          Saved {new Date(slot.lastSavedAt).toLocaleDateString()}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="mt-6 text-sm text-slate-400">
+                      Empty Front Office slot ready for NBA, NCAA, International, Expansion, or Fantasy Draft.
+                    </div>
                   )}
                 </div>
 
-                {slot.exists ? (
-                  <div className="mt-3 space-y-1">
-                    <div className="font-display text-xl font-bold text-white leading-tight">
-                      {slot.playerName}
-                    </div>
-                    <div className="text-xs text-slate-300">
-                      {slot.position} · {slot.teamName}
-                    </div>
-                    <div className="text-xs text-slate-400">
-                      {slot.seasonLabel} Season · {slot.stage?.replace(/_/g, ' ')}
-                    </div>
-                    {slot.lastSavedAt && (
-                      <div className="text-[11px] text-slate-500 font-mono pt-1">
-                        Saved {new Date(slot.lastSavedAt).toLocaleDateString()}
-                      </div>
+                <div className="mt-5 flex items-center gap-2">
+                  {slot.exists ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => onLoadFranchiseSlot(slot.slotId)}
+                        className="flex-1 py-2 px-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs rounded transition-colors"
+                      >
+                        Load Franchise
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteFranchiseSlot(slot.slotId)}
+                        aria-label={`Delete Franchise Slot ${slot.slotId}`}
+                        className="p-2 bg-[#171C28] hover:bg-rose-950/60 hover:text-rose-300 border border-white/10 rounded text-slate-400 transition-colors"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onStartNewFranchise(slot.slotId)}
+                      className="w-full py-2 px-3 bg-[#171C28] hover:bg-emerald-500 hover:text-slate-950 border border-emerald-500/25 text-slate-200 font-semibold text-xs rounded transition-colors"
+                    >
+                      New Franchise in Slot {slot.slotId}
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* SECTION 2: MYPLAYER CAREER SAVE SLOTS */}
+        <section className="space-y-5 pt-2 border-t border-white/10">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 className="font-display text-2xl font-bold text-white">MyPLAYER Career Save Slots</h2>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Careers auto-save locally in IndexedDB and support full JSON export and import.
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              <label className="text-xs text-slate-400 flex items-center gap-2">
+                Import into:
+                <select
+                  value={importSlot}
+                  onChange={(e) => setImportSlot(Number(e.target.value))}
+                  className="bg-[#11151E] border border-white/15 rounded px-2.5 py-1.5 text-xs text-white"
+                >
+                  {slots.map((s) => (
+                    <option key={s.slotId} value={s.slotId}>
+                      Slot {s.slotId}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".json,application/json"
+                onChange={handleFileChange}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                className="flex items-center gap-2 px-3.5 py-2 text-xs font-medium bg-[#11151E] hover:bg-[#171C28] border border-white/15 rounded text-slate-200 transition-colors"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                Import Career JSON
+              </button>
+              <button
+                type="button"
+                onClick={onOpenDataSources}
+                className="flex items-center gap-2 px-3.5 py-2 text-xs font-medium bg-[#11151E] hover:bg-[#171C28] border border-white/15 rounded text-slate-200 transition-colors"
+              >
+                <Database className="w-3.5 h-3.5" />
+                Data Sources
+              </button>
+            </div>
+          </div>
+
+          {importError && (
+            <div className="p-3 bg-rose-950/50 border border-rose-500/40 rounded text-xs text-rose-200">
+              Import error: {importError}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            {slots.map((slot) => (
+              <div
+                key={slot.slotId}
+                className="bg-[#11151E] border border-white/10 rounded-md p-5 flex flex-col justify-between min-h-[188px]"
+              >
+                <div>
+                  <div className="flex items-center justify-between text-xs text-slate-400">
+                    <span>Save Slot {slot.slotId}</span>
+                    {slot.exists && slot.overall && (
+                      <span className="font-mono tabular-nums font-bold text-amber-400">
+                        {slot.overall} OVR
+                      </span>
                     )}
                   </div>
-                ) : (
-                  <div className="mt-6 text-sm text-slate-400">
-                    Empty career slot ready for a new MyPLAYER.
-                  </div>
-                )}
-              </div>
 
-              <div className="mt-5 flex items-center gap-2">
-                {slot.exists ? (
-                  <>
+                  {slot.exists ? (
+                    <div className="mt-3 space-y-1">
+                      <div className="font-display text-xl font-bold text-white leading-tight">
+                        {slot.playerName}
+                      </div>
+                      <div className="text-xs text-slate-300">
+                        {slot.position} · {slot.teamName}
+                      </div>
+                      <div className="text-xs text-slate-400">
+                        {slot.seasonLabel} Season · {slot.stage?.replace(/_/g, ' ')}
+                      </div>
+                      {slot.lastSavedAt && (
+                        <div className="text-[11px] text-slate-500 font-mono pt-1">
+                          Saved {new Date(slot.lastSavedAt).toLocaleDateString()}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="mt-6 text-sm text-slate-400">
+                      Empty career slot ready for a new MyPLAYER.
+                    </div>
+                  )}
+                </div>
+
+                <div className="mt-5 flex items-center gap-2">
+                  {slot.exists ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => onLoadSlot(slot.slotId)}
+                        className="flex-1 py-2 px-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs rounded transition-colors"
+                      >
+                        Load Career
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteSlot(slot.slotId)}
+                        aria-label={`Delete Save Slot ${slot.slotId}`}
+                        className="p-2 bg-[#171C28] hover:bg-rose-950/60 hover:text-rose-300 border border-white/10 rounded text-slate-400 transition-colors"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </>
+                  ) : (
                     <button
                       type="button"
-                      onClick={() => onLoadSlot(slot.slotId)}
-                      className="flex-1 py-2 px-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs rounded transition-colors"
+                      onClick={() => onStartNewCareer(slot.slotId)}
+                      className="w-full py-2 px-3 bg-[#171C28] hover:bg-amber-500 hover:text-slate-950 border border-white/10 text-slate-200 font-semibold text-xs rounded transition-colors"
                     >
-                      Load Career
+                      Start Career in Slot {slot.slotId}
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => onDeleteSlot(slot.slotId)}
-                      aria-label={`Delete Save Slot ${slot.slotId}`}
-                      className="p-2 bg-[#171C28] hover:bg-rose-950/60 hover:text-rose-300 border border-white/10 rounded text-slate-400 transition-colors"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => onStartNewCareer(slot.slotId)}
-                    className="w-full py-2 px-3 bg-[#171C28] hover:bg-amber-500 hover:text-slate-950 border border-white/10 text-slate-200 font-semibold text-xs rounded transition-colors"
-                  >
-                    Start Career in Slot {slot.slotId}
-                  </button>
-                )}
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        </section>
       </main>
     </div>
   );

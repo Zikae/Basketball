@@ -2,8 +2,9 @@ import React from 'react';
 import { X } from 'lucide-react';
 import { BADGE_DEFINITIONS } from '../../data/badges';
 import { formatHeight } from '../../engine/ratings/overall';
+import { getRatingContextForLeague, getRatingContextLabel } from '../../engine/rulesets/competitionRulesets';
 import { computePlayerAverages, findPlayerComparisons } from '../../engine/statistics/statsEngine';
-import { AttributeKey, CareerState, Player } from '../../types/basketball';
+import { AttributeKey, CareerState, LeagueType, Player } from '../../types/basketball';
 import { TeamLogo } from '../common/TeamLogo';
 
 interface PlayerProfileModalProps {
@@ -11,7 +12,7 @@ interface PlayerProfileModalProps {
   state: CareerState;
   onClose: () => void;
   onSelectPlayer: (playerId: string) => void;
-  onSelectTeam: (teamId: string, league: 'NCAA' | 'NBA') => void;
+  onSelectTeam: (teamId: string, league: LeagueType) => void;
 }
 
 const ATTR_GROUPS: { title: string; keys: [AttributeKey, string][] }[] = [
@@ -88,21 +89,40 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
 }) => {
   const avg = computePlayerAverages(player.seasonStats);
   const comps = findPlayerComparisons(player, state.players, 4);
-  const team =
-    player.league === 'NBA'
-      ? state.nbaTeams[player.teamId]
-      : state.collegeTeams[player.teamId];
-  const teamName =
-    player.league === 'NBA'
-      ? state.nbaTeams[player.teamId]?.fullName ?? 'Free Agent'
-      : state.collegeTeams[player.teamId]?.commonName ?? 'Uncommitted';
+
+  const nbaTeam = player.league === 'NBA' ? state.nbaTeams[player.teamId] : undefined;
+  const collegeTeam = player.league === 'NCAA' ? state.collegeTeams[player.teamId] : undefined;
+  const hsTeam = player.league === 'HS' ? state.highSchoolTeams?.[player.teamId] : undefined;
+  const intlTeam = player.league === 'INTL' ? state.intlClubs?.[player.teamId] : undefined;
+  const team = nbaTeam ?? collegeTeam ?? hsTeam ?? intlTeam;
+  const teamLogoUrl =
+    nbaTeam?.logoUrl ??
+    collegeTeam?.logoUrl ??
+    hsTeam?.logoMeta.logoUrl ??
+    intlTeam?.logoMeta.logoUrl ??
+    undefined;
+
+  const teamName = nbaTeam
+    ? nbaTeam.fullName
+    : collegeTeam
+    ? collegeTeam.commonName
+    : hsTeam
+    ? hsTeam.officialName
+    : intlTeam
+    ? intlTeam.canonicalName
+    : player.league === 'NBA'
+    ? 'Free Agent'
+    : 'Uncommitted';
+
+  const ratingCtx = player.ratingContext ?? getRatingContextForLeague(player.league, Boolean(player.nba2kMeta));
+  const ratingCtxLabel = getRatingContextLabel(ratingCtx);
 
   const provenanceLabel =
     player.isUser
       ? 'MyPlayer Career Profile'
       : player.dataProvenance === 'verified_real'
       ? 'Verified Real Athlete'
-      : 'Generated Fictional Simulation Player';
+      : 'GENERATED_SIMULATION Player';
 
   return (
     <div
@@ -116,7 +136,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
           <div className="flex items-center gap-4">
             {team && (
               <TeamLogo
-                logoUrl={team.logoUrl}
+                logoUrl={teamLogoUrl}
                 abbr={team.abbr}
                 name={teamName}
                 primaryColor={team.primaryColor}
@@ -168,8 +188,8 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
         </div>
 
         <div className="overflow-y-auto p-6 space-y-6">
-          {/* NBA 2K26 Rating Provenance Banner (Mandatory Section 10 transparency) */}
-          {player.nba2kMeta && (
+          {/* Rating Provenance Banner */}
+          {player.nba2kMeta ? (
             <div className="bg-[#0D1017] border border-white/10 rounded-md px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div>
                 <span className="font-semibold text-amber-400">
@@ -182,9 +202,30 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                     : 'Calibrated 2K26 Estimate (Unverified Launch Slot)'}
                 </span>
               </div>
-              <span className="text-slate-400">
-                Sub-attributes: Derived Simulation Estimates
-              </span>
+              <span className="text-slate-400">Sub-attributes: Derived Simulation Estimates</span>
+            </div>
+          ) : (
+            <div className="bg-[#0D1017] border border-white/10 rounded-md px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div>
+                <span className="font-semibold text-amber-400">{ratingCtxLabel}</span>
+                <span className="text-slate-400 ml-2">
+                  · Scale: {ratingCtx} · Status: {player.dataStatus ?? (player.dataProvenance === 'verified_real' ? 'VERIFIED' : 'GENERATED_SIMULATION')}
+                </span>
+              </div>
+              {player.sourceUrl ? (
+                <a
+                  href={player.sourceUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-amber-400 hover:underline"
+                >
+                  Verified Source{player.lastVerifiedAt ? ` (${player.lastVerifiedAt})` : ''}
+                </a>
+              ) : (
+                <span className="text-slate-400">
+                  {player.dataProvenance === 'verified_real' ? 'Verified Roster Record' : 'Simulation Generated Depth'}
+                </span>
+              )}
             </div>
           )}
 
@@ -193,7 +234,7 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
             <div>
               <div className="text-slate-400">Height / Weight</div>
               <div className="font-mono tabular-nums text-white font-semibold mt-0.5">
-                {formatHeight(player.heightInches)} · {player.weightLbs} lbs
+                {player.heightDisplayOverride ?? formatHeight(player.heightInches)} · {player.weightLbs} lbs
               </div>
             </div>
             <div>
@@ -205,7 +246,12 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
             <div>
               <div className="text-slate-400">Age / Class</div>
               <div className="font-mono tabular-nums text-white font-semibold mt-0.5">
-                {player.age} yrs {player.classYear ? `· ${player.classYear}` : `· ${player.nbaExperience}Y NBA`}
+                {player.age} yrs{' '}
+                {player.classYear
+                  ? `· ${player.classYear}`
+                  : player.league === 'INTL'
+                  ? '· Intl Pro'
+                  : `· ${player.nbaExperience}Y NBA`}
               </div>
             </div>
             <div>
@@ -215,14 +261,20 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
               </div>
             </div>
             <div>
-              <div className="text-slate-400">College / Origin</div>
-              <div className="text-white font-medium mt-0.5 truncate">{player.college ?? player.nationality}</div>
+              <div className="text-slate-400">Origin / School</div>
+              <div className="text-white font-medium mt-0.5 truncate">
+                {player.college ?? player.nationality}
+              </div>
             </div>
             <div>
               <div className="text-slate-400">Contract</div>
               <div className="font-mono tabular-nums text-white font-semibold mt-0.5">
                 {player.contract
-                  ? `$${player.contract.annualSalaryM.toFixed(1)}M / ${player.contract.yearsRemaining}Y`
+                  ? `$${player.contract.annualSalaryM.toFixed(2)}M / ${player.contract.yearsRemaining}Y`
+                  : player.league === 'HS'
+                  ? 'Varsity Eligibility'
+                  : player.league === 'INTL'
+                  ? 'Club Pro Contract'
                   : 'NCAA Scholarship'}
               </div>
             </div>

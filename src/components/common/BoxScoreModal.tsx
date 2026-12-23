@@ -1,6 +1,6 @@
 import React from 'react';
 import { X } from 'lucide-react';
-import { CareerState, GameBoxScore, TeamBoxScore } from '../../types/basketball';
+import { CareerState, GameBoxScore, LeagueType, TeamBoxScore } from '../../types/basketball';
 import { TeamLogo } from './TeamLogo';
 
 interface BoxScoreModalProps {
@@ -8,7 +8,7 @@ interface BoxScoreModalProps {
   state: CareerState;
   onClose: () => void;
   onSelectPlayer: (playerId: string) => void;
-  onSelectTeam: (teamId: string, league: 'NCAA' | 'NBA') => void;
+  onSelectTeam: (teamId: string, league: LeagueType) => void;
 }
 
 export const BoxScoreModal: React.FC<BoxScoreModalProps> = ({
@@ -27,6 +27,22 @@ export const BoxScoreModal: React.FC<BoxScoreModalProps> = ({
         secondaryColor: t?.secondaryColor ?? '#f8fafc',
       };
     }
+    if (box.league === 'HS') {
+      const t = state.highSchoolTeams?.[teamId];
+      return {
+        logoUrl: t?.logoMeta.logoUrl ?? undefined,
+        primaryColor: t?.primaryColor ?? '#1e293b',
+        secondaryColor: t?.secondaryColor ?? '#f8fafc',
+      };
+    }
+    if (box.league === 'INTL') {
+      const t = state.intlClubs?.[teamId];
+      return {
+        logoUrl: t?.logoMeta.logoUrl ?? undefined,
+        primaryColor: t?.primaryColor ?? '#1e293b',
+        secondaryColor: t?.secondaryColor ?? '#f8fafc',
+      };
+    }
     const t = state.collegeTeams[teamId];
     return {
       logoUrl: t?.logoUrl,
@@ -39,9 +55,9 @@ export const BoxScoreModal: React.FC<BoxScoreModalProps> = ({
   const awayVis = getTeamVisual(box.away.teamId);
 
   const periodLabels =
-    box.league === 'NBA'
-      ? ['Q1', 'Q2', 'Q3', 'Q4', ...Array.from({ length: box.overtimePeriods }, (_, i) => `OT${i + 1}`)]
-      : ['1H', '2H', ...Array.from({ length: box.overtimePeriods }, (_, i) => `OT${i + 1}`)];
+    box.league === 'NCAA'
+      ? ['1H', '2H', ...Array.from({ length: box.overtimePeriods }, (_, i) => `OT${i + 1}`)]
+      : ['Q1', 'Q2', 'Q3', 'Q4', ...Array.from({ length: box.overtimePeriods }, (_, i) => `OT${i + 1}`)];
 
   const renderTable = (side: TeamBoxScore) => (
     <div className="space-y-2">

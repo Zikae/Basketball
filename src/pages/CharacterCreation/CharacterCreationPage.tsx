@@ -16,10 +16,14 @@ import { CharacterCreationInput } from '../../engine/season-management/careerMan
 import {
   AttributeKey,
   BodyFrame,
+  GlobalCareerPathway,
   HandPreference,
   PlayerAttributes,
   Position,
 } from '../../types/basketball';
+import { HIGH_SCHOOL_SEEDS } from '../../data/highSchool/schools';
+import { INTERNATIONAL_CLUB_SEEDS } from '../../data/international/clubs';
+import { NBA_TEAM_SEEDS } from '../../data/nba/teams';
 
 interface CharacterCreationPageProps {
   slotId: number;
@@ -141,18 +145,21 @@ export const CharacterCreationPage: React.FC<CharacterCreationPageProps> = ({
   onBack,
   onComplete,
 }) => {
+  const [pathway, setPathway] = useState<GlobalCareerPathway>('US_HIGH_SCHOOL');
+  const [startingTeamId, setStartingTeamId] = useState<string>('hs_sierra_canyon_ca');
+  const [hsClassYear, setHsClassYear] = useState<'FR' | 'SO' | 'JR' | 'SR'>('SR');
   const [step, setStep] = useState<'identity' | 'archetype' | 'attributes'>('identity');
   const [firstName, setFirstName] = useState('Marcus');
   const [lastName, setLastName] = useState('Vance');
   const [nickname, setNickname] = useState('Showtime');
   const [jerseyNumber, setJerseyNumber] = useState(1);
-  const [dateOfBirth, setDateOfBirth] = useState('2006-06-18');
-  const [age, setAge] = useState(19);
+  const [dateOfBirth, setDateOfBirth] = useState('2008-06-18');
+  const [age, setAge] = useState(17);
   const [nationality, setNationality] = useState('American');
   const [country, setCountry] = useState('United States');
-  const [hometown, setHometown] = useState('Chicago');
-  const [stateOrRegion, setStateOrRegion] = useState('Illinois');
-  const [highSchool, setHighSchool] = useState('Simeon Career Academy');
+  const [hometown, setHometown] = useState('Chatsworth');
+  const [stateOrRegion, setStateOrRegion] = useState('California');
+  const [highSchool, setHighSchool] = useState('Sierra Canyon School');
   const [preferredHand, setPreferredHand] = useState<HandPreference>('Right');
   const [secondaryHand, setSecondaryHand] = useState<HandPreference>('Left');
 
@@ -171,6 +178,58 @@ export const CharacterCreationPage: React.FC<CharacterCreationPageProps> = ({
   );
   const [activeAttrTab, setActiveAttrTab] = useState('finishing');
   const [validationError, setValidationError] = useState<string | null>(null);
+
+  const prepSchools = useMemo(
+    () =>
+      HIGH_SCHOOL_SEEDS.filter((s) => s.schoolType === 'Prep' || s.schoolType === 'Academy').sort(
+        (a, b) => b.prestige - a.prestige,
+      ),
+    [],
+  );
+  const allHighSchools = useMemo(
+    () => [...HIGH_SCHOOL_SEEDS].sort((a, b) => a.stateCode.localeCompare(b.stateCode) || b.prestige - a.prestige),
+    [],
+  );
+  const allIntlClubs = useMemo(
+    () => [...INTERNATIONAL_CLUB_SEEDS].sort((a, b) => b.prestige - a.prestige),
+    [],
+  );
+
+  const handlePathwaySelect = (nextPathway: GlobalCareerPathway) => {
+    setPathway(nextPathway);
+    if (nextPathway === 'US_HIGH_SCHOOL') {
+      setStartingTeamId('hs_sierra_canyon_ca');
+      setAge(17);
+      setHsClassYear('SR');
+      setHighSchool('Sierra Canyon School');
+    } else if (nextPathway === 'US_PREP_SCHOOL') {
+      const def = prepSchools[0]?.id ?? 'hs_montverde_fl';
+      setStartingTeamId(def);
+      setAge(18);
+      setHsClassYear('SR');
+      setHighSchool(prepSchools[0]?.officialName ?? 'Montverde Academy');
+    } else if (nextPathway === 'INTL_PRO_DEV' || nextPathway === 'INTL_ACADEMY') {
+      setStartingTeamId('club_real_madrid_es');
+      setAge(18);
+      setCountry('Spain');
+      setNationality('Spanish');
+    } else if (nextPathway === 'NCAA_DIRECT') {
+      setStartingTeamId('');
+      setAge(19);
+    } else if (nextPathway === 'NBA_SANDBOX') {
+      setStartingTeamId('nba_lal');
+      setAge(20);
+    }
+  };
+
+  const launchCtaLabel =
+    pathway === 'US_HIGH_SCHOOL' || pathway === 'US_PREP_SCHOOL'
+      ? 'Start High School Career'
+      : pathway === 'INTL_PRO_DEV' || pathway === 'INTL_ACADEMY'
+      ? 'Start International Career'
+      : pathway === 'NBA_SANDBOX'
+      ? 'Enter NBA Sandbox'
+      : 'Enter College Recruiting';
 
   const maxCap = overdriveEnabled ? 120 : 99;
   const standingReachInches = Math.round(heightInches * 1.25 + (wingspanInches - heightInches) * 0.45);
@@ -265,6 +324,9 @@ export const CharacterCreationPage: React.FC<CharacterCreationPageProps> = ({
       archetypeId,
       attributes,
       overdriveEnabled,
+      pathway,
+      startingTeamId: startingTeamId || undefined,
+      hsClassYear,
     });
   };
 
@@ -313,7 +375,7 @@ export const CharacterCreationPage: React.FC<CharacterCreationPageProps> = ({
           onClick={handleSubmit}
           className="flex items-center gap-2 px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold rounded transition-colors whitespace-nowrap"
         >
-          Enter College Recruiting
+          {launchCtaLabel}
           <ArrowRight className="w-4 h-4" />
         </button>
       </header>
@@ -329,6 +391,151 @@ export const CharacterCreationPage: React.FC<CharacterCreationPageProps> = ({
 
           {step === 'identity' && (
             <div className="space-y-6">
+              {/* GLOBAL CAREER PATHWAY PICKER */}
+              <div className="bg-[#11151E] border border-amber-500/30 rounded-md p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-amber-400">
+                      Global Basketball Career Pathways
+                    </div>
+                    <h2 className="font-display text-xl font-bold text-white">
+                      Choose Your Starting Origin
+                    </h2>
+                  </div>
+                  <span className="text-xs text-slate-400">
+                    Seamless HS → NCAA / Overseas Pro → NBA Draft progression
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+                  {(
+                    [
+                      ['US_HIGH_SCHOOL', 'U.S. High School', 'All 50 States + D.C.'],
+                      ['US_PREP_SCHOOL', 'Prep / Academy', 'Montverde, IMG, Oak Hill'],
+                      ['INTL_PRO_DEV', 'International Pro', 'EuroLeague, NBL, B.League'],
+                      ['NCAA_DIRECT', 'NCAA Recruiting', '365 D1 Programs'],
+                      ['NBA_SANDBOX', 'NBA Sandbox', 'Direct to 30 NBA Teams'],
+                    ] as [GlobalCareerPathway, string, string][]
+                  ).map(([id, label, sub]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => handlePathwaySelect(id)}
+                      className={`p-3 rounded-md border text-left transition-colors ${
+                        pathway === id
+                          ? 'bg-amber-500 text-slate-950 border-amber-500'
+                          : 'bg-[#090B10] border-white/10 text-slate-200 hover:border-white/25'
+                      }`}
+                    >
+                      <div className="text-xs font-bold leading-tight">{label}</div>
+                      <div
+                        className={`text-[10px] mt-1 leading-snug ${
+                          pathway === id ? 'text-slate-900 font-medium' : 'text-slate-400'
+                        }`}
+                      >
+                        {sub}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+
+                {(pathway === 'US_HIGH_SCHOOL' || pathway === 'US_PREP_SCHOOL') && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-white/10">
+                    <label className="block text-xs sm:col-span-2">
+                      <span className="text-slate-400">
+                        {pathway === 'US_PREP_SCHOOL'
+                          ? 'Select Prep School / National Academy'
+                          : 'Select Real U.S. High School (All 50 States + D.C.)'}
+                      </span>
+                      <select
+                        value={startingTeamId}
+                        onChange={(e) => {
+                          setStartingTeamId(e.target.value);
+                          const found = HIGH_SCHOOL_SEEDS.find((s) => s.id === e.target.value);
+                          if (found) {
+                            setHighSchool(found.officialName);
+                            setHometown(found.city);
+                            setStateOrRegion(found.stateCode);
+                          }
+                        }}
+                        className="mt-1 w-full bg-[#090B10] border border-white/15 rounded px-3 py-2 text-xs text-white"
+                      >
+                        {(pathway === 'US_PREP_SCHOOL' ? prepSchools : allHighSchools).map((s) => (
+                          <option key={s.id} value={s.id}>
+                            [{s.stateCode}] {s.officialName} — {s.city} ({s.schoolType} · {s.prestige} Prestige)
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="block text-xs">
+                      <span className="text-slate-400">Starting Class Year</span>
+                      <select
+                        value={hsClassYear}
+                        onChange={(e) => {
+                          const cy = e.target.value as 'FR' | 'SO' | 'JR' | 'SR';
+                          setHsClassYear(cy);
+                          setAge(cy === 'FR' ? 14 : cy === 'SO' ? 15 : cy === 'JR' ? 16 : 17);
+                        }}
+                        className="mt-1 w-full bg-[#090B10] border border-white/15 rounded px-3 py-2 text-xs text-white"
+                      >
+                        <option value="FR">Freshman (9th Grade)</option>
+                        <option value="SO">Sophomore (10th Grade)</option>
+                        <option value="JR">Junior (11th Grade)</option>
+                        <option value="SR">Senior (12th Grade)</option>
+                      </select>
+                    </label>
+                  </div>
+                )}
+
+                {(pathway === 'INTL_PRO_DEV' || pathway === 'INTL_ACADEMY') && (
+                  <div className="pt-2 border-t border-white/10">
+                    <label className="block text-xs">
+                      <span className="text-slate-400">
+                        Select Real International Pro Club (EuroLeague, ACB, NBL, B.League, CBA, BAL, NBB)
+                      </span>
+                      <select
+                        value={startingTeamId}
+                        onChange={(e) => {
+                          setStartingTeamId(e.target.value);
+                          const found = INTERNATIONAL_CLUB_SEEDS.find((c) => c.id === e.target.value);
+                          if (found) {
+                            setCountry(found.countryName);
+                            setHometown(found.city);
+                            setStateOrRegion(found.region);
+                          }
+                        }}
+                        className="mt-1 w-full bg-[#090B10] border border-white/15 rounded px-3 py-2 text-xs text-white"
+                      >
+                        {allIntlClubs.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            [{c.countryCode}] {c.canonicalName} — {c.city}, {c.countryName} ({c.prestige} Prestige)
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                )}
+
+                {pathway === 'NBA_SANDBOX' && (
+                  <div className="pt-2 border-t border-white/10">
+                    <label className="block text-xs">
+                      <span className="text-slate-400">Select Starting NBA Franchise (Sandbox Direct)</span>
+                      <select
+                        value={startingTeamId}
+                        onChange={(e) => setStartingTeamId(e.target.value)}
+                        className="mt-1 w-full bg-[#090B10] border border-white/15 rounded px-3 py-2 text-xs text-white"
+                      >
+                        {NBA_TEAM_SEEDS.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.city} {t.name} ({t.conference} · {t.division})
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                )}
+              </div>
+
               <div className="bg-[#11151E] border border-white/10 rounded-md p-6 space-y-4">
                 <h2 className="font-display text-xl font-bold text-white">Player Identity</h2>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -380,13 +587,13 @@ export const CharacterCreationPage: React.FC<CharacterCreationPageProps> = ({
                     />
                   </label>
                   <label className="block text-xs">
-                    <span className="text-slate-400">Starting Age (18–22)</span>
+                    <span className="text-slate-400">Starting Age (14–22)</span>
                     <input
                       type="number"
-                      min={18}
+                      min={14}
                       max={22}
                       value={age}
-                      onChange={(e) => setAge(Math.max(18, Math.min(22, Number(e.target.value) || 19)))}
+                      onChange={(e) => setAge(Math.max(14, Math.min(22, Number(e.target.value) || 17)))}
                       className="mt-1 w-full bg-[#090B10] border border-white/15 rounded px-3 py-2 text-sm font-mono text-white"
                     />
                   </label>
@@ -841,7 +1048,7 @@ export const CharacterCreationPage: React.FC<CharacterCreationPageProps> = ({
                   onClick={handleSubmit}
                   className="flex items-center gap-2 px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold rounded"
                 >
-                  Finalize Player &amp; Enter Recruiting
+                  Finalize Player &amp; {launchCtaLabel}
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>

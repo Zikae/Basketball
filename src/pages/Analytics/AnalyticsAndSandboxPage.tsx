@@ -6,6 +6,7 @@ import {
   Layers,
   PlusCircle,
   RotateCcw,
+  Search,
   Target,
   Upload,
   UserPlus,
@@ -40,14 +41,21 @@ import {
   validateAndParseCustomPackage,
 } from '../../services/saves/saveManager';
 import { HalfCourtShotChart } from '../../components/analytics/HalfCourtShotChart';
+import {
+  estimateCrossLeagueTranslation,
+  getRatingContextForLeague,
+  getRatingContextLabel,
+} from '../../engine/rulesets/competitionRulesets';
 
-type AnalyticsTab = 'compare' | 'shotchart' | 'lineup' | 'custom';
+type AnalyticsTab = 'globalsearch' | 'compare' | 'shotchart' | 'lineup' | 'custom';
 
 interface AnalyticsAndSandboxPageProps {
   state: CareerState;
   onSaveLineupOverride: (teamId: string, override: TeamLineupOverride | null) => void;
   onAddCustomPlayer: (player: Player) => void;
   onApplyCustomPackage: (pkg: CustomRosterPackage) => void;
+  onSelectPlayer?: (playerId: string) => void;
+  onSelectTeam?: (teamId: string, league: LeagueType) => void;
 }
 
 const POSITIONS: Position[] = ['PG', 'SG', 'SF', 'PF', 'C'];
@@ -79,28 +87,119 @@ export const AnalyticsAndSandboxPage: React.FC<AnalyticsAndSandboxPageProps> = (
   onSaveLineupOverride,
   onAddCustomPlayer,
   onApplyCustomPackage,
+  onSelectPlayer,
+  onSelectTeam,
 }) => {
   const [tab, setTab] = useState<AnalyticsTab>('compare');
+  const [globalQuery, setGlobalQuery] = useState('');
+  const [globalLeagueFilter, setGlobalLeagueFilter] = useState<'ALL' | LeagueType>('ALL');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   const user = state.players[state.myPlayer.playerId];
   const life = useMemo(() => ensureCareerLife(state), [state]);
 
-  // Sortable pool for comparisons (MyPlayer + NBA stars + top college players)
+  // Global search results across all 4 leagues (HS, NCAA, INTL, NBA)
+  const globalSearchResults = useMemo(() => {
+    const q = globalQuery.trim().toLowerCase();
+    const teams: { id: string; name: string; subtitle: string; league: LeagueType; ovr: number }[] = [];
+    const players: Player[] = [];
+
+    if (globalLeagueFilter === 'ALL' || globalLeagueFilter === 'HS') {
+      for (const s of Object.values(state.highSchoolTeams ?? {})) {
+        if (!q || `${s.officialName} ${s.commonName} ${s.city} ${s.stateName} ${s.stateCode}`.toLowerCase().includes(q)) {
+          teams.push({
+            id: s.id,
+            name: s.officialName,
+            subtitle: `${s.city}, ${s.stateCode} · ${s.schoolType} · ${s.associationAbbr}`,
+            league: 'HS',
+            ovr: s.teamOverall,
+          });
+        }
+      }
+    }
+    if (globalLeagueFilter === 'ALL' || globalLeagueFilter === 'INTL') {
+      for (const c of Object.values(state.intlClubs ?? {})) {
+        if (!q || `${c.canonicalName} ${c.shortName} ${c.city} ${c.countryName} ${c.region}`.toLowerCase().includes(q)) {
+          teams.push({
+            id: c.id,
+            name: c.canonicalName,
+            subtitle: `${c.city}, ${c.countryName} · ${c.region}`,
+            league: 'INTL',
+            ovr: c.teamOverall,
+          });
+        }
+      }
+    }
+    if (globalLeagueFilter === 'ALL' || globalLeagueFilter === 'NCAA') {
+      for (const t of Object.values(state.collegeTeams)) {
+        if (!q || `${t.officialName} ${t.commonName} ${t.mascot} ${t.city} ${t.state}`.toLowerCase().includes(q)) {
+          teams.push({
+            id: t.id,
+            name: `${t.commonName} ${t.mascot}`,
+            subtitle: `${t.city}, ${t.state} · NCAA D1`,
+            league: 'NCAA',
+            ovr: t.teamOverall,
+          });
+        }
+      }
+    }
+    if (globalLeagueFilter === 'ALL' || globalLeagueFilter === 'NBA') {
+      for (const t of Object.values(state.nbaTeams)) {
+        if (!q || `${t.fullName} ${t.abbr} ${t.city}`.toLowerCase().includes(q)) {
+          teams.push({
+            id: t.id,
+            name: t.fullName,
+            subtitle: `${t.conference} · ${t.division}`,
+            league: 'NBA',
+            ovr: t.teamOverall,
+          });
+        }
+      }
+    }
+
+    for (const p of Object.values(state.players)) {
+      if (globalLeagueFilter !== 'ALL' && p.league !== globalLeagueFilter) continue;
+      if (!q) {
+        if (p.dataProvenance === 'verified_real' || p.isUser) players.push(p);
+      } else if (`${p.firstName} ${p.lastName} ${p.position} ${p.nationality} ${p.archetype}`.toLowerCase().includes(q)) {
+        players.push(p);
+      }
+    }
+
+    teams.sort((a, b) => b.ovr - a.ovr);
+    players.sort((a, b) => {
+      const aV = a.dataProvenance === 'verified_real' || a.isUser ? 1 : 0;
+      const bV = b.dataProvenance === 'verified_real' || b.isUser ? 1 : 0;
+      if (aV !== bV) return bV - aV;
+      return b.overall - a.overall;
+    });
+
+    return { teams: teams.slice(0, 30), players: players.slice(0, 40) };
+  }, [globalQuery, globalLeagueFilter, state]);
+
+  // Sortable pool for comparisons (MyPlayer + NBA stars + verified HS/Intl + top college players)
   const comparablePlayers = useMemo(() => {
     const all = Object.values(state.players);
     const topNBA = all
       .filter((p) => p.league === 'NBA' && !p.isUser)
       .sort((a, b) => b.overall - a.overall)
-      .slice(0, 60);
+      .slice(0, 50);
     const sameTeam = all.filter((p) => p.teamId === user?.teamId && !p.isUser);
+    const topHS = all
+      .filter((p) => p.league === 'HS' && p.dataProvenance === 'verified_real' && !p.isUser)
+      .sort((a, b) => b.overall - a.overall)
+      .slice(0, 25);
+    const topINTL = all
+      .filter((p) => p.league === 'INTL' && p.dataProvenance === 'verified_real' && !p.isUser)
+      .sort((a, b) => b.overall - a.overall)
+      .slice(0, 30);
     const topNCAA = all
       .filter((p) => p.league === 'NCAA' && !p.isUser && p.teamId !== user?.teamId)
       .sort((a, b) => b.overall - a.overall)
-      .slice(0, 25);
+      .slice(0, 20);
     const map = new Map<string, Player>();
     if (user) map.set(user.id, user);
-    for (const p of [...sameTeam, ...topNBA, ...topNCAA]) map.set(p.id, p);
+    for (const p of [...sameTeam, ...topHS, ...topINTL, ...topNBA, ...topNCAA]) map.set(p.id, p);
     return Array.from(map.values());
   }, [state.players, user]);
 
@@ -162,11 +261,21 @@ export const AnalyticsAndSandboxPage: React.FC<AnalyticsAndSandboxPageProps> = (
         .sort((a, b) => a.fullName.localeCompare(b.fullName))
         .map((t) => ({ id: t.id, name: t.fullName }));
     }
+    if (customLeague === 'HS') {
+      return Object.values(state.highSchoolTeams ?? {})
+        .sort((a, b) => a.officialName.localeCompare(b.officialName))
+        .map((t) => ({ id: t.id, name: `${t.officialName} (${t.stateCode})` }));
+    }
+    if (customLeague === 'INTL') {
+      return Object.values(state.intlClubs ?? {})
+        .sort((a, b) => a.canonicalName.localeCompare(b.canonicalName))
+        .map((t) => ({ id: t.id, name: `${t.canonicalName} (${t.countryCode})` }));
+    }
     return Object.values(state.collegeTeams)
       .sort((a, b) => b.prestige - a.prestige)
       .slice(0, 120)
       .map((t) => ({ id: t.id, name: `${t.commonName} ${t.mascot}` }));
-  }, [customLeague, state.nbaTeams, state.collegeTeams]);
+  }, [customLeague, state.nbaTeams, state.collegeTeams, state.highSchoolTeams, state.intlClubs]);
 
   const toggleStarter = (pid: string) => {
     setStarterIds((prev) => {
@@ -202,6 +311,14 @@ export const AnalyticsAndSandboxPage: React.FC<AnalyticsAndSandboxPageProps> = (
         ? state.nbaTeams[customTeamId]
           ? customTeamId
           : Object.keys(state.nbaTeams)[0]
+        : customLeague === 'HS'
+        ? state.highSchoolTeams?.[customTeamId]
+          ? customTeamId
+          : Object.keys(state.highSchoolTeams ?? {})[0]
+        : customLeague === 'INTL'
+        ? state.intlClubs?.[customTeamId]
+          ? customTeamId
+          : Object.keys(state.intlClubs ?? {})[0]
         : state.collegeTeams[customTeamId]
         ? customTeamId
         : Object.keys(state.collegeTeams)[0];
@@ -289,7 +406,8 @@ export const AnalyticsAndSandboxPage: React.FC<AnalyticsAndSandboxPageProps> = (
 
         <div className="flex flex-nowrap overflow-x-auto gap-2 mt-4 pt-4 border-t border-slate-800/80">
           {[
-            { id: 'compare' as const, label: 'Scouting & Comparisons', icon: GitCompare },
+            { id: 'globalsearch' as const, label: 'Global Search (4 Leagues)', icon: Search },
+            { id: 'compare' as const, label: 'Cross-League Comparisons', icon: GitCompare },
             { id: 'shotchart' as const, label: 'MyPLAYER Shot Chart', icon: Target },
             { id: 'lineup' as const, label: 'Lineup & Rotation Editor', icon: Layers },
             { id: 'custom' as const, label: 'Custom Players & Mod Packages', icon: UserPlus },
@@ -316,6 +434,100 @@ export const AnalyticsAndSandboxPage: React.FC<AnalyticsAndSandboxPageProps> = (
           <button onClick={() => setStatusMsg(null)} className="text-slate-400 hover:text-white ml-4">
             Dismiss
           </button>
+        </div>
+      )}
+
+      {/* TAB 0: GLOBAL SEARCH ACROSS HS, NCAA, INTL, NBA */}
+      {tab === 'globalsearch' && (
+        <div className="space-y-4">
+          <div className="bg-[#11151E] border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row gap-3">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              <input
+                type="text"
+                value={globalQuery}
+                onChange={(e) => setGlobalQuery(e.target.value)}
+                placeholder="Search any High School, Prep Academy, NCAA program, EuroLeague/International club, NBA team, or player..."
+                className="w-full bg-[#090B10] border border-slate-700 rounded-lg pl-9 pr-3 py-2 text-sm text-white focus:border-amber-500 focus:outline-none"
+              />
+            </div>
+            <div className="flex items-center gap-1.5">
+              {(['ALL', 'HS', 'NCAA', 'INTL', 'NBA'] as const).map((lg) => (
+                <button
+                  key={lg}
+                  type="button"
+                  onClick={() => setGlobalLeagueFilter(lg)}
+                  className={`px-3 py-2 rounded-lg text-xs font-semibold ${
+                    globalLeagueFilter === lg
+                      ? 'bg-amber-500 text-slate-950'
+                      : 'bg-[#090B10] border border-slate-800 text-slate-300'
+                  }`}
+                >
+                  {lg}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid lg:grid-cols-2 gap-5">
+            <div className="bg-[#11151E] border border-slate-800 rounded-xl p-5 space-y-2.5">
+              <h3 className="font-display text-base font-bold uppercase tracking-wider text-white">
+                Schools, Clubs &amp; Franchises ({globalSearchResults.teams.length} shown)
+              </h3>
+              <div className="space-y-1.5 max-h-[460px] overflow-y-auto pr-1">
+                {globalSearchResults.teams.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => onSelectTeam?.(t.id, t.league)}
+                    className="w-full text-left px-3 py-2 rounded-lg bg-[#090B10] border border-slate-800 hover:border-amber-500/40 flex items-center justify-between text-xs"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-semibold text-white truncate">{t.name}</div>
+                      <div className="text-[11px] text-slate-400 truncate">{t.subtitle}</div>
+                    </div>
+                    <div className="text-right shrink-0 pl-2 font-mono">
+                      <span className="text-[10px] text-sky-400 mr-2">{t.league}</span>
+                      <span className="text-amber-400 font-bold">{t.ovr}</span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="bg-[#11151E] border border-slate-800 rounded-xl p-5 space-y-2.5">
+              <h3 className="font-display text-base font-bold uppercase tracking-wider text-white">
+                Global Athletes ({globalSearchResults.players.length} shown)
+              </h3>
+              <div className="space-y-1.5 max-h-[460px] overflow-y-auto pr-1">
+                {globalSearchResults.players.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => onSelectPlayer?.(p.id)}
+                    className="w-full text-left px-3 py-2 rounded-lg bg-[#090B10] border border-slate-800 hover:border-amber-500/40 flex items-center justify-between text-xs"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-semibold text-white truncate">
+                        {p.firstName} {p.lastName}{' '}
+                        <span className="text-slate-400 font-normal">({p.position})</span>
+                      </div>
+                      <div className="text-[11px] text-slate-400 truncate">
+                        {p.league} · {p.nationality} ·{' '}
+                        {p.dataProvenance === 'verified_real' ? 'Verified Real' : 'Simulated'}
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0 pl-2 font-mono">
+                      <span className="text-amber-400 font-bold">{p.overall}</span>{' '}
+                      <span className="text-[10px] text-slate-400 font-sans">
+                        {p.nba2kMeta ? '2K26' : `${p.league} Sim`}
+                      </span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
@@ -441,7 +653,33 @@ export const AnalyticsAndSandboxPage: React.FC<AnalyticsAndSandboxPageProps> = (
                     </thead>
                     <tbody className="divide-y divide-slate-800/70 font-mono tabular-nums">
                       {[
-                        ['Overall / Potential', `${comparison.playerA.overall} / ${comparison.playerA.potential}`, `${comparison.playerB.overall} / ${comparison.playerB.potential}`],
+                        [
+                          'Rating Scale Context',
+                          getRatingContextLabel(
+                            comparison.playerA.ratingContext ??
+                              getRatingContextForLeague(comparison.playerA.league, Boolean(comparison.playerA.nba2kMeta)),
+                          ),
+                          getRatingContextLabel(
+                            comparison.playerB.ratingContext ??
+                              getRatingContextForLeague(comparison.playerB.league, Boolean(comparison.playerB.nba2kMeta)),
+                          ),
+                        ],
+                        [
+                          'Overall / Potential (Native Scale)',
+                          `${comparison.playerA.overall} / ${comparison.playerA.potential}`,
+                          `${comparison.playerB.overall} / ${comparison.playerB.potential}`,
+                        ],
+                        [
+                          'Cross-League NBA Translation (Est.)',
+                          (() => {
+                            const t = estimateCrossLeagueTranslation(comparison.playerA.overall, comparison.playerA.league, 'NBA');
+                            return `${t.min === t.max ? t.min : `${t.min}–${t.max}`} NBA Est`;
+                          })(),
+                          (() => {
+                            const t = estimateCrossLeagueTranslation(comparison.playerB.overall, comparison.playerB.league, 'NBA');
+                            return `${t.min === t.max ? t.min : `${t.min}–${t.max}`} NBA Est`;
+                          })(),
+                        ],
                         ['Season PPG / RPG / APG', `${comparison.avgA.ppg} / ${comparison.avgA.rpg} / ${comparison.avgA.apg}`, `${comparison.avgB.ppg} / ${comparison.avgB.rpg} / ${comparison.avgB.apg}`],
                         ['TS% / eFG% / PER', `${comparison.avgA.tsPct}% / ${comparison.avgA.efgPct}% / ${comparison.avgA.perEstimate}`, `${comparison.avgB.tsPct}% / ${comparison.avgB.efgPct}% / ${comparison.avgB.perEstimate}`],
                         ['Shot Tendencies (Rim/Mid/3P est.)', `${comparison.tendenciesA.rimRate}% / ${comparison.tendenciesA.midRate}% / ${comparison.tendenciesA.threeRate}%`, `${comparison.tendenciesB.rimRate}% / ${comparison.tendenciesB.midRate}% / ${comparison.tendenciesB.threeRate}%`],
@@ -692,7 +930,9 @@ export const AnalyticsAndSandboxPage: React.FC<AnalyticsAndSandboxPageProps> = (
                   onChange={(e) => setCustomLeague(e.target.value as LeagueType)}
                   className="w-full bg-[#090B10] border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"
                 >
+                  <option value="HS">U.S. High School / Prep</option>
                   <option value="NCAA">NCAA Division I</option>
+                  <option value="INTL">International Pro</option>
                   <option value="NBA">NBA</option>
                 </select>
               </div>
