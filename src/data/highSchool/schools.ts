@@ -1,5 +1,20 @@
-import { CoachingStyle, DataStatus, HighSchoolTeam, RosterCompleteness, TeamRecord } from '../../types/basketball';
+import {
+  CoachingStyle,
+  DataStatus,
+  HighSchoolProgramType,
+  HighSchoolTeam,
+  RosterCompleteness,
+  TeamRecord,
+} from '../../types/basketball';
 import { STATE_ASSOCIATIONS_BY_CODE } from './stateAssociations';
+import { EXPANDED_HIGH_SCHOOL_SEEDS } from './expandedSchools';
+import {
+  HIGH_SCHOOL_EXTERNAL_RANKINGS,
+  HIGH_SCHOOL_RIVALS,
+  HIGH_SCHOOL_VERIFIED_RECORDS,
+} from './rankings';
+import { resolveCityCoordinates, resolveProgramType } from '../../engine/highSchool/schoolGeographyService';
+import { VERIFIED_2025_26_HS_MATCHUPS } from '../../engine/highSchool/highSchoolScheduleEngine';
 
 export interface HighSchoolSeed {
   id: string;
@@ -10,8 +25,10 @@ export interface HighSchoolSeed {
   city: string;
   stateCode: string;
   schoolType: HighSchoolTeam['schoolType'];
+  programType?: HighSchoolProgramType;
   classification: string;
   conferenceOrCircuit: string;
+  districtOrLeague?: string;
   primaryColor: string;
   secondaryColor: string;
   arenaOrGym: string;
@@ -21,7 +38,9 @@ export interface HighSchoolSeed {
   prestige: number;
   pace: number;
   stateTitles: number;
+  priorityTier?: 1 | 2 | 3 | 4 | 5 | 6;
   nationalRankSeed?: number;
+  aliases?: string[];
   notableAlumni: string[];
   dataStatus: DataStatus;
   rosterCompleteness: RosterCompleteness;
@@ -57,7 +76,7 @@ export function createEmptyTeamRecord(): TeamRecord {
  * - State directory schools whose full 2025–26 varsity roster is not individually bundled are explicitly marked
  *   `ROSTER_UNAVAILABLE` so simulated depth players are never mislabeled as real verified athletes.
  */
-export const HIGH_SCHOOL_SEEDS: HighSchoolSeed[] = [
+const BASE_HIGH_SCHOOL_SEEDS: HighSchoolSeed[] = [
   // === FLAGSHIP NATIONAL / EYBL SCHOLASTIC / TOP-RANKED PROGRAMS (VERIFIED 2025-26 ROSTERS) ===
   {
     id: 'hs_sierra_canyon_ca',
@@ -68,8 +87,12 @@ export const HIGH_SCHOOL_SEEDS: HighSchoolSeed[] = [
     city: 'Chatsworth',
     stateCode: 'CA',
     schoolType: 'Private',
+    programType: 'Regional Private League',
     classification: 'CIF Open Division',
-    conferenceOrCircuit: 'Mission League / CIF-SS',
+    conferenceOrCircuit: 'Mission League',
+    districtOrLeague: 'Mission League',
+    priorityTier: 1,
+    aliases: ['SC', 'Sierra Canyon Chatsworth'],
     primaryColor: '#1E3A8A',
     secondaryColor: '#D97706',
     arenaOrGym: 'Sierra Canyon Gymnasium',
@@ -440,11 +463,11 @@ export const HIGH_SCHOOL_SEEDS: HighSchoolSeed[] = [
   },
   {
     id: 'hs_gonzaga_dc', officialName: 'Gonzaga College High School', commonName: 'Gonzaga (DC)', mascot: 'Eagles', abbr: 'GONZ',
-    city: 'Washington', stateCode: 'DC', schoolType: 'Catholic', classification: 'DCSAA Class AA', conferenceOrCircuit: 'WCAC',
-    primaryColor: '#4C1D95', secondaryColor: '#F8FAFC', arenaOrGym: 'Carmody Center', headCoach: 'Steve Turner',
-    coachStatus: 'PARTIALLY_VERIFIED', coachingStyle: 'Defensive Pressure', prestige: 93, pace: 66, stateTitles: 5,
-    nationalRankSeed: 13, notableAlumni: ['Kris Jenkins', 'Myles Dread', 'Judah Mintz'], dataStatus: 'VERIFIED_REPUTABLE_SOURCE', rosterCompleteness: 'ROSTER_UNAVAILABLE',
-    sourceName: 'DCSAA / WCAC', sourceUrl: 'https://www.dcsaasports.org',
+    city: 'Washington', stateCode: 'DC', schoolType: 'Catholic', programType: 'Regional Private League', classification: 'DCSAA Class AA', conferenceOrCircuit: 'WCAC', districtOrLeague: 'WCAC',
+    primaryColor: '#4C1D95', secondaryColor: '#F8FAFC', arenaOrGym: 'Carmody Center', headCoach: 'Keith Urgo',
+    coachStatus: 'VERIFIED_REPUTABLE_SOURCE', coachingStyle: 'Defensive Pressure', prestige: 93, pace: 66, stateTitles: 5,
+    priorityTier: 2, nationalRankSeed: 13, aliases: ['Gonzaga Eagles', 'Gonzaga Prep DC'], notableAlumni: ['Kris Jenkins', 'Myles Dread', 'Judah Mintz'], dataStatus: 'VERIFIED_REPUTABLE_SOURCE', rosterCompleteness: 'COMPLETE_VERIFIED',
+    sourceName: 'DCSAA / WCAC / MaxPreps', sourceUrl: 'https://www.maxpreps.com/dc/washington/gonzaga-eagles/basketball/',
   },
   {
     id: 'hs_wheeler_ga', officialName: 'Wheeler High School', commonName: 'Wheeler (GA)', mascot: 'Wildcats', abbr: 'WHLR',
@@ -776,6 +799,30 @@ export const HIGH_SCHOOL_SEEDS: HighSchoolSeed[] = [
   },
 ];
 
+export const HIGH_SCHOOL_SEEDS: HighSchoolSeed[] = [
+  ...BASE_HIGH_SCHOOL_SEEDS,
+  ...EXPANDED_HIGH_SCHOOL_SEEDS.map((e): HighSchoolSeed => ({
+    ...e,
+    dataStatus: e.conferenceOrCircuit.toLowerCase().includes('eybl')
+      ? 'VERIFIED_LEAGUE_SOURCE'
+      : 'VERIFIED_REPUTABLE_SOURCE',
+  })),
+];
+
+const VERIFIED_SCHEDULE_SCHOOL_IDS = new Set<string>(
+  VERIFIED_2025_26_HS_MATCHUPS.flatMap((m) => [m.homeId, m.awayId]),
+);
+
+function inferPriorityTier(seed: HighSchoolSeed): 1 | 2 | 3 | 4 | 5 | 6 {
+  if (seed.priorityTier) return seed.priorityTier;
+  if (seed.nationalRankSeed && seed.nationalRankSeed <= 25) return 1;
+  if (seed.conferenceOrCircuit.toLowerCase().includes('eybl')) return 1;
+  if (seed.prestige >= 92) return 2;
+  if (seed.prestige >= 87) return 3;
+  if (seed.prestige >= 81) return 4;
+  return 5;
+}
+
 export function buildInitialHighSchoolTeams(): Record<string, HighSchoolTeam> {
   const result: Record<string, HighSchoolTeam> = {};
   for (const seed of HIGH_SCHOOL_SEEDS) {
@@ -786,21 +833,38 @@ export function buildInitialHighSchoolTeams(): Record<string, HighSchoolTeam> {
         : seed.schoolType === 'Prep'
         ? 'PREP_SCHOOL'
         : 'HIGH_SCHOOL';
-    const baseOvr = Math.max(66, Math.min(92, Math.round(seed.prestige * 0.88 + 4)));
+    const baseOvr = Math.max(64, Math.min(93, Math.round(seed.prestige * 0.88 + 4)));
+    const externalRankings = HIGH_SCHOOL_EXTERNAL_RANKINGS[seed.id] ?? [];
+    const topExternalRank = externalRankings.length > 0
+      ? Math.min(...externalRankings.map((r) => r.rank))
+      : undefined;
+    const programType = resolveProgramType({
+      schoolType: seed.schoolType,
+      conferenceOrCircuit: seed.conferenceOrCircuit,
+      classification: seed.classification,
+      programType: seed.programType,
+    });
+    const coordinates = resolveCityCoordinates(seed.city, seed.stateCode);
+    const districtOrLeague = seed.districtOrLeague ?? seed.conferenceOrCircuit;
+
     result[seed.id] = {
       id: seed.id,
       officialName: seed.officialName,
       commonName: seed.commonName,
       mascot: seed.mascot,
       abbr: seed.abbr,
+      aliases: seed.aliases ?? [seed.officialName, seed.commonName, `${seed.commonName} ${seed.mascot}`],
       city: seed.city,
       stateCode: seed.stateCode,
       stateName: assoc?.stateName ?? seed.stateCode,
+      coordinates,
       schoolType: seed.schoolType,
+      programType,
       entityType,
       associationAbbr: assoc?.associationAbbr ?? 'NFHS',
       classification: seed.classification,
       conferenceOrCircuit: seed.conferenceOrCircuit,
+      districtOrLeague,
       primaryColor: seed.primaryColor,
       secondaryColor: seed.secondaryColor,
       logoMeta: {
@@ -814,17 +878,30 @@ export function buildInitialHighSchoolTeams(): Record<string, HighSchoolTeam> {
       prestige: seed.prestige,
       pace: seed.pace,
       stateTitles: seed.stateTitles,
-      nationalRankSeed: seed.nationalRankSeed,
+      priorityTier: inferPriorityTier(seed),
+      nationalRankSeed: topExternalRank ?? seed.nationalRankSeed,
+      externalRankings,
+      verifiedSeasonRecord: HIGH_SCHOOL_VERIFIED_RECORDS[seed.id],
+      rivals: HIGH_SCHOOL_RIVALS[seed.id] ?? [],
       notableAlumni: seed.notableAlumni,
       teamOverall: baseOvr,
       offStrength: baseOvr + (seed.coachingStyle === 'Fast Pace' ? 2 : 0),
       defStrength: baseOvr + (seed.coachingStyle === 'Defensive Pressure' ? 2 : 0),
       dataStatus: seed.dataStatus,
       rosterCompleteness: seed.rosterCompleteness,
+      rosterAuditStatus:
+        seed.rosterCompleteness === 'COMPLETE_VERIFIED'
+          ? 'verified_complete'
+          : seed.rosterCompleteness === 'ROSTER_VERIFIED_PARTIAL_FIELDS'
+          ? 'verified_partial'
+          : 'roster_unavailable',
+      scheduleCoverageTier: VERIFIED_SCHEDULE_SCHOOL_IDS.has(seed.id)
+        ? 'official_schedule_partial'
+        : 'generated_schedule_geo_validated',
       verifiedRosterCount: 0, // populated accurately when rosters load
       sourceName: seed.sourceName,
       sourceUrl: seed.sourceUrl,
-      lastVerifiedAt: '2026-12-22',
+      lastVerifiedAt: '2026-04-15',
       record: createEmptyTeamRecord(),
     };
   }

@@ -1,54 +1,14 @@
 import { PathwayEcosystemState } from '../../types/pathways';
-
-const DB_NAME = 'CourtLegacyBasketballDB';
-const DB_VERSION = 5;
-const STORE_CAREER_SAVES = 'career_saves';
-const STORE_CAREER_BACKUPS = 'career_backups';
-const STORE_FRANCHISE_SAVES = 'franchise_saves';
-const STORE_FRANCHISE_BACKUPS = 'franchise_backups';
-const STORE_UNIVERSE_SAVES = 'universe_saves';
-const STORE_UNIVERSE_BACKUPS = 'universe_backups';
-const STORE_STUDIO_ASSETS = 'custom_studio_assets';
-const STORE_INSTALLED_MODS = 'installed_mods';
-const STORE_PATHWAY_SAVES = 'pathway_saves';
-const STORE_PATHWAY_BACKUPS = 'pathway_backups';
+import {
+  openCourtLegacyDB,
+  STORE_PATHWAY_BACKUPS,
+  STORE_PATHWAY_SAVES,
+} from './dbSchema';
 
 const LS_PATHWAY_PREFIX = 'court_legacy_pathway_slot_';
 
 function openPathwayDB(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    if (typeof indexedDB === 'undefined') {
-      reject(new Error('IndexedDB unavailable'));
-      return;
-    }
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
-    req.onupgradeneeded = () => {
-      const db = req.result;
-      const keyPathStores = [
-        STORE_CAREER_SAVES,
-        STORE_CAREER_BACKUPS,
-        STORE_FRANCHISE_SAVES,
-        STORE_FRANCHISE_BACKUPS,
-        STORE_UNIVERSE_SAVES,
-        STORE_UNIVERSE_BACKUPS,
-        STORE_PATHWAY_SAVES,
-        STORE_PATHWAY_BACKUPS,
-      ];
-      for (const store of keyPathStores) {
-        if (!db.objectStoreNames.contains(store)) {
-          db.createObjectStore(store, { keyPath: 'slotId' });
-        }
-      }
-      if (!db.objectStoreNames.contains(STORE_STUDIO_ASSETS)) {
-        db.createObjectStore(STORE_STUDIO_ASSETS, { keyPath: 'key' });
-      }
-      if (!db.objectStoreNames.contains(STORE_INSTALLED_MODS)) {
-        db.createObjectStore(STORE_INSTALLED_MODS, { keyPath: 'key' });
-      }
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error ?? new Error('Failed to open Pathway IndexedDB'));
-  });
+  return openCourtLegacyDB();
 }
 
 export function migratePathwayState(raw: Partial<PathwayEcosystemState>): PathwayEcosystemState | null {

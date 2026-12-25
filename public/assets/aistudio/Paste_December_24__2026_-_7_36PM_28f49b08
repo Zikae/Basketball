@@ -1,0 +1,2663 @@
+# COURT LEGACY — PART 11
+# THE UNIFIED BASKETBALL UNIVERSE
+## Canonical World State, Cross-Mode Integration, Global Calendar, Shared Player Identity, and Persistent League History
+
+> **Implementation type:** Additive architecture and gameplay expansion for the existing Court Legacy codebase.  
+> **Primary objective:** Make every supported basketball ecosystem operate as one coherent, persistent, interconnected world while preserving the existing mode-specific experiences.  
+> **Do not rebuild the game from scratch. Do not discard existing features. Do not replace functioning engines merely to make the architecture look cleaner.**
+
+---
+
+# 0. EXECUTIVE DIRECTIVE — WHAT PART 11 MUST ACCOMPLISH
+
+You are continuing development of **Court Legacy**, an established browser-based basketball career, franchise, coaching, and global basketball universe simulator.
+
+This is not a request to create another standalone mode. This is an architectural and gameplay integration expansion that connects the systems already built across Parts 1–10.
+
+The current project audit describes a large React 19, TypeScript, Vite, and Tailwind application with roughly 96,900 lines of TypeScript, JSON, and Markdown; a client-side IndexedDB persistence layer; multiple simulation engines; a canonical competition registry; high-school geography and scheduling; a calibrated simulation engine at version 2.1.0; and a substantial test suite. The audit also identifies four loosely coupled save ecosystems:
+
+1. MyPLAYER CareerState.
+2. FranchiseState.
+3. UniverseSaveSlot.
+4. PathwayCareerState.
+
+These systems share some helpers and storage infrastructure, but they do not yet behave as one authoritative basketball world. A player can exist in one mode without being represented as the same live entity in another mode. A player created in MyPLAYER does not automatically become the same entity in the Pathways G League/JUCO system, Franchise database, or FIBA national-team system. The current audit also identifies duplicated or overlapping data definitions, a static offline data snapshot, separate lifecycle engines, and no complete cross-mode runtime state.
+
+**Part 11 must solve that problem.**
+
+The finished result should feel like one basketball world with many ways to interact with it:
+
+- MyPLAYER is one way to experience the world as an individual athlete.
+- Franchise/GM is one way to experience the world as a front office.
+- Coaching Career is one way to experience the world as a coach.
+- Pathways is one way to experience development and movement through the basketball ecosystem.
+- Women's Basketball, FIBA, International Pro, Historical Eras, and other competitions are additional worlds and competitions that can be connected when they belong to the same timeline.
+- The Creation Studio and Mod Manager provide custom content without corrupting canonical identities or real-world source data.
+
+A player must not become a new unrelated player record every time they transfer, enter a draft, join a new club, receive a G League assignment, represent a national team, or sign with an NBA franchise. A team must not become a different team merely because a user opens it from another mode. The same season, game, contract, injury, award, transaction, and career milestone must be represented consistently across every screen that references it.
+
+The user should be able to create one MyPLAYER, play high-school basketball, get recruited by a real college, transfer, enter the draft, go undrafted, play overseas or in the G League, sign an NBA contract, represent a national team, and eventually retire — while Franchise Mode, Coaching Career, and the rest of the basketball world react to those same events.
+
+Likewise, the user should be able to start a Franchise universe, draft a generated prospect, develop that player, trade them, assign them to a development pathway when eligible, and see that same player appear in league leaders, player profiles, award races, historical records, and future seasons.
+
+**The core principle: one world, one identity, one timeline, one authoritative event history — with separate gameplay views and optional isolated universe branches.**
+
+---
+
+# 1. NON-NEGOTIABLE RULES
+
+## 1.1 Preserve the existing application
+
+Before editing anything:
+
+- Inspect the actual repository and current branch/state.
+- Read the current `README.md`, project configuration, type definitions, data registries, save managers, simulation engines, and tests.
+- Re-run the existing typecheck, build, and test suite to establish a current baseline.
+- Inspect the implementation rather than assuming the audit describes every line perfectly.
+- Identify changes already made after the audit.
+- Build a dependency map for the four save ecosystems and all competition engines.
+- Record existing save versions, IndexedDB stores, migration behavior, simulation version, and critical invariants.
+
+The audit is a handoff document, not permission to overwrite current code. Treat it as a map and verify its claims against the live repository.
+
+Do not:
+
+- Replace the entire app with a new architecture.
+- Delete existing mode-specific save managers before migration adapters exist.
+- Reset user careers or franchise saves.
+- Remove existing features to simplify integration.
+- Rewrite the simulation engine without a demonstrated need.
+- Change historical data snapshots in place.
+- fabricate real-world player identities, official rosters, rankings, statistics, or logos.
+- merge separate timelines merely because they share a player name.
+- allow one mode to silently overwrite another mode's state.
+
+## 1.2 Keep browser-first execution
+
+Court Legacy remains a browser-based application.
+
+Preserve the current client-side architecture unless the repository proves a specific need for a backend. Do not introduce a required hosted server, account system, cloud database, or paid API for basic gameplay.
+
+Use the existing React/TypeScript/Vite stack and IndexedDB persistence. Optional future cloud synchronization may be designed behind an interface, but it must not be required to run or save the game locally.
+
+## 1.3 Preserve provenance and data honesty
+
+Every entity must retain its data classification:
+
+- `VERIFIED_REAL`: sourced real-world data with provenance.
+- `ESTIMATED_SIMULATION`: derived ratings, tendencies, or values used for simulation.
+- `GENERATED_SIMULATION`: fictional players, coaches, staff, contracts, or depth created by the game.
+- `HISTORICAL_RECONSTRUCTED`: historical data assembled from incomplete sources and clearly marked as reconstructed.
+- `CUSTOM_USER_CREATED`: user-created content.
+- `MOD_IMPORTED`: content supplied by a mod or content pack.
+
+Never turn a generated player into a real player because their name resembles a real athlete. Never attach a real player's statistics to a generated entity. Never treat a player with the same name as another player as the same identity without a stable ID or reliable identity resolution.
+
+## 1.4 Preserve existing numerical and gameplay invariants
+
+The current audit names several important invariants:
+
+- `SIM_ENGINE_VERSION = '2.1.0'` and the legacy v1 benchmark configuration must remain available to the Simulation Lab.
+- Historical 2025–26 availability rules for Damian Lillard, Tyrese Haliburton, and Kyrie Irving must remain isolated in `HISTORICAL_ACCURACY` mode from `ALTERNATE_UNIVERSE` mode.
+- High-school geography validation must continue to report zero duplicate IDs, zero self-play, zero same-day conflicts, zero impossible back-to-back travel hops, and 100% explained long-distance games for the validated generated schedule.
+- Legacy IndexedDB and JSON saves must hydrate without losing career progress.
+- Existing NCAA, NBA, high-school, international, WNBA, G League, pathway, franchise, historical, and custom universe behavior must continue working.
+
+Do not change the simulation version merely because the shared world architecture changes. If simulation behavior itself changes, version it separately, explain why, and preserve legacy A/B comparison behavior.
+
+---
+
+# 2. THE NEW CORE CONCEPT: COURT LEGACY WORLD KERNEL
+
+Build a new central integration layer called the **Court Legacy World Kernel** (the exact name may be adjusted to match existing naming conventions).
+
+The World Kernel is not a replacement for every specialized engine. It is the authority that coordinates identities, timeline, competition membership, transactions, events, state persistence, and cross-mode queries.
+
+Think of it as the operating system of the basketball universe.
+
+Specialized engines continue to do their own jobs:
+
+- `matchEngine` simulates basketball games.
+- `careerManager` progresses a MyPLAYER career.
+- `franchiseSeasonEngine` advances a franchise season.
+- `globalSeasonEngine` advances competition calendars.
+- `tournamentEngine` handles tournaments.
+- `pathwayEcosystemEngine` handles development pathways.
+- `womensSeasonEngine` handles women's competitions.
+- `nationalTeamEngine` handles FIBA competitions.
+- historical and what-if engines manage isolated eras and branches.
+- recruiting, draft, awards, aging, statistics, transactions, and coaching engines retain their specialized logic.
+
+The World Kernel coordinates when these engines run, which entities they affect, and how the results are committed.
+
+## 2.1 Required World Kernel responsibilities
+
+Implement a central service/facade responsible for:
+
+1. Loading a selected universe.
+2. Resolving canonical player and team identities.
+3. Resolving a player's current and historical affiliations.
+4. Resolving competition and season IDs.
+5. Reading shared world state.
+6. Advancing the global calendar.
+7. Dispatching scheduled events.
+8. Coordinating competition-specific simulation.
+9. Committing transactions atomically.
+10. Publishing world events.
+11. Synchronizing mode-specific projections.
+12. Maintaining historical records.
+13. Creating and restoring world snapshots.
+14. Managing alternate timeline branches.
+15. Validating world integrity before save/load.
+16. Providing read models for UI screens.
+
+The kernel must not become an enormous file containing all business logic. Keep it thin, explicit, and testable. Delegate to focused services.
+
+## 2.2 Suggested new architecture
+
+Fit these services into the existing `src/` layout. This is a suggested structure, not permission to create duplicate versions of existing engines.
+
+```text
+src/
+├── engine/
+│   ├── world/
+│   │   ├── worldKernel.ts
+│   │   ├── worldContext.ts
+│   │   ├── worldClock.ts
+│   │   ├── worldEventBus.ts
+│   │   ├── worldEventLedger.ts
+│   │   ├── worldTransactionService.ts
+│   │   ├── worldSnapshotService.ts
+│   │   ├── worldBranchService.ts
+│   │   ├── worldIntegrityValidator.ts
+│   │   ├── worldSimulationCoordinator.ts
+│   │   └── worldQueryService.ts
+│   │
+│   ├── identity/
+│   │   ├── entityRegistry.ts
+│   │   ├── playerIdentityService.ts
+│   │   ├── teamIdentityService.ts
+│   │   ├── affiliationService.ts
+│   │   ├── identityResolution.ts
+│   │   └── duplicateEntityDetector.ts
+│   │
+│   ├── calendar/
+│   │   ├── globalCalendar.ts
+│   │   ├── calendarEventScheduler.ts
+│   │   ├── competitionCalendarAdapter.ts
+│   │   ├── calendarConflictValidator.ts
+│   │   └── timeZoneService.ts
+│   │
+│   └── integration/
+│       ├── careerWorldAdapter.ts
+│       ├── franchiseWorldAdapter.ts
+│       ├── pathwayWorldAdapter.ts
+│       ├── universeWorldAdapter.ts
+│       ├── competitionWorldAdapter.ts
+│       └── legacySaveAdapter.ts
+│
+├── services/
+│   ├── world/
+│   ├── repositories/
+│   ├── saves/
+│   └── migrations/
+│
+├── types/
+│   ├── world.ts
+│   ├── identity.ts
+│   ├── affiliation.ts
+│   ├── calendar.ts
+│   ├── worldEvents.ts
+│   └── transactions.ts
+│
+└── tests/
+    ├── world/
+    ├── identity/
+    ├── calendar/
+    ├── integration/
+    ├── migration/
+    └── regression/
+```
+
+Before adding any file, inspect whether a corresponding service already exists. Reuse and extend existing concepts rather than creating competing abstractions.
+
+---
+
+# 3. CANONICAL ENTITY IDENTITY — ONE PLAYER, ONE TEAM, ONE RECORD
+
+This is the most important technical requirement in Part 11.
+
+A player can appear in high school, AAU, prep school, NCAA, JUCO, international academy, overseas professional basketball, G League, NBA, WNBA, national teams, historical records, and franchise systems. The player's identity must remain stable while their affiliations and career state change.
+
+## 3.1 Canonical player identity
+
+Every player must have a stable `playerId` that does not change when they:
+
+- Transfer high schools.
+- Join a different AAU or grassroots team.
+- Attend a prep or postgraduate academy.
+- Transfer colleges.
+- Change NCAA divisions.
+- Enter the transfer portal.
+- Declare for the NBA Draft.
+- Go undrafted.
+- Sign with a G League team.
+- Receive an NBA assignment.
+- Sign an NBA contract.
+- Sign overseas.
+- Move between international clubs.
+- Receive a national-team call-up.
+- Change jersey numbers.
+- Change position classification.
+- Retire.
+- Become a coach or staff member after retirement, if supported.
+
+A player may have many season records and affiliations, but only one canonical identity per universe timeline.
+
+Do not use player name as a primary key. Names can change, be duplicated, be misspelled, contain accents, or be shared by unrelated players.
+
+## 3.2 Canonical team identity
+
+Every real, generated, or user-created team needs a stable `teamId`.
+
+A team must retain its identity when:
+
+- Its roster changes.
+- It hires a new coach.
+- It changes divisions or leagues.
+- It gets promoted or relegated.
+- It changes arena.
+- It changes its name under a verified real-world rebrand.
+- It relocates in a franchise universe.
+- It changes uniforms or branding in a custom universe.
+- A franchise owner changes branding through an approved editor.
+
+Separate the concepts of:
+
+- Organization identity.
+- Competition membership.
+- Team branding.
+- Franchise ownership.
+- Home venue.
+- Roster membership.
+- Season participation.
+
+For example, a franchise can relocate while the underlying franchise identity remains the same. A club can rebrand without creating a duplicate organization. A college team remains the same school team across multiple seasons even as players and coaches change.
+
+## 3.3 Canonical people registry
+
+Eventually, the same global identity system should support:
+
+- Players.
+- Coaches.
+- General managers.
+- Scouts.
+- Referees, if modeled.
+- Medical staff, if modeled.
+- Agents, if modeled.
+- Owners and executives.
+
+Avoid overengineering every person category immediately. Players and teams are mandatory; staff identities can be integrated incrementally.
+
+## 3.4 Identity source and simulation identity
+
+Separate the external real-world identity from the universe-specific simulation entity.
+
+A recommended model:
+
+```ts
+interface CanonicalEntityIdentity {
+  id: string;
+  entityType: 'PLAYER' | 'TEAM' | 'COACH' | 'EXECUTIVE' | 'OTHER';
+  provenance: DataProvenance;
+  sourceKeys: Array<{
+    source: string;
+    sourceId: string;
+    sourceUrl?: string;
+    retrievedAt?: string;
+  }>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface UniverseEntityInstance {
+  universeId: string;
+  entityId: string;
+  branchId: string;
+  firstActiveDate: string;
+  lastActiveDate?: string;
+  status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'ARCHIVED';
+  overlayVersion: number;
+}
+```
+
+The exact schema must fit current type conventions. Do not copy this blindly if equivalent types already exist.
+
+## 3.5 Identity resolution and duplicate prevention
+
+Build a controlled identity-resolution service.
+
+When importing a player or roster:
+
+1. Check for an exact stable source ID match.
+2. Check existing source-key aliases.
+3. Compare normalized name, date of birth, nationality, historical team, and other available identifiers.
+4. Produce a confidence score.
+5. Automatically link only when confidence is sufficiently high and evidence is reliable.
+6. Send ambiguous matches to a review queue.
+7. Never merge solely on similar names.
+
+A duplicate detector should identify possible duplicates without automatically destroying either record.
+
+For generated players, assign deterministic IDs using the universe, generator seed, and creation record. Do not generate a fresh ID every time a league roster is rehydrated.
+
+## 3.6 Name, identity, and display rules
+
+A player's display name is not the identity key. Store:
+
+- Legal or full name where sourced.
+- Preferred display name.
+- Pronunciation field if later supported.
+- Name aliases.
+- Original diacritics.
+- Jersey name.
+- Historical display-name snapshots if necessary.
+
+Preserve accents and Unicode names correctly, including players such as Nikola Jokić and Luka Dončić.
+
+---
+
+# 4. AFFILIATIONS, CONTRACTS, ROSTERS, AND PLAYER MOVEMENT
+
+A player's current team should not be a single hardcoded string. It should be derived from dated affiliations, roster registrations, contracts, and competition eligibility.
+
+## 4.1 Replace ambiguous single-team ownership with dated affiliations
+
+A player can have multiple legitimate relationships at once:
+
+- Primary professional club.
+- National team.
+- G League affiliate assignment.
+- Two-way NBA affiliation.
+- College team plus national-team participation.
+- Academy registration plus temporary national-team camp.
+- Historical team memberships.
+
+Represent these as separate typed affiliations rather than forcing every relationship into one `teamId` field.
+
+Each affiliation should include:
+
+- Player ID.
+- Organization/team ID.
+- Competition ID.
+- Season ID, where applicable.
+- Affiliation type.
+- Start date.
+- End date.
+- Status.
+- Registration/eligibility status.
+- Contract or agreement reference, if relevant.
+- Source and provenance.
+- Transaction event that created or ended it.
+
+## 4.2 Roster membership versus active game eligibility
+
+Do not confuse:
+
+- A player being owned/contracted by a team.
+- A player being registered with a competition.
+- A player being on the active roster.
+- A player being available for a particular game.
+- A player being in the current rotation.
+- A player being eligible for a tournament.
+
+A player can be contracted but injured, registered but inactive, assigned to a development team, suspended in the simulation, or ineligible for a particular competition.
+
+Build explicit state transitions.
+
+## 4.3 Unified transaction service
+
+Every player movement must go through a shared transaction layer.
+
+Required transaction types include:
+
+- High-school transfer.
+- AAU/club move.
+- Academy transfer.
+- College commitment.
+- College transfer.
+- Transfer portal entry.
+- College withdrawal.
+- Draft declaration.
+- Draft selection.
+- Undrafted free-agent signing.
+- G League contract signing.
+- NBA Summer League invitation.
+- Training camp invitation.
+- NBA contract signing.
+- Two-way contract signing.
+- NBA-to-G League assignment.
+- G League-to-NBA call-up.
+- International club signing.
+- International loan.
+- Contract buyout.
+- Free-agent signing.
+- Trade.
+- Waiver.
+- Release.
+- National-team call-up.
+- National-team release.
+- Retirement.
+- Unretirement, if the chosen mode supports it.
+
+Each transaction must:
+
+1. Validate the source and destination.
+2. Validate competition rules and eligibility.
+3. Validate contract and roster constraints.
+4. Create a transaction ID.
+5. Record the effective date.
+6. Close or update the previous affiliation.
+7. Create the new affiliation.
+8. Update the appropriate roster projections.
+9. Update depth charts and rotation availability.
+10. Update future schedule eligibility.
+11. Publish one canonical world event.
+12. Update career history and team transaction history.
+13. Trigger relevant news and notifications.
+14. Save atomically or safely roll back.
+
+Never update only the visible roster array while leaving the career history and schedule engine unchanged.
+
+## 4.4 Trades are atomic multi-entity transactions
+
+A multi-player trade must not partially apply.
+
+For example, if a trade includes two teams, three players, draft picks, and salary matching:
+
+- All participants must pass validation before the transaction commits.
+- Every player and pick must move exactly once.
+- Salary matching must use the existing Franchise rules engine.
+- Future draft-pick ownership must be updated.
+- Team rosters and depth charts must refresh.
+- Historical team splits must remain intact.
+- Both teams receive transaction history.
+- News is generated only after successful commit.
+
+If any step fails, restore the previous consistent state.
+
+## 4.5 Preserve mode-specific rules
+
+The World Kernel coordinates transactions, but it must not erase competition-specific rules.
+
+Examples:
+
+- NCAA eligibility and transfer rules remain in the college rules service.
+- NBA contracts and salary matching remain in the franchise/CBA rules service.
+- G League assignments remain in the G League pathway rules service.
+- FIBA nationality and naturalized-player rules remain in the national-team rules service.
+- International foreign-player quotas and registration rules remain in the appropriate league profiles.
+- High-school state association rules remain in the high-school engine.
+
+The transaction service calls the relevant rule validator before it commits a move.
+
+---
+
+# 5. ONE GLOBAL BASKETBALL CALENDAR
+
+A truly connected universe needs one authoritative world date and a coordinated calendar.
+
+Current mode-specific engines may each advance their own calendar. Part 11 must introduce a global calendar coordinator without forcing every competition to use the same game dates or season format.
+
+## 5.1 World clock
+
+Every universe has:
+
+- Current world date.
+- Current season labels for each competition.
+- Current phase for each competition.
+- Pending world events.
+- Scheduled games.
+- Transaction windows.
+- Draft events.
+- Recruiting windows.
+- Free agency windows.
+- Transfer windows.
+- International windows.
+- Award dates.
+- Offseason phases.
+
+A world date advances once. Competition engines then process whatever events are scheduled for that date.
+
+Do not allow the MyPLAYER calendar to advance while the NBA franchise calendar remains frozen if they belong to the same connected universe.
+
+## 5.2 Competition calendars remain distinct
+
+Different competitions have different structures:
+
+- High-school seasons vary by state and program type.
+- NCAA seasons use their own preseason, regular season, conference tournaments, and national tournament.
+- NBA has its own regular season, Cup, All-Star events, Play-In, playoffs, draft, and free agency.
+- International leagues use their own regular seasons and postseason formats.
+- FIBA national teams have qualification windows and major tournaments.
+- WNBA and women's college basketball have independent season calendars.
+- Historical seasons must retain the exact calendar profile associated with the chosen era.
+
+The global calendar coordinates these schedules; it does not flatten them.
+
+## 5.3 Date and time zones
+
+Use a single canonical date/time representation internally, preferably ISO 8601 UTC timestamps for exact events and a date-only representation for competition schedule dates when time of day is not relevant.
+
+Store the competition or venue timezone where display conversion matters.
+
+Avoid date bugs caused by browser locale, daylight-saving changes, or timezone conversion.
+
+For example, a game played on a local Friday evening in California should not be displayed as the wrong calendar day in a user's local timezone.
+
+## 5.4 Calendar event types
+
+Support event records for:
+
+- Game.
+- Practice.
+- Training.
+- Recovery.
+- Team meeting.
+- Coach meeting.
+- Recruiting visit.
+- Recruiting commitment.
+- Transfer decision.
+- Draft declaration.
+- Draft combine.
+- Draft event.
+- Free agency opening.
+- Contract deadline.
+- Trade deadline.
+- Roster cut deadline.
+- Injury reassessment.
+- National-team call-up.
+- National-team camp.
+- International competition.
+- Awards ceremony.
+- Season phase transition.
+- Retirement announcement.
+- Historical anniversary or record recognition.
+
+Events need stable IDs, date, source, status, relevant entities, and idempotency keys.
+
+## 5.5 Calendar conflict validation
+
+Prevent impossible conflicts:
+
+- A player cannot play two games at the same time.
+- A player cannot appear for two different teams in the same game window.
+- A player cannot attend an NBA game while registered for a conflicting national-team event unless a valid release/availability rule allows it.
+- A coach cannot be active head coach for two teams in simultaneous competitions unless a legitimate staff role is supported.
+- A team cannot play overlapping games.
+- A team cannot schedule impossible back-to-back travel.
+- A high-school traditional program must preserve Part 9 geographic scheduling rules.
+- Training should not be scheduled during an active game.
+- A player should not be considered available during a configured recovery period if the injury system makes them unavailable.
+
+If a conflict is legitimate, explain why it is permitted through the relevant competition rule.
+
+## 5.6 Global advance controls
+
+Create one world-level advance controller:
+
+- Advance one day.
+- Advance to next user-controlled game.
+- Advance to next important event.
+- Advance one week.
+- Advance to next phase.
+- Simulate selected competition.
+- Simulate all competitions through a selected date.
+- Simulate full season for background competitions.
+
+A user may choose which games to watch or play through the existing simulation UI. Other games can be simulated in the background at an appropriate detail level.
+
+Do not simulate the same scheduled game twice when the user changes modes and returns.
+
+---
+
+# 6. GLOBAL SIMULATION COORDINATOR — ALL LEAGUES KEEP MOVING
+
+Create a world simulation coordinator that advances all competitions belonging to the selected timeline.
+
+This does not mean every background game must be simulated with the same expensive detail as the user's featured game.
+
+## 6.1 Three simulation detail levels
+
+Implement a clear simulation fidelity strategy.
+
+### Level A — Featured Game Simulation
+
+Use the full existing possession-based match engine for:
+
+- The user's MyPLAYER game.
+- The user's actively coached game.
+- A selected Franchise game.
+- A game opened in a detailed replay/box-score view.
+- A marquee game the user explicitly chooses to watch.
+
+Preserve all existing match engine features, player tendencies, identity DNA, role mastery, fatigue, fouls, substitutions, shot charts, and box-score event reconciliation.
+
+### Level B — Standard Game Simulation
+
+For games that matter to standings, awards, player stats, or the user's immediate world:
+
+- Use the same ratings, tendencies, team schemes, player roles, rotations, and competition rules.
+- Generate complete, internally consistent box scores.
+- Update team and player statistics.
+- Track injuries and fatigue where relevant.
+- Preserve unique game IDs and appearance records.
+
+The mathematical outcomes must remain compatible with the full engine's calibration profile.
+
+### Level C — Background World Simulation
+
+For distant competitions and long date advances:
+
+- Use a faster aggregate simulation path.
+- Maintain realistic results and player statistics.
+- Preserve standings and player-season totals.
+- Preserve injury and roster availability events at a level appropriate to the mode.
+- Avoid creating detailed play-by-play events unless requested.
+- Record that the game was simulated in background mode.
+
+Do not allow background simulations to produce statistical distributions that conflict with the main engine. Calibrate Level B and C against Level A over large batches.
+
+## 6.2 Simulation consistency
+
+A player must have one set of competition-specific season statistics for each season and competition, regardless of simulation path.
+
+If a game is simulated through Level C and later opened in the UI, do not simulate it again through Level A. Display its stored result. A replay may reconstruct or present an approximate visual recap, but it must not silently change the official result or player totals.
+
+If the user explicitly requests a re-simulation, it must be an authorized sandbox action with a new branch or replacement policy, never a hidden mutation of the live timeline.
+
+## 6.3 Deterministic simulation seeds
+
+Every scheduled game should receive a stable random seed derived from:
+
+- Universe ID.
+- Branch ID.
+- Competition ID.
+- Season ID.
+- Game ID.
+- Simulation configuration version.
+
+This allows deterministic replays, debugging, and regression tests.
+
+A change in browser session, route, or mode should not change a game result after it has been committed.
+
+## 6.4 Background simulation batching
+
+When advancing many days or seasons:
+
+- Batch database reads and writes.
+- Avoid React re-rendering after every background game.
+- Provide progress feedback.
+- Support cancellation only at safe transaction boundaries.
+- Save checkpoints periodically.
+- Resume from the last committed event after a crash.
+- Avoid duplicate game execution on retries.
+- Log failed background events and surface repair tools.
+
+## 6.5 Cross-competition cause and effect
+
+The coordinator should make the world react to events.
+
+Examples:
+
+- A college season ends, and eligible players enter recruiting, transfer, or draft processes.
+- An international player signs with an NBA team; the player leaves the previous club and the new team updates its roster.
+- An NBA player receives a G League assignment; the G League roster and NBA affiliate state both update.
+- A national-team call-up affects player availability and fatigue.
+- A college coach leaves for an NBA job; the college program enters a coaching search.
+- A star retires; roster needs, award history, jersey retirement, and media coverage update.
+- A player suffers an injury; all competitions that could otherwise use the player must respect the injury state.
+
+---
+
+# 7. THE UNIFIED PLAYER CAREER — EVERY PATHWAY CONNECTS
+
+Part 11 must make the existing MyPLAYER and Pathways systems behave as one career journey.
+
+## 7.1 One continuous career timeline
+
+The player's career record should include dated chapters such as:
+
+1. Youth/grassroots basketball.
+2. AAU or club circuit.
+3. High school.
+4. Prep/postgraduate academy.
+5. JUCO or other college division.
+6. NCAA or NAIA career.
+7. International academy or professional pathway.
+8. NBA Draft process.
+9. Undrafted free agency.
+10. Summer League.
+11. G League.
+12. NBA career.
+13. International professional career.
+14. National-team career.
+15. Retirement.
+16. Coaching, front-office, or mentorship career after retirement, if supported.
+
+These are possible chapters, not mandatory steps. Players may skip, repeat, or change pathways when rules permit.
+
+## 7.2 Unified career profile
+
+The player profile should show:
+
+- Canonical player identity.
+- Current team/organization.
+- Current competition.
+- Current role.
+- Current contract/registration status.
+- Current eligibility.
+- Career timeline.
+- All previous affiliations.
+- Season-by-season statistics by competition.
+- Awards and honors.
+- Transactions.
+- Injuries and availability history.
+- Draft status and results.
+- Development history.
+- Player identity DNA.
+- Personality.
+- Tendencies.
+- Physical build.
+- Career documentary chapters.
+- Records and milestones.
+
+Avoid merging statistics from different competitions into a single misleading season line. Show separate tabs or filters for NBA, college, G League, international, high-school, national-team, and playoff statistics.
+
+## 7.3 Career pathway decision engine
+
+After a season or contract event, present valid options based on the player's actual circumstances.
+
+Examples:
+
+- Return to college if eligible.
+- Enter transfer portal if permitted.
+- Declare for draft if eligible.
+- Withdraw from draft if deadlines/rules allow.
+- Attend G League tryout.
+- Accept overseas offer.
+- Sign with a domestic league.
+- Attend Summer League.
+- Accept training-camp invitation.
+- Sign a two-way deal.
+- Accept a standard NBA contract.
+- Retire.
+
+Do not offer unavailable options as if they are valid.
+
+Each option should show:
+
+- Eligibility.
+- Offer status.
+- Estimated role.
+- Team depth.
+- Competition level.
+- Contract/financial details when modeled.
+- Development opportunity.
+- Risk and uncertainty.
+- Expected travel/relocation.
+- Long-term career implications.
+
+## 7.4 The player should not receive special treatment because they are user-controlled
+
+The same roster, eligibility, role, and transaction rules apply to the user's MyPLAYER as to AI players unless the user deliberately activates a supported sandbox or cheat setting.
+
+The player can be undrafted, waived, assigned, traded, injured, benched, released, transferred, or overlooked.
+
+The world should not guarantee the user a contract, starting role, award, roster spot, or invitation.
+
+## 7.5 A player's old teams remain part of their identity
+
+Every previous team should remain visible in the player's career history. Do not remove a player from historical rosters after a transfer or trade. Use dated affiliations rather than destructive reassignment.
+
+---
+
+# 8. FRANCHISE MODE AND MYPLAYER MUST SHARE THE SAME NBA WORLD
+
+This is the most visible cross-mode integration.
+
+## 8.1 Shared NBA league state
+
+When MyPLAYER and Franchise Mode are attached to the same universe and branch:
+
+- The NBA roster database must be the same authoritative data.
+- A player traded in Franchise Mode must appear on the new team in MyPLAYER screens.
+- A player signed in Free Agency must appear in the team's roster and depth chart.
+- The user-created player must appear in franchise scouting, league leaders, awards, and history.
+- Injuries must carry across modes.
+- Suspensions or unavailable statuses must carry across modes if modeled.
+- The same NBA schedule and game results must be used.
+- The same standings must be displayed.
+- The same draft class and draft order must be used.
+- The same awards and historical records must be used.
+
+Do not maintain a separate hidden MyPLAYER version of the NBA roster and Franchise version of the NBA roster.
+
+## 8.2 Multiple user roles in one universe
+
+Allow a universe to have more than one user-controlled perspective, when supported:
+
+- MyPLAYER athlete.
+- General manager.
+- Head coach.
+- Commissioner/sandbox administrator.
+
+These roles must not create conflicting state updates.
+
+For example, if the user manages the Los Angeles team and their MyPLAYER is on that roster, the user may control roster construction and also experience the player career. The systems must agree on the same roster and transactions.
+
+## 8.3 Authority and permissions
+
+Define explicit authority boundaries:
+
+- MyPLAYER controls the athlete's personal decisions and training.
+- Franchise GM controls authorized transactions, draft decisions, contracts, and roster management.
+- Head coach controls lineups, tactics, rotations, and game decisions.
+- Commissioner tools control universe-wide sandbox settings.
+
+If a decision belongs to another role, the game should either request that role's action or use the AI decision-maker. Do not let two modes silently make contradictory decisions.
+
+## 8.4 Role collision examples
+
+- If the GM trades the MyPLAYER, the career screen should show the transaction and ask for the player's response only if the modeled rules allow a response.
+- If the player requests a trade, the GM should receive a request event and can accept, reject, or negotiate.
+- If the player is injured, the head coach cannot put them in the lineup.
+- If the player is released, the career system must show free-agent status and valid offers.
+- If the GM signs a replacement, the depth chart and rotation should update.
+- If the player retires, the roster, contract, career history, and legacy systems must update together.
+
+---
+
+# 9. FRANCHISE, COACHING, AND FRONT-OFFICE CROSS-MODE INTEGRATION
+
+The Franchise/GM/Coaching ecosystem should not operate as a parallel basketball universe when attached to a shared world.
+
+## 9.1 Coaching identity
+
+A coach should have a stable identity across:
+
+- NCAA programs.
+- NBA teams.
+- International clubs.
+- National teams.
+- Women's competitions where supported.
+
+If a coach changes jobs, the prior team's coach history and new team's staff record should update. The coach's career record remains continuous.
+
+## 9.2 Coaching hires and vacancies
+
+When a coach is fired, resigns, retires, or accepts another job:
+
+- Create a vacancy event.
+- Generate candidate shortlists.
+- Evaluate candidates against program/team philosophy.
+- Consider reputation, experience, results, salary expectations, and staff preferences where modeled.
+- Allow the user to interview/hire in Manager Mode.
+- Update both organizations.
+- Update future schedules and staff records if necessary.
+- Publish contextual news.
+
+## 9.3 AI front-office actions affect the shared world
+
+Trades, signings, draft selections, waivers, extensions, and retirements must be represented by canonical transactions.
+
+The AI front office must not generate a trade in its private copy of a team roster. It must submit the transaction to the shared transaction service.
+
+## 9.4 Draft classes are shared
+
+Draft classes established by Part 10 must be canonical within a universe.
+
+A prospect cannot be selected by one franchise save and still be available to another franchise mode attached to the same world. Independent universe branches may draft independently.
+
+Draft class data remains separate from draft event outcomes:
+
+- The draft class defines eligible prospects for that year.
+- The universe event log records who was selected and when.
+- Each branch may have different draft results while using the same source prospect class.
+
+## 9.5 Historical draft integrity
+
+Never allow a player from a future draft class to appear in an earlier draft event. Never allow a player from an old draft class to appear in a later combine unless the historical rules explicitly support a new eligibility status and a new canonical prospect state.
+
+Part 10's canonical annual draft-class logic must be preserved.
+
+---
+
+# 10. GLOBAL COMPETITION REGISTRY AND SEASON PARTICIPATION
+
+Use the existing canonical Competition Registry as the authoritative catalogue of supported competitions.
+
+Do not create a second competition registry.
+
+The World Kernel should query the canonical registry to discover:
+
+- Competition ID.
+- Competition type.
+- Gender category.
+- Age level.
+- Country/region.
+- Ruleset.
+- Season format.
+- Schedule engine adapter.
+- Tournament adapter.
+- Statistics profile.
+- Award profile.
+- Roster registration rules.
+- Calendar profile.
+- Simulation fidelity defaults.
+
+## 10.1 Competition participation
+
+A team can participate in one or more competitions across a season, where allowed.
+
+Examples:
+
+- An NBA team participates in NBA regular season, NBA Cup, Play-In if eligible, and NBA playoffs.
+- A college team participates in nonconference, conference, conference tournament, and NCAA tournament.
+- An international club may participate in domestic league and continental competition.
+- A national team participates in FIBA windows and major tournaments.
+
+Represent these as separate competition/season memberships rather than duplicating the team identity.
+
+## 10.2 Season identity
+
+A season needs a stable ID distinct from its human-readable label.
+
+Examples:
+
+- 2025–26 NBA regular season.
+- 2025–26 NBA Cup.
+- 2025–26 NCAA D1 season.
+- 2025–26 EuroLeague season.
+- 2026 FIBA World Cup qualification cycle.
+
+Avoid using only a string like `2025-26` as a season primary key.
+
+## 10.3 Competition-specific rule adapters
+
+The global world should not hardcode all sport rules in one place. The World Kernel asks the competition adapter for:
+
+- Game length.
+- Roster limits.
+- Eligibility.
+- Season phase transitions.
+- Tournament qualification.
+- Schedule rules.
+- Registration windows.
+- Player movement rules.
+- Statistics profile.
+- Award eligibility.
+
+Preserve the existing NFHS, NCAA, FIBA, NBA, WNBA, G League, and Summer League rulesets.
+
+---
+
+# 11. WORLD EVENTS, NEWS, AND A REAL HISTORICAL LEDGER
+
+The existing news, career documentary, milestones, awards, transactions, and history systems should all consume one canonical stream of world events.
+
+## 11.1 Event-driven architecture
+
+Create a typed event model for significant basketball-world changes.
+
+Examples:
+
+- `PLAYER_CREATED`
+- `PLAYER_COMMITTED`
+- `PLAYER_TRANSFERRED`
+- `PLAYER_DECLARED_FOR_DRAFT`
+- `PLAYER_DRAFTED`
+- `PLAYER_WENT_UNDRAFTED`
+- `PLAYER_SIGNED`
+- `PLAYER_WAIVED`
+- `PLAYER_ASSIGNED`
+- `PLAYER_CALLED_UP`
+- `PLAYER_INJURED`
+- `PLAYER_RETURNED`
+- `PLAYER_RETIRED`
+- `TEAM_REBRANDED`
+- `TEAM_RELOCATED`
+- `COACH_HIRED`
+- `COACH_FIRED`
+- `GAME_SCHEDULED`
+- `GAME_COMPLETED`
+- `RECORD_BROKEN`
+- `AWARD_WON`
+- `CHAMPIONSHIP_WON`
+- `DRAFT_COMPLETED`
+- `CONTRACT_EXTENDED`
+- `TRADE_COMPLETED`
+- `LEAGUE_EXPANDED`
+
+Use a consistent type definition and schema version.
+
+## 11.2 Event envelope
+
+Each event should include:
+
+- Event ID.
+- Event type.
+- Universe ID.
+- Branch ID.
+- World date/time.
+- Effective date.
+- Source system.
+- Actor/entity IDs.
+- Related entity IDs.
+- Competition/season IDs when relevant.
+- Payload schema version.
+- Idempotency key.
+- Visibility classification.
+- Provenance, if the event derives from real-world data.
+- Simulation seed or transaction ID where relevant.
+
+Do not use free-form strings as the only record of an event.
+
+## 11.3 Event ledger versus current state
+
+The event ledger should record what happened. Current state should be an efficient projection of the event history.
+
+Do not require rebuilding every screen from an unbounded event log. Use snapshots and projections.
+
+However, the ledger must allow the game to explain why current state is what it is.
+
+For example, a player is currently on Team B because a trade event ended the Team A affiliation and created the Team B affiliation on a specific date.
+
+## 11.4 Idempotency
+
+A world event must not be applied twice when:
+
+- The browser refreshes.
+- A save operation retries.
+- The user switches tabs.
+- A background simulation resumes.
+- A database transaction fails halfway and retries.
+- A mode adapter rehydrates its projection.
+
+Use event IDs and idempotency keys. Never depend on UI-level debouncing as the only duplicate prevention.
+
+## 11.5 News generated from real simulation events
+
+News must subscribe to the world event stream.
+
+The same trade should create one trade event and may generate multiple contextual displays from that event:
+
+- League news headline.
+- Team transaction history.
+- Player career timeline.
+- Franchise inbox notification.
+- MyPLAYER notification, if the user is involved.
+
+Do not independently invent separate conflicting versions of the same event.
+
+News should be context-sensitive and not repetitive. It must not claim a player was traded, injured, signed, drafted, or awarded unless the corresponding world event exists.
+
+## 11.6 Career Documentary integration
+
+Part 7's Career Documentary should consume the same event history.
+
+It should be able to create chapters such as:
+
+- The recruitment decision.
+- The transfer that changed everything.
+- The first professional contract.
+- The undrafted season.
+- The overseas breakthrough.
+- The G League call-up.
+- The first NBA start.
+- The first playoff series.
+- The first championship.
+- The final season.
+
+Do not duplicate the documentary event data. Generate the document from the canonical ledger and career statistics.
+
+---
+
+# 12. PLAYER AND TEAM PROFILES AS GLOBAL READ MODELS
+
+The UI should stop depending on separate mode-specific copies of a player's profile when the same player exists in a connected universe.
+
+Create a global query/read-model layer that assembles the profile required by each screen.
+
+## 12.1 Global Player Profile
+
+A single profile should be able to show:
+
+- Identity and data provenance.
+- Current active affiliations.
+- Career affiliations.
+- Current team and role by competition.
+- Current contracts/registrations.
+- Player build and attributes.
+- Standard/Sandbox status and cap profile.
+- Personality dimensions.
+- Tendencies.
+- Role Mastery.
+- Identity DNA.
+- Development history.
+- Current season statistics by competition.
+- Historical season statistics.
+- Game logs by competition.
+- Awards and honors.
+- Career milestones.
+- Injuries and availability history.
+- Draft history.
+- Transactions.
+- National-team appearances.
+- Career reputation dimensions.
+- Career Documentary.
+
+Only show fields that are supported by the entity's data class. Do not render fabricated official values for generated players.
+
+## 12.2 Global Team Profile
+
+A team profile should show:
+
+- Canonical team identity.
+- Current branding.
+- Historical branding snapshots.
+- Current competition memberships.
+- Current roster.
+- Historical rosters.
+- Coaching staff.
+- Schedule.
+- Standings.
+- Game results.
+- Team statistics.
+- Awards.
+- Championships.
+- Transactions.
+- Arena/venue history.
+- Franchise/organization ownership where applicable.
+- Rivalries.
+- Team records.
+- Data provenance.
+
+## 12.3 Mode-specific views
+
+Do not force every page to show every field.
+
+MyPLAYER can emphasize the player's career. Franchise can emphasize roster and contract details. Coaching can emphasize rotation and tactical information. A global player profile can be opened from any of them.
+
+Use shared profile components and queries so the same player identity is referenced everywhere.
+
+---
+
+# 13. INJURIES, AVAILABILITY, AND RECOVERY MUST BE GLOBAL
+
+Injury state cannot live only in a mode-specific copy of a roster.
+
+## 13.1 Canonical injury record
+
+An injury record should include:
+
+- Injury ID.
+- Player ID.
+- Injury type/body area.
+- Date incurred.
+- Competition/game context.
+- Estimated or actual recovery window.
+- Severity.
+- Status.
+- Return-to-play date.
+- Reassessment events.
+- Source classification (historical verified, simulation generated, user override).
+
+Do not expose unnecessary medical detail beyond the game's simulated sports context.
+
+## 13.2 Availability derivation
+
+A player's availability should be derived from:
+
+- Injury status.
+- Suspension status if modeled.
+- Registration/eligibility.
+- Contract/roster status.
+- Rest/fatigue rules.
+- Competition-specific availability.
+
+Do not store contradictory independent `isAvailable` booleans in multiple mode copies.
+
+## 13.3 Cross-competition availability
+
+If an NBA player is injured, the same injury must be reflected in their other affiliations if the injury would affect participation. If the player is in a national-team window, do not make them available just because the national-team engine has its own roster copy.
+
+If a player is healthy but contractually unavailable for a competition, preserve that distinction.
+
+## 13.4 Recovery and training
+
+Training and recovery actions should update the canonical player condition profile. A training session scheduled in MyPLAYER should not be ignored by the development system or duplicated by the Pathways system.
+
+---
+
+# 14. TEAM AND LEAGUE AI MUST OPERATE ON THE SHARED WORLD
+
+The AI agents in each mode should use the same canonical data and submit decisions through shared services.
+
+## 14.1 AI team decision-makers
+
+For each team/organization, maintain a decision profile:
+
+- Competitive timeline (contender, retooling, rebuilding, developmental, stable).
+- Roster priorities.
+- Position needs.
+- Salary/financial constraints where modeled.
+- Coaching philosophy.
+- Development philosophy.
+- Risk tolerance.
+- Trade behavior.
+- Scouting focus.
+- Youth-development preference.
+- Player age/contract preference.
+
+AI teams should have distinct personalities without becoming irrational.
+
+## 14.2 AI player agents
+
+AI players should make decisions based on:
+
+- Role and minutes.
+- Development opportunity.
+- Team success.
+- Contract situation.
+- Coach relationship.
+- Teammate chemistry.
+- Location/preferences if modeled.
+- Competition level.
+- National-team obligations.
+- Career stage.
+- Personality.
+- Ambition.
+- Loyalty.
+- Risk tolerance.
+- Injury/recovery status.
+
+They should not all make the same decisions.
+
+## 14.3 AI coach agents
+
+Coaches should respond to:
+
+- Team performance.
+- Player fit.
+- Roster composition.
+- Development goals.
+- Ownership/athletic director expectations.
+- Player availability.
+- Opponent tactics.
+- Contract/job security.
+
+A coach can be hired by another organization, fired, promoted, or retire. Their career must remain continuous.
+
+## 14.4 AI front-office coordination
+
+Before AI executes multiple transactions on the same day, run a conflict check. Two teams must not sign the same free agent simultaneously. A player must not be traded by two teams at once. A prospect must not be drafted twice in the same universe branch.
+
+Use deterministic decision cycles with a valid transaction queue.
+
+---
+
+# 15. A WORLD THAT REACTS TO THE PLAYER
+
+The biggest gameplay payoff of a unified world is that the world can respond coherently to the user's career.
+
+## 15.1 Career ripple effects
+
+Examples:
+
+- The user leaves a college program; the team's depth chart and recruiting needs change.
+- The user transfers; their old team loses a roster spot and their new team changes its rotation.
+- The user goes undrafted; teams that passed on them continue to exist and may later regret the decision if the player develops.
+- The user signs overseas; their former college teammates may face them in an international competition years later.
+- The user becomes an NBA starter; the franchise's lineup, shot distribution, teammate statistics, and standings can change.
+- The user is traded; the new team and old team both respond.
+- The user is injured; teammates receive different minutes and usage.
+- The user retires; a roster spot opens, the team may retire their jersey, and future players can inherit a leadership role.
+- The user becomes a coach; their former teams and players appear in their coaching history.
+
+## 15.2 Rivalry memory
+
+Rivalries should be based on real events:
+
+- Repeated playoff meetings.
+- Conference tournament eliminations.
+- Recruiting battles.
+- Close games.
+- Trades between rival teams.
+- Awards races.
+- National-team matchups.
+- Player-to-player matchups.
+
+A rivalry should grow, fade, or change based on outcomes. Do not assign every player a dramatic rivalry at random.
+
+## 15.3 Legacy across modes
+
+A player's legacy should combine legitimate accomplishments across competitions while preserving context.
+
+An overseas EuroLeague title, NCAA championship, NBA championship, G League award, and national-team medal should all appear in a career timeline, but they should not be treated as identical awards or automatically converted into one arbitrary score.
+
+Build clear legacy categories and explain how each achievement contributes.
+
+## 15.4 Historical record continuity
+
+When a player retires, their career statistics remain in record books. When a team rebrands, previous championships remain attributed to the correct historical organization/identity relationship. When a league changes format, prior seasons retain their original structure.
+
+---
+
+# 16. UNIVERSES, BRANCHES, AND SNAPSHOT ISOLATION
+
+A single connected world does not mean every save slot must share the same timeline.
+
+Players need safe ways to create separate worlds.
+
+## 16.1 Universe identity
+
+A universe is a top-level independent basketball timeline.
+
+It owns:
+
+- Universe ID.
+- Base data snapshot references.
+- Current branch.
+- World clock.
+- Competition states.
+- Entity instances/overlays.
+- Event ledger.
+- Save metadata.
+- Simulation configuration profile.
+- Mod/content-pack configuration.
+- User-controlled mode profiles.
+
+## 16.2 Branch identity
+
+A branch is a fork of a universe at a particular snapshot/event point.
+
+Examples:
+
+- Main timeline.
+- What-if draft scenario.
+- Alternate 2028 season.
+- Historical replay branch.
+- Sandbox roster experiment.
+
+Each branch must have its own event history and state projections after the fork.
+
+## 16.3 Snapshot isolation
+
+Preserve Part 7's snapshot isolation principles.
+
+Historical snapshots and real-world source snapshots must not be mutated by an alternate-universe transaction.
+
+A universe branch can alter a player's team, ratings, stats, or career outcome without modifying the canonical source data or another branch.
+
+## 16.4 Branching workflow
+
+Allow users to:
+
+- Create a new universe.
+- Duplicate an existing universe.
+- Fork from current date.
+- Fork from selected historical season.
+- Fork from a saved checkpoint.
+- Rename a branch.
+- Compare branches.
+- Delete a branch with confirmation.
+- Export/import a universe package when supported.
+
+Before a destructive action, explain what is affected.
+
+## 16.5 Branch ancestry
+
+Track:
+
+- Parent universe/branch.
+- Fork date.
+- Fork event ID.
+- Snapshot version.
+- Data pack versions.
+- Simulation configuration.
+
+This makes alternate histories explainable and reproducible.
+
+## 16.6 Real-world baseline versus simulated timeline
+
+The real-world dataset is not the live simulation state.
+
+Keep three clear layers:
+
+1. Immutable or versioned source snapshots.
+2. Universe-specific state overlays.
+3. Branch-specific event outcomes.
+
+Never overwrite the original roster snapshot when the user makes an alternate-universe trade or transfer.
+
+---
+
+# 17. UNIFIED SAVE ARCHITECTURE AND SAFE MIGRATION
+
+The current game has multiple save managers and IndexedDB object stores. Part 11 must integrate them carefully.
+
+## 17.1 Do not delete the old save systems first
+
+The existing save managers are part of a working application. Keep them operational while introducing adapters and migration tooling.
+
+The migration should be staged:
+
+1. Read existing save formats.
+2. Validate the save.
+3. Convert it into a unified world representation.
+4. Preserve the original save as a backup.
+5. Compare key fields and statistics.
+6. Validate entity IDs and affiliations.
+7. Commit the new world save.
+8. Mark migration status.
+9. Preserve the ability to recover from failure.
+
+## 17.2 Unified world save model
+
+Create a top-level world save that references the mode-specific state needed for that universe.
+
+A conceptual structure:
+
+```ts
+interface CourtLegacyWorldSave {
+  schemaVersion: number;
+  universeId: string;
+  branchId: string;
+  metadata: WorldSaveMetadata;
+  worldClock: WorldClockState;
+  entityRegistry: EntityRegistryState;
+  affiliations: AffiliationState;
+  competitionStates: Record<string, CompetitionWorldState>;
+  calendar: WorldCalendarState;
+  eventLedger: WorldEventState;
+  transactions: WorldTransactionState;
+  careerProfiles: Record<string, CareerProfileState>;
+  franchiseProfiles: Record<string, FranchiseProfileState>;
+  pathwayProfiles: Record<string, PathwayProfileState>;
+  universeProfiles: Record<string, UniverseModeProfileState>;
+  historicalSnapshots: SnapshotReference[];
+  dataVersions: WorldDataVersionManifest;
+  integrity: WorldIntegrityMetadata;
+}
+```
+
+This is conceptual. Adapt it to the actual data model.
+
+Do not blindly embed all player and game histories into one giant JSON object. Store normalized records and indexes in IndexedDB where appropriate.
+
+## 17.3 IndexedDB design
+
+Inspect the existing `CourtLegacyBasketballDB` database and its current 10 object stores before adding anything.
+
+Design the minimum set of new stores or indexes required for:
+
+- World metadata.
+- Entity identities.
+- Universe entity overlays.
+- Affiliations.
+- Calendar events.
+- World events.
+- Transactions.
+- Snapshots.
+- Migration checkpoints.
+
+Reuse existing stores when appropriate. Do not make duplicate stores that hold the same authoritative record.
+
+Use IndexedDB transactions for atomic multi-record commits.
+
+Keep localStorage as a lightweight fallback for settings or small metadata, not the primary store for large universe data.
+
+## 17.4 Save versioning
+
+Keep the existing save schema migration system non-destructive.
+
+The current audit reports `CURRENT_SAVE_VERSION = 3` and IndexedDB `CourtLegacyBasketballDB` v5. Inspect current values before editing because they may have changed since the audit.
+
+If the unified model requires a version increment:
+
+- Document the migration.
+- Add forward migration code.
+- Preserve the previous version backup.
+- Test legacy versions.
+- Test partial/corrupted saves.
+- Test migration interruption and retry.
+- Never silently reset unsupported saves.
+
+## 17.5 Save slots and attached modes
+
+A user may open multiple modes from one connected universe.
+
+The UI should show whether a mode is:
+
+- Connected to the current shared universe.
+- Running as an isolated sandbox.
+- Viewing a read-only historical snapshot.
+- Attached to an alternate branch.
+
+Make these states visible. Do not hide the difference between a shared-world Franchise and an independent Franchise save.
+
+## 17.6 Export and import
+
+Support:
+
+- Career-only export when mode state is self-contained.
+- Franchise profile export when attached dependencies can be included.
+- Full universe export.
+- Branch export.
+- Safe import with schema validation.
+- Duplicate ID resolution.
+- Data-version compatibility checks.
+
+A full universe export should include a manifest listing content/data dependencies. Avoid embedding copyrighted assets or external source files that cannot be redistributed; include references or user-installed assets where appropriate.
+
+---
+
+# 18. WORLD QUERY LAYER AND CROSS-MODE SEARCH
+
+The app already has Global Search and a Basketball Encyclopedia. Expand them to use the canonical world registry and current branch.
+
+## 18.1 Global search targets
+
+Search across:
+
+- Players.
+- Teams.
+- Coaches.
+- Competitions.
+- Conferences.
+- Divisions.
+- Seasons.
+- Games.
+- Draft classes.
+- Awards.
+- Records.
+- Transactions.
+- Historical events.
+- Career stories.
+
+Search results must be branch-aware and competition-aware.
+
+## 18.2 Contextual result actions
+
+From a player result, the user can:
+
+- Open global player profile.
+- View current team.
+- View previous teams.
+- View season stats.
+- View draft status.
+- View career timeline.
+- View awards.
+- Compare player.
+
+From a team result, the user can:
+
+- Open team profile.
+- View roster.
+- View schedule.
+- View standings.
+- View history.
+- Open in Franchise Mode if the current universe supports it.
+- View its competition memberships.
+
+Do not show an action that cannot be completed from the current universe or that requires an unavailable mode state.
+
+## 18.3 Search indexing
+
+Use lightweight indexes. Do not load every competition dataset into React state on every page render.
+
+Search must be responsive on ordinary Windows laptops.
+
+---
+
+# 19. CROSS-MODE STATISTICS AND HISTORICAL RECORDS
+
+A global career should not mean combining incompatible statistics without context.
+
+## 19.1 Competition-scoped statistics
+
+Each statistic record must include:
+
+- Player ID.
+- Competition ID.
+- Season ID.
+- Team affiliation at time of game.
+- Game ID.
+- Phase (regular season, playoffs, tournament, cup, national team, etc.).
+- Ruleset ID.
+- Simulation version/configuration.
+- Provenance.
+
+A player's NBA and EuroLeague points must not be combined into one league leaderboard.
+
+A player's college and NBA statistics must not be averaged together.
+
+## 19.2 Career aggregate views
+
+A global career summary may display totals across competitions, but it must show the source competition for each subtotal.
+
+Examples:
+
+- NBA career points.
+- International club career points.
+- College career points.
+- National-team appearances.
+- Total professional seasons.
+- Combined career awards count, with category breakdown.
+
+## 19.3 Team records
+
+Team records should retain season and competition context. A team's NBA record must not be mixed with its NBA Cup or playoff record unless the UI explicitly displays a combined figure and explains the rules.
+
+## 19.4 Awards and titles
+
+Awards should be linked to:
+
+- Award definition.
+- Competition.
+- Season.
+- Recipient.
+- Selection criteria version.
+- Event/source.
+
+When awards are historical and verified, retain source provenance. When awarded by simulation, clearly label them as generated universe outcomes.
+
+---
+
+# 20. PLAYER DEVELOPMENT AND PERSONNEL SHARED SERVICES
+
+Part 10 added a more sophisticated player-development system. Part 11 must prevent that system from splitting into separate MyPLAYER and AI-player copies.
+
+## 20.1 One canonical development profile
+
+Every player should have one development profile per universe branch containing:
+
+- Physical attributes.
+- Skill attributes.
+- Mental attributes.
+- Potential model.
+- Age curve.
+- Role Mastery.
+- Tendencies.
+- Personality.
+- Training focus.
+- Development history.
+- Fatigue/recovery state.
+- Coaching influence.
+- Attribute caps/build constraints.
+- Simulation identity.
+
+MyPLAYER may expose more controls to the user. AI player development uses the same core service with AI-selected plans.
+
+## 20.2 Training events are shared world events
+
+A training session should create one event and update one canonical development profile.
+
+Do not train the player once through Career Life and again through Pathways because both tabs are open.
+
+## 20.3 Team development environment
+
+Development should consider:
+
+- Coaching staff quality.
+- Training facilities.
+- Role and minutes.
+- Competition level.
+- Practice quality.
+- Player work ethic/personality.
+- Age and physical profile.
+- Injury/recovery state.
+- Training focus.
+- Opportunity to apply skills in games.
+
+## 20.4 Cross-team development continuity
+
+When a player transfers or is traded:
+
+- Preserve their accumulated development history.
+- Preserve their attributes, tendencies, personality, and build.
+- Update the new team's training environment.
+- Recalculate role and development opportunities.
+- Preserve prior team-specific development notes in history.
+
+Do not reset the player to a new generated profile.
+
+---
+
+# 21. REAL-WORLD DATA SNAPSHOTS AND ALTERNATE TIMELINES
+
+The game's real-world data should remain distinct from the simulation universe.
+
+## 21.1 Data snapshot registry
+
+For each data pack, record:
+
+- Snapshot ID.
+- Competition(s) included.
+- Season.
+- Source list.
+- Retrieval date.
+- Roster date.
+- Ranking date.
+- Injury/status date.
+- Logo/asset provenance.
+- Completeness status.
+- Known gaps.
+- Version.
+
+## 21.2 Snapshot pinning
+
+When a user creates a historical or alternate universe, pin it to a specific base data snapshot so that later data updates do not silently change the historical universe.
+
+## 21.3 Data updates
+
+When a new real-world roster dataset is installed:
+
+- Do not overwrite an active simulated roster.
+- Offer a new snapshot or controlled update.
+- Compare changes.
+- Show player/team additions and removals.
+- Preserve historical affiliations.
+- Let the user choose whether to update a new season, current universe, or only future universes.
+
+## 21.4 No runtime scraping
+
+Keep the current static/offline snapshot model unless a later dedicated data update feature is designed. Do not make core gameplay depend on websites being reachable at runtime.
+
+## 21.5 Incomplete source data
+
+If a source snapshot lacks a real player or roster, preserve the current provenance honesty rules. Generated simulation depth may fill the playable roster, but it must remain visibly separate from verified real-world players.
+
+---
+
+# 22. PERFORMANCE AND FRONT-END INTEGRATION
+
+The current audit notes a large monolithic JavaScript bundle, eager dataset loading, state-driven navigation without URL routing, and several large source files. Part 11 should take the first steps toward a maintainable integrated application without turning this into an unrelated visual redesign project.
+
+## 22.1 Avoid a global React state dump
+
+Do not put the entire global basketball world into one React context and re-render the application on every simulation event.
+
+Use:
+
+- Repository/service layer for persistent data.
+- World query services for read models.
+- Selective subscriptions for relevant changes.
+- Memoized selectors.
+- Batching for background simulations.
+- Existing state management conventions where present.
+
+## 22.2 Lazy loading
+
+Add route/page-level code splitting where it is safe and supported by current architecture.
+
+Load large competition data only when needed. Keep the startup bundle reasonable.
+
+Do not break current navigation or save hydration while adding lazy imports.
+
+## 22.3 URL routing
+
+Introduce proper browser routing if compatible with the existing app:
+
+- Main menu route.
+- MyPLAYER route and tab.
+- Franchise route and tab.
+- Universe route and subpage.
+- Global player profile route/modal state.
+- Team profile route/modal state.
+- Simulation Lab route.
+
+Back/Forward navigation must behave predictably. Preserve selected universe and branch in route context or a safe routing state. Do not expose internal private save IDs in public-looking URLs if avoidable.
+
+## 22.4 Loading states
+
+Show clear states for:
+
+- Loading universe.
+- Hydrating legacy save.
+- Migrating save.
+- Resolving player identity.
+- Advancing world calendar.
+- Simulating competitions.
+- Committing transactions.
+- Saving snapshot.
+- Importing universe.
+
+Prevent user actions that would conflict with an in-progress world transaction.
+
+## 22.5 Failure handling
+
+If a world event fails:
+
+- Preserve the last consistent committed state.
+- Show a concise error.
+- Keep the failed event available for diagnostics.
+- Allow safe retry where idempotent.
+- Do not silently drop the event.
+- Do not leave player and team records mismatched.
+
+---
+
+# 23. NEW USER EXPERIENCE — CHOOSE HOW CONNECTED THE WORLD SHOULD BE
+
+The user should not need to understand the architecture to use it.
+
+Create a clear universe setup experience.
+
+## 23.1 New Universe options
+
+Offer a few understandable choices:
+
+### Connected Basketball Universe
+
+Recommended default. MyPLAYER, Franchise, Coaching, Pathways, and eligible competitions share one world timeline and canonical entities.
+
+### Career-Focused Universe
+
+A lighter connected world focused on one MyPLAYER career, with other leagues and teams evolving in the background.
+
+### Franchise Universe
+
+A league/organization management world with full roster and transaction control. The user can optionally create or follow individual players in that same universe.
+
+### Historical / What-If Universe
+
+A branch based on a selected historical snapshot or scenario, isolated from the main current universe.
+
+### Custom Sandbox Universe
+
+User-configurable rules, connected or isolated modes, alternate rosters, custom leagues, and optional cheats.
+
+Do not create five completely separate code paths. These are configuration profiles over the same world kernel.
+
+## 23.2 Connect an existing save
+
+Allow users to:
+
+- Attach an existing MyPLAYER save to a new universe.
+- Attach an existing Franchise save.
+- Attach a Pathways save.
+- Attach an existing Universe save.
+- Import as a copy instead of linking.
+- Keep the save isolated.
+
+Show a preview of what will be linked, copied, or forked.
+
+## 23.3 Conflict resolution wizard
+
+If two attached saves contain different records for the same player or team, do not silently choose one.
+
+Show:
+
+- Candidate identities.
+- Conflicting team memberships.
+- Conflicting dates.
+- Conflicting statistics.
+- Provenance differences.
+- Suggested merge decision.
+
+Allow the user to:
+
+- Link identities.
+- Keep records separate.
+- Choose one state for the new universe.
+- Preserve one save as an independent branch.
+
+Do not delete the original records during resolution.
+
+## 23.4 Connected-world indicator
+
+Every mode should display a subtle indicator showing:
+
+- Current universe name.
+- Current branch.
+- World date.
+- Whether the mode is connected, isolated, or read-only.
+
+This prevents users from assuming a transaction has affected another universe when it has not.
+
+---
+
+# 24. GLOBAL INBOX, NOTIFICATIONS, AND DECISION QUEUE
+
+A connected world creates events that require user decisions. Centralize them.
+
+## 24.1 Unified inbox categories
+
+- MyPLAYER decisions.
+- Recruiting.
+- Transfers.
+- Draft.
+- Contract offers.
+- Trade requests.
+- Franchise operations.
+- Coaching job offers.
+- Injury updates.
+- National-team call-ups.
+- League milestones.
+- Awards.
+- Schedule conflicts.
+- Save/migration alerts.
+
+## 24.2 Decision cards
+
+Each decision should show:
+
+- What happened.
+- Why it matters.
+- Deadline.
+- Available actions.
+- Consequences.
+- Whether the decision affects the entire connected world.
+
+## 24.3 Notification deduplication
+
+A single event may be relevant to several modes, but it should not create duplicate unread notifications without a clear reason.
+
+Use one canonical event ID with mode-specific notification views.
+
+## 24.4 Notification history
+
+Users should be able to review past decisions and outcomes. Important decisions should be recorded in career history or franchise history when relevant.
+
+---
+
+# 25. WORLD INTEGRITY DASHBOARD
+
+Create a new **World Integrity & Synchronization Studio**.
+
+This is a development and advanced-user diagnostic surface for confirming the connected universe remains consistent.
+
+## 25.1 Dashboard overview
+
+Show:
+
+- Active universe.
+- Active branch.
+- World date.
+- Last successful save.
+- Entity counts.
+- Active competitions.
+- Pending world events.
+- Pending transactions.
+- Scheduled games.
+- Failed events.
+- Migration status.
+- Snapshot version.
+- Data provenance summary.
+
+## 25.2 Entity checks
+
+- Duplicate canonical player IDs.
+- Duplicate team IDs.
+- Orphaned affiliations.
+- Players assigned to nonexistent teams.
+- Teams with missing competition membership.
+- Invalid date ranges.
+- Overlapping primary affiliations where prohibited.
+- Multiple active contracts that conflict.
+- Duplicate player appearances.
+
+## 25.3 Calendar checks
+
+- Duplicate game IDs.
+- Duplicate scheduled games.
+- Team overlapping games.
+- Player overlapping games.
+- Invalid competition dates.
+- Missing game results.
+- Unprocessed calendar events.
+- Impossible travel conflicts.
+
+## 25.4 Statistics checks
+
+- Team totals versus player totals.
+- Game box score versus season totals.
+- Season totals versus career totals.
+- Competition statistics kept separate.
+- Player GP reconciles with unique game appearances.
+- Trade team splits reconcile with player totals.
+
+Preserve the Statistical Calibration Lab built in Parts 8/earlier calibration passes. The World Integrity Studio should link to it rather than recreate it.
+
+## 25.5 Save and branch checks
+
+- Save schema compatibility.
+- Snapshot ancestry.
+- Missing referenced data pack.
+- Orphaned branch.
+- Event ledger/projection mismatch.
+- Incomplete transaction.
+- Failed migration.
+
+## 25.6 Repair tools
+
+Provide safe repairs for deterministic issues, such as rebuilding a derived index or regenerating a read-only projection.
+
+For ambiguous identity merges, conflicting game results, or historical records, require review. Never automatically delete user data to make a validation report green.
+
+Every repair should create a repair event and preserve a backup.
+
+---
+
+# 26. REQUIRED IMPLEMENTATION PHASES
+
+This is a large architectural expansion. Do not attempt to implement everything in one unreviewed change. Use the following order. Each phase must leave the application buildable and existing features working.
+
+## Phase 0 — Current-state audit and baseline
+
+- Inspect repository, tests, saves, stores, type definitions, and engines.
+- Verify audit claims against current code.
+- Run typecheck, build, and all tests.
+- Record current IndexedDB and save versions.
+- Record current data counts and coverage.
+- Map each mode's authoritative state.
+- Identify duplicate entity models and overlapping responsibilities.
+- Produce an implementation design before editing.
+
+## Phase 1 — Canonical identity model
+
+- Define canonical player/team identities.
+- Define universe-specific entity instances.
+- Define source-key aliases.
+- Define affiliation types.
+- Define identity resolution rules.
+- Add duplicate detection.
+- Build adapters over existing player/team records.
+- Add unit tests.
+
+## Phase 2 — World context and kernel foundation
+
+- Create universe and branch context.
+- Create World Kernel facade.
+- Add repository interfaces.
+- Add query service.
+- Add integrity validator foundation.
+- Keep existing engines operational behind adapters.
+
+## Phase 3 — Unified affiliations and transactions
+
+- Implement dated player affiliations.
+- Implement roster membership projections.
+- Route one transaction type at a time through the transaction service.
+- Start with simple signings/transfers, then trades and complex contract movements.
+- Validate rollback behavior.
+
+## Phase 4 — Event ledger and event bus
+
+- Define typed world events.
+- Create append-only ledger.
+- Add idempotency.
+- Connect transaction events.
+- Connect game completion events.
+- Connect injuries and awards.
+- Connect career documentary/news projections.
+
+## Phase 5 — Global calendar
+
+- Define world clock.
+- Adapt competition calendars.
+- Add scheduled event registry.
+- Add conflict validation.
+- Connect one competition at a time.
+- Preserve existing season rules.
+
+## Phase 6 — Simulation coordinator
+
+- Add Level A/B/C simulation orchestration.
+- Prevent duplicate game simulations.
+- Add deterministic seeds.
+- Add batch processing and checkpoints.
+- Compare simulation profiles for statistical consistency.
+
+## Phase 7 — MyPLAYER and Pathways unification
+
+- Connect career state and pathways through canonical player identity.
+- Preserve all career chapters.
+- Connect training/development profile.
+- Connect eligibility and player movement.
+- Add undrafted, G League, international, and NBA progression tests.
+
+## Phase 8 — Franchise and Coaching integration
+
+- Connect shared rosters.
+- Connect trades, signings, injuries, draft, free agency, coaching changes.
+- Add user role authority boundaries.
+- Add conflicting decision resolution.
+
+## Phase 9 — Competition registry and global statistics
+
+- Connect all supported competition IDs.
+- Connect team-season membership.
+- Normalize season identifiers.
+- Connect competition-scoped stats and awards.
+- Preserve separate rulesets and calendars.
+
+## Phase 10 — News, documentary, rivalry, and memory integration
+
+- Build canonical news from world events.
+- Connect Career Documentary.
+- Connect milestones and awards.
+- Build rivalry memory from real events.
+- Connect global search and encyclopedia.
+
+## Phase 11 — Universe branching and snapshot isolation
+
+- Build universe duplication.
+- Build branch/fork service.
+- Pin source snapshots.
+- Compare branches.
+- Preserve historical eras.
+- Add branch-aware queries and transactions.
+
+## Phase 12 — Save migration and persistence
+
+- Create legacy save adapters.
+- Migrate saves non-destructively.
+- Add unified world save metadata.
+- Add IndexedDB transactions and new indexes.
+- Implement export/import manifests.
+- Test interruptions and recovery.
+
+## Phase 13 — User-facing connected-world setup
+
+- New universe wizard.
+- Existing save attachment.
+- Import-as-copy option.
+- Connected/isolated/read-only indicators.
+- Conflict resolution wizard.
+- Unified inbox.
+
+## Phase 14 — World Integrity Studio
+
+- Identity checks.
+- Affiliation checks.
+- Calendar checks.
+- Transaction checks.
+- Statistics checks.
+- Save/branch checks.
+- Safe repair tools.
+
+## Phase 15 — Performance and navigation
+
+- Add selective subscriptions.
+- Batch updates.
+- Lazy-load heavy pages and data.
+- Introduce safe URL routing.
+- Optimize IndexedDB queries.
+- Profile memory and rendering.
+
+## Phase 16 — End-to-end cross-mode careers
+
+Test multiple complete journeys from high school to college, overseas, G League, NBA, national team, retirement, and post-career.
+
+Also test Franchise/GM and Coaching Career acting on the same world.
+
+## Phase 17 — Final regression, documentation, and release
+
+- Run every existing test.
+- Run all new tests.
+- Run full build.
+- Verify save migration.
+- Verify old features.
+- Produce final architecture map.
+- Produce known-issues report.
+- Produce user guide.
+
+Do not call the project complete if only the World Kernel exists but existing modes still maintain disconnected rosters and schedules.
+
+---
+
+# 27. REQUIRED TEST SCENARIOS
+
+Tests must prove actual integration, not merely that new classes instantiate.
+
+## 27.1 Canonical identity tests
+
+1. Create a player in high school.
+2. Commit the player to college.
+3. Transfer the player.
+4. Declare for the NBA Draft.
+5. Go undrafted.
+6. Sign with a G League team.
+7. Receive an NBA call-up.
+8. Sign an NBA contract.
+9. Receive a national-team call-up.
+10. Retire.
+
+At every step, verify the player retains the same canonical player ID and has correct dated affiliations.
+
+## 27.2 Cross-mode roster tests
+
+1. Open a connected universe in MyPLAYER.
+2. Confirm the player's current NBA roster.
+3. Open Franchise Mode attached to the same universe.
+4. Trade a player.
+5. Return to MyPLAYER.
+6. Confirm the same trade is reflected.
+7. Open Global Search.
+8. Confirm the player has one profile and correct team history.
+9. Open Awards/League Leaders.
+10. Confirm statistics and eligibility remain correct.
+
+## 27.3 Injury propagation tests
+
+1. Injure a player in a featured game.
+2. Open the team's roster in Franchise.
+3. Confirm they are unavailable.
+4. Open the national-team roster during a conflicting window.
+5. Confirm eligibility/availability is handled correctly.
+6. Advance to recovery date.
+7. Confirm the status changes exactly once.
+
+## 27.4 Calendar tests
+
+- Advance one global day and verify all attached competitions process their events.
+- Do not advance a disconnected branch.
+- Prevent duplicate games.
+- Prevent team/player overlapping games.
+- Preserve time zones.
+- Preserve local high-school geographic scheduling validation.
+- Resume after interrupted batch simulation without duplicate results.
+
+## 27.5 Franchise/GM tests
+
+- Trade one player.
+- Trade a multi-player package.
+- Sign a free agent.
+- Waive a player.
+- Make a draft selection.
+- Hire a coach.
+- Fire a coach.
+- Assign a player to G League when eligible.
+- Confirm every mode sees the same committed result.
+
+## 27.6 Draft class tests
+
+- Confirm annual draft classes remain canonical per universe branch.
+- Confirm no cross-year leakage.
+- Confirm a prospect cannot be drafted twice in one branch.
+- Confirm independent branches can produce different draft outcomes.
+- Confirm historical draft records remain unchanged.
+
+## 27.7 Statistics tests
+
+- Every game has one unique game ID.
+- A player has one appearance record per game.
+- Team totals reconcile with player totals.
+- Career totals reconcile with season totals.
+- Competition statistics remain separated.
+- Trade splits reconcile.
+- Play-In/playoff/cup statistics remain distinct.
+
+## 27.8 Branch isolation tests
+
+1. Create a universe.
+2. Fork a branch.
+3. Trade a player in branch B.
+4. Confirm branch A remains unchanged.
+5. Change a team brand in branch B.
+6. Confirm the source snapshot remains unchanged.
+7. Advance branch B five years.
+8. Confirm branch A's world date and history remain unchanged.
+
+## 27.9 Save migration tests
+
+- Existing Career save loads.
+- Existing Franchise save loads.
+- Existing Universe save loads.
+- Existing Pathways save loads.
+- Each can be attached or copied according to the wizard.
+- Failed migration restores original data.
+- Repeated migration does not duplicate records.
+- JSON export/import maintains IDs and history.
+
+## 27.10 Existing suite
+
+Preserve and execute the existing test suite, including the current audit's reported 60/60 baseline where those tests still exist. Add tests to it rather than replacing it with a smaller new suite.
+
+Run:
+
+```bash
+npm run lint
+npm run build
+npx tsx --test tests/**/*.test.ts
+```
+
+Use the repository's actual scripts if they have changed.
+
+---
+
+# 28. PERFORMANCE ACCEPTANCE CRITERIA
+
+A connected world can become large. The new architecture must not make the browser unusable.
+
+Requirements:
+
+- Do not load every player's full career history at startup.
+- Do not keep all historical games in React component state.
+- Index player ID, team ID, competition ID, season ID, game ID, and branch ID in IndexedDB where needed.
+- Query only relevant entities for the current screen.
+- Cache global profiles carefully and invalidate them after relevant world events.
+- Batch background simulation commits.
+- Keep event payloads compact.
+- Use snapshots to avoid replaying the entire event history for every read.
+- Keep historical era datasets lazy-loaded.
+- Avoid a 5 MB+ initial JavaScript bundle where practical; use route-level chunks and dynamic imports if supported.
+- Keep all core gameplay functional offline after required static assets/data are available.
+- Handle IndexedDB quota errors gracefully.
+- Provide export reminders and clear storage warnings.
+
+Run profiling on an ordinary Windows laptop browser. Do not optimize solely against a high-end development machine.
+
+---
+
+# 29. UI/UX REQUIREMENTS — MAKE THE UNIFIED WORLD FEEL NATURAL
+
+The new architecture should improve the user's experience rather than expose internal database concepts everywhere.
+
+## 29.1 Universe selector
+
+Place a clear universe/branch selector in an appropriate global navigation location.
+
+Display:
+
+- Universe name.
+- Branch name.
+- Current date.
+- Connected/isolated status.
+- Save status.
+
+## 29.2 Global player navigation
+
+When a player name or portrait appears in any mode, clicking it should open the same canonical player profile.
+
+The context may focus the correct tab, but it must not open a different duplicate identity.
+
+## 29.3 Global team navigation
+
+The same behavior applies to teams.
+
+A team link should open the canonical team profile in the current branch.
+
+## 29.4 World activity panel
+
+Add a compact world activity feed that can show:
+
+- Trades.
+- Transfers.
+- Signings.
+- Injuries.
+- Awards.
+- Draft results.
+- Coaching changes.
+- Championships.
+- Major career milestones.
+
+Filter by competition or entity.
+
+## 29.5 No giant information dump
+
+Use progressive disclosure. The architecture may be complex, but the interface should remain understandable. Use concise status labels and provide deeper details on demand.
+
+## 29.6 Save status and synchronization feedback
+
+Show whether the world is:
+
+- Saved.
+- Saving.
+- Simulating.
+- Migrating.
+- Needs attention.
+- In a read-only snapshot.
+
+Do not claim a transaction or save succeeded before IndexedDB confirms it.
+
+---
+
+# 30. SECURITY, CONTENT PACKS, AND MOD COMPATIBILITY
+
+The existing Safe Mod Manager must remain safe and compatible.
+
+A mod should be able to add data to an isolated or selected universe through supported content-pack APIs, but it must not be able to execute arbitrary scripts or directly alter the canonical event ledger without validation.
+
+## 30.1 Content-pack integration
+
+Allow supported custom data packs to provide:
+
+- Players.
+- Teams.
+- Competitions.
+- Seasons.
+- Draft classes.
+- Logos and uniform assets.
+- Awards.
+- Historical snapshots.
+- Custom rules profiles.
+
+All imported entities must receive stable IDs and provenance classifications.
+
+## 30.2 Conflict rules
+
+If a mod attempts to add a player with an existing canonical source ID, require a resolution. If the pack adds a custom alternate version of a real player, make it clear whether it links to the real identity or creates a fictional custom entity.
+
+## 30.3 Mod removal
+
+Disabling a mod must not delete user-created career events or active contracts without warning.
+
+If a world depends on a mod's team or player data, provide an impact report and safe resolution path.
+
+## 30.4 Compatibility manifests
+
+Each content pack should declare:
+
+- Pack ID.
+- Pack version.
+- Supported game data schema.
+- Required competition IDs.
+- Entity IDs introduced.
+- Dependencies.
+- Conflict policy.
+- Asset references.
+
+---
+
+# 31. DOCUMENTATION AND DEVELOPER HANDOFF
+
+Update project documentation after implementation.
+
+Required documentation:
+
+1. World Kernel architecture.
+2. Canonical entity identity model.
+3. Affiliation and transaction model.
+4. Global calendar model.
+5. Event ledger and idempotency model.
+6. Simulation coordinator and fidelity tiers.
+7. Save migration process.
+8. Universe/branch model.
+9. Mode adapter responsibilities.
+10. Data provenance behavior.
+11. IndexedDB schema and indexes.
+12. Testing commands and test coverage.
+13. Known limitations.
+14. How to add a new competition to the global world.
+15. How to add a new transaction type.
+16. How to add a new world event.
+17. How to safely create a new save migration.
+
+Add diagrams where helpful:
+
+- High-level system architecture.
+- Entity identity/affiliation relationship.
+- Event flow.
+- Global calendar flow.
+- Save migration flow.
+- Universe branching flow.
+
+Keep docs aligned with actual code. Do not claim a feature exists until it is implemented and tested.
+
+---
+
+# 32. FINAL ACCEPTANCE CRITERIA
+
+Part 11 is complete only when all the following statements are demonstrably true.
+
+## Identity
+
+- Every player in a connected universe has one canonical identity.
+- Every team has one canonical identity.
+- Transfers and trades preserve identity.
+- Duplicates are detected and ambiguous identities are not auto-merged.
+- Historical affiliations remain visible.
+
+## Connected modes
+
+- MyPLAYER and Franchise share the same NBA roster state when attached to the same universe.
+- Pathways and MyPLAYER share canonical player identity and development history.
+- Coaching decisions affect the same team and roster state.
+- National-team participation references the same canonical player.
+- Universe and historical modes remain correctly isolated when they are on different branches.
+
+## Calendar
+
+- One world date advances for a connected universe.
+- Competition calendars retain their own rules.
+- No duplicate games occur.
+- No impossible player/team schedule conflicts occur.
+- Background competitions continue to evolve.
+
+## Transactions
+
+- Every movement is recorded once.
+- Trades are atomic.
+- Eligibility rules are respected.
+- Player and team histories remain correct.
+- News and notifications derive from committed events.
+
+## Persistence
+
+- Existing saves migrate non-destructively.
+- A failed migration can be recovered.
+- Full universe saves can be exported/imported.
+- Branches remain isolated.
+- Data snapshot provenance is preserved.
+
+## Historical and statistical integrity
+
+- Historical data is immutable or explicitly versioned.
+- Alternate timeline events do not change source data.
+- Competition statistics are not accidentally combined.
+- Player and team totals reconcile.
+- Draft class integrity from Part 10 remains intact.
+- Statistical calibration from Parts 8 and 10 remains intact.
+
+## Existing functionality
+
+- All existing modes still load.
+- All previous tests still pass.
+- TypeScript has no errors.
+- Production build succeeds.
+- The app remains browser-based and does not require a new backend.
+
+---
+
+# 33. REQUIRED FINAL REPORT
+
+At the end of implementation, provide a factual report containing:
+
+## A. What changed
+
+List every new system and user-facing capability.
+
+## B. Architecture map
+
+List the new and modified files with their responsibilities.
+
+## C. Identity coverage
+
+Report how many player and team records were successfully normalized, how many were linked to existing identities, how many remain ambiguous, and how many are generated/custom.
+
+Do not claim 100% identity coverage unless the data proves it.
+
+## D. Cross-mode integration matrix
+
+Show whether each pair of modes shares:
+
+- Player identity.
+- Team identity.
+- Roster state.
+- Calendar.
+- Transactions.
+- Statistics.
+- Injuries.
+- Career history.
+
+Use statuses such as COMPLETE, PARTIAL, NOT CONNECTED, or ISOLATED BY DESIGN.
+
+## E. Save migration results
+
+List each legacy save type tested, migration results, backups created, and any unsupported cases.
+
+## F. Simulation results
+
+Report how many games/events were processed in each simulation tier and confirm duplicate-game tests passed.
+
+## G. Tests
+
+Report lint, build, existing test count, new test count, and failures.
+
+## H. Known limitations
+
+Be honest. List incomplete integrations, data gaps, UI gaps, performance issues, and migration risks.
+
+## I. Manual verification steps
+
+Provide a short checklist a user can follow in the browser to verify a shared universe.
+
+Do not state that the project is complete if the cross-mode tests have not been executed.
+
+---
+
+# 34. FINAL DESIGN PHILOSOPHY
+
+Court Legacy should stop feeling like a collection of excellent but disconnected basketball tools.
+
+It should become one coherent basketball universe.
+
+A player is not a roster row. A player is a person with a continuous career, history, identity, development path, and set of affiliations.
+
+A team is not just a list of players. It is an organization with a history, coaches, roster decisions, competition memberships, records, and identity.
+
+A season is not just a dropdown. It is a real period in the shared world where schedules, injuries, transactions, standings, awards, and player development interact.
+
+A trade is not just moving a name from one array to another. It is a world event with financial, basketball, career, roster, and historical consequences.
+
+A draft pick is not just a selection screen. It permanently changes the player's career, the team's roster, the draft history, and the future of that universe.
+
+A national-team call-up should be connected to the same player. A G League assignment should not create a second version of that player. A high-school prospect should remain the same person after graduating, transferring, declaring, getting drafted, going overseas, or being inducted into a Hall of Fame.
+
+The user should be able to move naturally between MyPLAYER, Franchise, Coaching Career, Pathways, and the broader basketball universe without wondering whether they are looking at different copies of the same world.
+
+At the same time, alternate universes and historical branches must remain separate when the user wants a different timeline.
+
+**One world does not mean one rigid career path. It means every path belongs to a world that remembers what happened.**
+
+The ultimate test is simple:
+
+Create a player in a real high school. Follow them to a small college. Let them go undrafted. Watch them sign overseas. Follow their development into the G League. Let an NBA franchise sign them. Open Franchise Mode and confirm that the same player is there. Open the national-team system and confirm that the same player is there. Advance ten seasons. Retire them. Open the career documentary, team history, award records, and global search. Every part of the game should tell the same story.
+
+Then create a separate alternate universe, make a different decision, and verify that the first timeline remains untouched.
+
+**That is Part 11. Build the connective tissue that makes every previous part matter together.**

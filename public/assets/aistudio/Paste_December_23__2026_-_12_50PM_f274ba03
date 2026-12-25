@@ -1,0 +1,1166 @@
+BASKETBALL MyPLAYER — PART 9
+HIGH SCHOOL NATIONAL DATABASE, REAL ROSTER COMPLETION & GEOGRAPHICALLY REALISTIC SCHEDULING
+MASTER IMPLEMENTATION PROMPT
+0. PROJECT CONTEXT — THIS IS AN EXPANSION, NOT A RESTART
+You are continuing development of an existing browser-based basketball simulation project. The project already has a large basketball ecosystem, including MyPLAYER careers, college basketball, NBA basketball, international basketball, franchise/manager systems, player-development pathways, historical and alternate-universe features, and previous high-school support.
+
+Your assignment is to substantially improve and expand the existing high-school basketball ecosystem.
+
+The current high-school database is incomplete. It contains too few real schools, incomplete or missing real rosters, missing logos, and a scheduling problem: high-school teams are being sent to play schools in distant states far too frequently. This makes ordinary high-school basketball feel artificial.
+
+Do not rebuild the whole game. Do not replace working NCAA, NBA, international, MyPLAYER, Franchise, Manager, save, or simulation systems. Inspect the current implementation and extend it safely.
+
+The mission has two equally important parts:
+1. Build the deepest practical real-world high-school basketball database that can be reliably sourced. Add real schools, genuine school/team logos, real varsity rosters, real team metadata, and real schedules/results wherever public sources make that possible. Continue expanding in prioritized batches until available, accessible, verifiable sources have been exhausted. Do not stop after adding a handful of famous academies or the first 25 nationally ranked teams.
+2. Make high-school basketball scheduling geographically believable. Ordinary high-school teams should primarily play opponents from their own state, district, league, classification, and nearby region. Cross-country games should be exceptional and explainable, not routine. National prep academies and showcase programs may have broader travel patterns, but must be treated as a distinct program type.
+The goal is for a user to choose a real high school and experience a convincing local and regional high-school season, with real opponents, a coherent schedule, a credible roster, and a meaningful route to college recruiting.
+
+Do not mistake database size for authenticity. A smaller set of complete, verified schools with sensible local opponent networks is better than thousands of school names with fake rosters and random schedules. However, after high-priority schools and local schedule networks are complete, keep expanding the national database in ranked order rather than declaring the task finished prematurely.
+1. NON-NEGOTIABLE RULES
+1. Preserve the existing project architecture and browser execution workflow.
+2. Read and understand the current high-school implementation before editing it.
+3. Reuse existing player, school, team, schedule, game, roster, geography, logo, save, and recruiting schemas where they are adequate.
+4. If a schema is inadequate, design a migration that preserves existing careers and IDs.
+5. Use real schools, real logos, and real player identities only when supported by verifiable public sources.
+6. Never invent a real roster, real schedule, real ranking, real record, or real school affiliation.
+7. Never silently label generated players as real student-athletes.
+8. Never use AI-generated substitute logos and present them as official school logos.
+9. Never schedule a normal local high-school team across the country simply because a random opponent was selected from the national database.
+10. Do not prioritize an obscure, unranked school in a remote state ahead of nationally ranked teams and established high-school programs merely to claim state coverage.
+11. Do not permanently exclude remote states. Add their leading programs when their ranking or the user's selected career location makes them relevant.
+12. Do not stop after one data-gathering pass. Maintain a persistent research queue and continue processing priority batches until the accessible sources are exhausted or a documented blocker is reached.
+13. Respect website terms, robots restrictions, rate limits, copyright, image permissions, paywalls, and access controls. Do not bypass authentication, CAPTCHAs, or restricted systems.
+14. Build source attribution and data freshness into the actual game data, not just a final report.
+15. Test the resulting schedules and database against explicit acceptance criteria.
+2. INITIAL PROJECT AUDIT
+Before adding data, inspect the current codebase and create a written audit.
+
+Locate and trace:
+- High-school team data files and database tables.
+- School identity and alias handling.
+- School logos and image loading.
+- Roster records and player IDs.
+- Player class year/grade and eligibility fields.
+- School locations and geographic coordinates.
+- State association, district, league, and classification fields.
+- High-school schedules and schedule generation.
+- Game IDs and opponent references.
+- Home/away/neutral-site handling.
+- Tournament and showcase handling.
+- State playoffs and championship brackets.
+- Rankings and ranking history.
+- Player scouting and recruiting.
+- High-school player progression and graduation.
+- MyPLAYER high-school career entry and career transitions.
+- Existing save data and migration logic.
+Identify exactly why the current schedule sends teams to distant states. Determine whether the problem comes from:
+- National random opponent selection.
+- A missing geographic filter.
+- Missing or incorrect school coordinates.
+- Incorrect state identifiers.
+- A schedule generator that ignores state association or league structure.
+- A national team pool being treated as one normal regional schedule pool.
+- Incorrect tournament classification.
+- Incorrect school type (ordinary school versus national prep academy).
+- Duplicate or malformed schedule entries.
+- A data-loading fallback that selects any available team.
+Do not patch only the visible result. Fix the underlying scheduling logic.
+
+Create a baseline report containing:
+- Number of high-school teams currently in the game.
+- Number with verified real names.
+- Number with verified logos.
+- Number with complete rosters.
+- Number with partial rosters.
+- Number with school locations/coordinates.
+- Number with verified schedules.
+- Number with generated schedules.
+- Number of duplicate schools and duplicate players.
+- Distribution of scheduled opponent distances.
+- Percentage of games inside the same state.
+- Percentage of games against neighboring states.
+- Percentage of games requiring long-distance travel.
+- Count of teams with missing conference/district/classification information.
+Save a copy of the baseline results for before-and-after comparison.
+3. THE NATIONAL HIGH-SCHOOL DATABASE — BUILD A REAL SCHOOL DIRECTORY
+The game should have a real national directory of boys' varsity high-school basketball programs, with a data model that can later support girls' basketball as a separate competition if the existing women's basketball systems support it.
+
+Do not mix boys' and girls' teams, schedules, rosters, rankings, or results into one team record. They may share the same school identity, but they are separate basketball programs.
+3.1 School coverage
+Research schools throughout the United States, including:
+- Public high schools.
+- Private high schools.
+- Catholic and other religious schools where public athletics data is available.
+- Charter schools with recognized varsity basketball programs.
+- Independent college-preparatory schools.
+- Basketball-focused prep schools and academies.
+- Postgraduate/prep programs where they operate as distinct teams.
+- Recognized national prep programs and independent circuits.
+A school may have multiple teams or levels. Do not confuse:
+- Varsity.
+- Junior varsity.
+- Freshman.
+- Sophomore.
+- Developmental/reserve.
+- Postgraduate.
+- Academy/travel team.
+- AAU/club team.
+The initial priority is boys' varsity basketball, because it is the current high-school career pathway in the game. Preserve a schema that can support other levels and women's teams without contaminating existing records.
+3.2 Canonical school identity
+Each real school needs a permanent canonical ID that does not change when its name, coach, ranking, or logo changes.
+
+Store, when available:
+- Canonical school ID.
+- Official institution name.
+- Athletic-program display name.
+- Common name.
+- Team nickname/mascot.
+- Abbreviation.
+- City.
+- State.
+- ZIP/postal area only when useful and publicly listed; do not store private residential information.
+- Latitude and longitude of the school/campus or public gym location.
+- Official school website.
+- Official athletics website.
+- School type (public, private, charter, prep academy, independent, other).
+- Program type (traditional state-association team, prep/national academy, independent circuit, other).
+- State athletic association.
+- Classification/division.
+- District/region/league/conference where applicable.
+- Home gym/arena name, if verifiable.
+- Home gym address or public location.
+- Official school colors.
+- Primary logo.
+- Secondary logo or wordmark if available.
+- Logo source and license/usage notes.
+- Roster source.
+- Schedule source.
+- Current season.
+- Current-season record, with source and retrieval date.
+- Ranking source references.
+- Data confidence/completion status.
+- Last verified date.
+Maintain a school-alias table for common abbreviations, old names, punctuation differences, academy branding, and MaxPreps/official-site naming differences.
+
+Do not create duplicate entries for the same school because different data sources spell its name differently.
+3.3 School identity resolution
+Before inserting a school, search for an existing canonical school using:
+- Official name.
+- City and state.
+- School website domain.
+- Athletics website URL.
+- Team nickname.
+- Existing database aliases.
+If two schools have similar names, do not merge them without confirming location and institution identity.
+
+Keep school identity separate from the team's season identity. A school can persist across many seasons, while each season has its own roster, schedule, coach, ranking, record, and classification snapshot.
+4. NATIONAL TEAM PRIORITY SYSTEM — RANKED PROGRAMS FIRST
+The user specifically wants nationally important and highly ranked programs prioritized. Do not spend the first research batches on random low-ranked schools simply to populate all 50 states evenly.
+
+Build a ranked research queue and process it in priority order.
+4.1 Ranking sources
+Use multiple public ranking and results sources where accessible. Examples include:
+- MaxPreps national and state boys' basketball rankings.
+- On3/Rivals national rankings and state-leading team coverage.
+- ESPN SC Next national team rankings, when accessible.
+- Sports Illustrated/High School On SI rankings, when available.
+- Massey Ratings or other publicly accessible team-rating systems.
+- State athletic association rankings, playoff seeds, and results.
+- Reputable regional high-school basketball publications.
+- Official tournament fields and results (for example, established national holiday tournaments).
+Do not assume every source ranks the same population. Some rankings favor traditional state-association teams, while others include prep academies or national independent programs. Preserve the source and ranking type.
+Seed source examples
+Use current pages at implementation time, not static copied lists:
+- MaxPreps 2026–27 National Boys Basketball Rankings: https://www.maxpreps.com/basketball/rankings/1/
+- On3/Rivals high-school basketball rankings: https://www.on3.com/rivals/news/rivals-top-25-national-high-school-boys-basketball-rankings-dec-21/
+- On3/Rivals state-leading boys' basketball teams: https://www.on3.com/high-school/news/who-is-the-no-1-high-school-boys-basketball-team-in-all-50-states-dec-21/
+These are example discovery sources, not the only approved sources and not permanent rankings. Recheck their current season, date, methodology, and access conditions during implementation.
+4.2 Priority tiers
+Use the following priority tiers. Process all available candidates within a tier before spending significant time on the next tier.
+Priority 0 — Repair existing schools
+- Existing schools with missing logos.
+- Existing schools with incomplete rosters.
+- Existing schools with incorrect locations.
+- Existing schools with broken schedules.
+- Duplicate records.
+- Schools already used by current user saves.
+Do not break existing career saves while repairing their records.
+Priority 1 — National elite
+Add and complete:
+- Current national Top 25 teams across reputable ranking sources.
+- Teams appearing in multiple national Top 25 rankings.
+- Major nationally recognized prep academies.
+- National champions and finalists from the most recent completed season.
+- Teams in major national championship/showcase events.
+The same team may appear in multiple rankings; deduplicate it and retain all source rankings.
+Priority 2 — National Top 50 to Top 100
+Expand through the current national Top 50–100, using the available rankings and ranking updates.
+
+Prefer programs with corroboration across more than one source, but do not discard a strong team merely because only one credible source covers it.
+Priority 3 — National Top 101 to Top 250 and major prep programs
+Continue expanding by ranking position and credible reputation:
+- Top 101–150.
+- Top 151–200.
+- Top 201–250.
+- Major prep academies not covered by conventional state ranking systems.
+- Established independent programs with verified schedules and rosters.
+If the national rankings contain fewer than 250 verified entries, continue with the strongest accessible state and regional sources.
+Priority 4 — State elite programs
+Build the leading schools in every state, but prioritize states and teams by actual ranking strength rather than equal quotas.
+
+Start with:
+- State No. 1 teams.
+- State Top 5 teams.
+- State Top 10 teams.
+- State champions and finalists.
+- State classification champions.
+- Strong public and private programs.
+Then expand to State Top 25 and beyond where reliable data is available.
+Priority 5 — Strong regional and metro programs
+Add well-documented teams from major basketball regions and metropolitan areas. Use state/regional rankings, state tournament results, strength of schedule, and credible reporting.
+Priority 6 — Local schedule-network expansion
+When a user selects a school or begins a career in a particular city/state, expand the database around that school's actual local competition network.
+
+Prioritize:
+- Its real district/league opponents.
+- Same-classification opponents.
+- Nearby county/metro opponents.
+- Nearby state-association opponents.
+- Local rivals shown on the school's real schedule.
+- Nearby schools needed to create a coherent generated schedule if no full real schedule is available.
+This stage is important even if nearby schools are not national contenders. The purpose is to make the selected school's season realistic.
+Priority 7 — Remaining long-tail programs
+Only after high-priority national, state, regional, and selected-career local coverage is strong should the AI spend significant effort adding lower-ranked, less-documented teams across the country.
+
+Do not prioritize a random, unranked remote school in Alaska over a nationally ranked program in California, Texas, Florida, Georgia, New York, or another established basketball market merely to claim that Alaska has an entry.
+
+However, do not permanently exclude Alaska, Hawaii, or smaller states. Add their best verified programs when they rank well, have strong local relevance, or the career location calls for local opponents.
+4.3 Composite ranking and confidence
+Do not blindly average unlike rankings. Build a transparent composite priority score using:
+- National ranking position and rank percentile.
+- Number of independent ranking sources that include the team.
+- State ranking position.
+- Verified current record.
+- Strength of schedule, if supplied by a credible source.
+- State tournament performance.
+- Results against ranked opponents.
+- National tournament/showcase participation.
+- Data confidence and current-season freshness.
+Keep source ranking values individually visible. The composite score is an internal research priority tool, not a claim that an organization officially published that ranking.
+
+If a school is ranked in one reputable source but absent elsewhere, retain the actual ranking and label the composite confidence as limited.
+
+Do not invent numerical rankings for unranked teams. If the simulation needs an internal team strength rating, label it as an estimated game rating rather than a real-world ranking.
+5. REAL ROSTER COMPLETION — ACTUAL PLAYERS FIRST
+A school is not complete just because its name and logo have been added. It must have a real roster to the extent that public sources allow.
+5.1 Roster sources
+Use this source hierarchy:
+1. Official school athletics roster.
+2. Official school basketball team page.
+3. Official school athletic department release or media guide.
+4. Reputable roster and schedule database such as MaxPreps, where accessible and permitted.
+5. Verified tournament roster or official event roster.
+6. Reputable regional reporting that clearly identifies the player and school.
+Use multiple sources when information conflicts.
+
+Prefer current season roster data. A previous-season roster must not be silently reused as current.
+5.2 Player fields
+For every verified player, store fields that are publicly available and relevant to basketball:
+- Stable player ID.
+- Full public roster name.
+- School ID.
+- Current-season team ID.
+- Jersey number.
+- Position or listed role.
+- Grade/class (freshman, sophomore, junior, senior, postgraduate, or source-specific equivalent).
+- Height, if publicly listed.
+- Publicly listed player profile URL.
+- Publicly listed basketball statistics, if available.
+- Recruiting profile/ranking, only when supported by a credible source.
+- Source references.
+- Verification date.
+- Data confidence.
+Do not collect or store private contact details, personal addresses, sensitive personal information, or unnecessary personal data about student-athletes. Do not infer sensitive traits. Grade/class and public basketball information are sufficient for this game's use.
+5.3 Roster completeness states
+Each team-season roster must have a truthful completion status:
+- verified_complete: official or reliable evidence indicates the roster is complete for the relevant team and season.
+- verified_partial: several real players are confirmed, but the full roster could not be established.
+- roster_unavailable: no usable current-season roster source was found.
+- stale_roster: only a previous-season roster is available.
+- conflicting_sources: multiple sources disagree and the conflict has not been resolved.
+- in_review: research is ongoing.
+Also store:
+- Verified player count.
+- Total roster count if the source gives one.
+- Missing player fields.
+- Unresolved source conflicts.
+- Last checked date.
+Never mark a roster complete just because the database contains a plausible number of players.
+5.4 No fabricated real players
+Do not generate fictional names to fill gaps in a real school's roster and then display them as genuine athletes.
+
+If the game engine requires a larger active rotation than the verified source provides, it may create clearly labeled fictional simulation-only depth players only as an explicit fallback. They must:
+- Be marked fictionalGenerated = true.
+- Be visibly labeled as generated in player profiles and roster screens.
+- Never be included in the real-world roster count.
+- Never appear in official source citations or real player ranking lists.
+- Never be mistaken for a real prospect.
+Prefer using the real roster as-is and documenting missing players rather than fabricating real-world data.
+5.5 Player rating estimates
+High-school players generally do not have official NBA 2K overall ratings. Do not present estimates as 2K ratings.
+
+For simulation purposes, an internal estimated high-school rating may be derived from verified public stats, scouting information, role, competition level, and player attributes. It must be labeled as a game estimate.
+
+Do not give every player on a nationally ranked team a 90+ rating. Strong teams have role players, specialists, developing prospects, and rotation players too.
+
+Use player-specific ratings and roles so that:
+- A nationally ranked team can have several high-level prospects and legitimate role players.
+- A lower-ranked local team can still have one exceptional player.
+- A top recruit does not automatically dominate every possession.
+- Roster depth and team chemistry influence team strength.
+6. REAL SCHOOL LOGOS AND BRANDING
+Every added real school should receive a real, correctly matched logo whenever a suitable public asset is available.
+6.1 Logo source order
+Prioritize:
+1. Official school athletics logo/media resource.
+2. Official school branding or athletics website.
+3. Official state athletic association or league media asset, where appropriate.
+4. Reputable licensed or permitted media source.
+5. Wikimedia Commons or another source whose specific file license permits the intended use.
+Do not assume every image found through a search is reusable. Record rights and provenance.
+6.2 Logo requirements
+- Correct school and team identity.
+- Preserve aspect ratio.
+- Use contain-style rendering.
+- Prefer transparent or clean backgrounds.
+- Avoid stretched, pixelated, watermarked, or unrelated images.
+- Store local copies in the project's asset structure when permitted.
+- If external URLs are used, include a fallback and cache policy.
+- Verify that a logo URL actually displays the intended logo.
+- Handle redirects and broken images safely.
+Do not use an AI-generated mascot/logo as a substitute for a real school's actual logo.
+
+If a real logo cannot be found or rights are unclear, use a restrained text-based fallback: school abbreviation, official colors if verified, and a clear missing-logo status. Never call the fallback an official logo.
+6.3 Asset provenance
+For each logo, store:
+- Asset ID.
+- School ID.
+- Source URL.
+- Source organization.
+- License/permission note if available.
+- Retrieval date.
+- Local asset path or stable asset URL.
+- Image dimensions.
+- Verification state.
+Avoid hotlinking where it violates source terms or creates fragile dependencies.
+7. THE MOST IMPORTANT FIX: GEOGRAPHICALLY REALISTIC HIGH-SCHOOL SCHEDULING
+The current issue where high-school teams routinely travel between distant states must be fixed at the scheduling-engine level.
+
+A normal public high school in Texas should not randomly receive a routine Tuesday away game against a random school in Alaska, California, or New York. A traditional school should normally play a schedule shaped by its district, classification, local rivalries, nearby programs, and a limited number of regional or national events.
+
+At the same time, do not force every team to play only schools within five miles. Real high-school schedules include district games, nearby towns, tournaments, holiday events, invitationals, showcases, and occasional interstate matchups.
+7.1 Distinguish school/program types
+Create a schedule profile for every team:
+A. Traditional state-association high school
+Examples: ordinary public and private high schools that compete in their state association's normal classification/district system.
+
+Scheduling priority:
+1. Same district/league/conference.
+2. Same classification and nearby district.
+3. Nearby schools in the same state.
+4. Nearby bordering-state opponents when historically or geographically plausible.
+5. A limited number of invitational tournaments or special events.
+6. National showcase opponents only when a verified event/schedule supports it.
+B. Regional private-school league program
+These schools may compete in private-school leagues, state association competitions, or independent regional schedules. Use the actual league and region rather than assuming the public-school district system applies.
+C. National prep academy / national schedule program
+Recognized national academies and prep programs may travel widely, play other prep programs, participate in national circuits, and appear at national showcases. Their schedule profile can permit interstate travel more often, but every trip still needs a plausible date, event, opponent, and travel plan.
+D. Independent academy/circuit team
+Use the actual circuit, league, or showcase structure. Do not treat it as an ordinary public school just because it is listed in the high-school database.
+E. User-created/custom school
+Use the user's selected region, custom league, and configurable travel policy. Do not mix custom schools into real-world rankings.
+7.2 Geographic data
+Every team used in generated scheduling must have verified or clearly estimated public coordinates.
+
+Use the school's campus or public gym location, not private addresses.
+
+Calculate distance using a proper geographic distance function (such as Haversine) and, when available, a road-distance estimate for travel burden.
+
+Store:
+- Latitude.
+- Longitude.
+- State.
+- County/metro/region if available.
+- State association.
+- District/league.
+- Classification.
+- Program type.
+If coordinates are missing, do not silently treat the school as nearby. Exclude it from normal distance-based scheduling until location data is resolved or use a clearly labeled low-confidence fallback.
+7.3 Scheduling hierarchy
+When generating a traditional school's schedule, follow this sequence:
+
+Level 1 — Official schedule available
+
+Use the current-season official schedule if a complete, credible source is available. Preserve home/away/neutral-site designation, dates, tournament grouping, and results where published. Do not replace a verified schedule with a generated one merely because the generated schedule is easier.
+
+Level 2 — Partially verified schedule
+
+Preserve all verified games. Generate only missing fixtures. Never duplicate a verified game. Mark which games are sourced and which are generated.
+
+Level 3 — No reliable complete schedule
+
+Generate a schedule using local competition and state association rules.
+
+Do not use a single national random-opponent pool for all high schools.
+7.4 Geographic schedule rules for traditional schools
+Use actual school schedules as the reference whenever possible. When generating a schedule because no real full schedule exists, use these as starting policy bands—not absolute universal rules:
+- Roughly 60–80% of regular-season games should be within the same state, with a higher share when the state schedule structure requires it.
+- Roughly 15–30% may be in nearby bordering states or a realistic adjacent regional area, depending on geography and local schedule patterns.
+- Long-distance national games should generally be a small minority, commonly reserved for verified invitationals, holiday tournaments, showcases, or special rivalries.
+- A remote interstate trip should never appear as an ordinary local league fixture.
+The schedule generator must adapt these ranges using the school's actual state, association, classification, program type, and real reference schedules.
+
+Do not apply the percentages mechanically if a specific state schedule structure differs. The main rule is geographic and competitive plausibility.
+7.5 District, conference, league, and state association structure
+Where verifiable, model:
+- State association.
+- Classification (for example, 1A–6A or the state's actual system).
+- District/region.
+- Conference/league.
+- Regular-season opponent pool.
+- State playoff qualification.
+- State playoff bracket.
+- State champion.
+Use current season-specific structures. State classifications and districts can change. Do not assume the same alignment remains valid every year.
+
+For schools outside a state association structure, create an appropriate independent/prep league profile rather than inventing a district.
+7.6 Travel plausibility rules
+A generated schedule must check:
+- Distance between schools.
+- Whether a game is home, away, or neutral.
+- School calendar and date.
+- Travel time and rest.
+- Number of consecutive away games.
+- Back-to-back game feasibility.
+- Tournament location.
+- Opponent availability.
+- Whether both teams share the same game ID and date.
+Prevent:
+- A team playing two games on the same date unless the event format explicitly allows it.
+- A team playing at opposite ends of the country on consecutive nights.
+- A school traveling thousands of miles for a routine district fixture.
+- One-sided game creation where only one team has the fixture.
+- Repeatedly scheduling the same opponent without an actual rivalry or league reason.
+- A team playing itself due to duplicate school IDs.
+- A generated opponent outside the eligible season/program type.
+7.7 Alaska, Hawaii, and other remote locations
+Remote states should not receive artificial lower-48 cross-country schedules simply to populate a calendar.
+
+For a normal Alaska school:
+- Prioritize verified Alaska opponents.
+- Use in-state tournaments and regional scheduling where supported.
+- Use plausible neutral-site or invitational events for occasional travel.
+- Do not schedule routine games against random mainland programs.
+Apply equivalent geographic care to Hawaii and other geographically isolated programs.
+
+However, do not omit Alaska or Hawaii from the database permanently. Add their strongest verified programs according to the national/state priority system. If the user chooses an Alaskan or Hawaiian school, activate local-region research so there are enough real nearby opponents to create a credible season.
+7.8 National prep academies are different
+Do not overcorrect by forcing Montverde Academy, IMG Academy, Sierra Canyon, Link Academy, Oak Hill, Prolific Prep, or other nationally scheduled programs into a narrow local radius if their actual schedules include national travel.
+
+For these teams:
+- Research their real current-season schedules.
+- Identify prep circuits and showcase events.
+- Preserve actual national tournaments.
+- Schedule other national prep programs when plausible.
+- Model travel dates and neutral-site events accurately.
+A national prep team can travel farther than a traditional state-association school, but it should not be assigned random cross-country opponents without context.
+8. SCHEDULE SOURCING AND OPPONENT NETWORKS
+The school schedule is a key source of both authenticity and the local opponent network.
+
+For each school, research:
+- Current season schedule.
+- Opponent names.
+- Game date.
+- Home/away/neutral site.
+- Tournament/event name.
+- Result, if played.
+- Source URL.
+- Retrieval date.
+If a source gives only a partial schedule, preserve the known fixtures and label the schedule partial.
+
+Use each verified school's schedule to discover additional real schools. This creates a controlled expansion loop:
+1. Find a high-priority school.
+2. Retrieve its verified roster, logo, profile, and schedule.
+3. Extract its actual opponents.
+4. Resolve each opponent to a canonical school ID.
+5. Add missing high-value opponents to the research queue.
+6. Prioritize them by ranking, schedule relevance, and data availability.
+7. Retrieve the opponents' own profiles, logos, rosters, and schedules.
+8. Repeat until the network stops yielding new high-priority schools or sources are exhausted.
+Do not assume that every opponent in an old historical schedule belongs in the current season. Keep season-specific schedules separate.
+8.1 Local opponent network score
+For a school, calculate an opponent relevance score using:
+- Official district/league membership.
+- Same state association.
+- Same classification.
+- Geographic distance.
+- Existing verified schedule history.
+- Rivalry history.
+- Regional ranking.
+- Current-season schedule evidence.
+Use this score to build a realistic opponent pool.
+8.2 Schedule coverage tiers
+Each school-season must be labeled:
+- official_schedule_complete.
+- official_schedule_partial.
+- generated_schedule_geo_validated.
+- schedule_incomplete.
+- schedule_unavailable.
+Do not display generated fixtures as real historical schedule entries.
+9. HIGH-SCHOOL SEASON STRUCTURE AND COMPETITIONS
+Model high-school basketball calendars and postseason structures accurately enough to support believable careers.
+
+Research current rules and formats per state association or independent league.
+
+Include, where applicable:
+- Preseason.
+- Nonconference schedule.
+- District/league games.
+- Regional schedule.
+- Holiday tournaments.
+- State association play.
+- Conference/league tournament.
+- District tournament.
+- Regional playoffs.
+- State playoffs.
+- State championship.
+- National prep showcases.
+- Postseason awards.
+- Offseason and recruiting period.
+Do not force every state into one national playoff structure.
+
+Different states use different classifications, regions, and playoff formats. Implement the structures that are verifiable and use a clearly labeled simplified model only where exact information cannot be sourced.
+
+For traditional schools, the generated schedule should prioritize league/district games and local opponents before national showcase games.
+
+For national academies, model the appropriate independent or prep competition environment.
+10. HIGH-SCHOOL CAREER EXPERIENCE
+The expansion must improve the actual MyPLAYER career, not just the database browser.
+10.1 School selection screen
+Build a high-school selection interface with filters for:
+- National ranking.
+- State ranking.
+- State.
+- City/metro.
+- Distance from selected hometown (when user supplies one).
+- School type.
+- Program type.
+- Classification.
+- Roster completeness.
+- Logo availability.
+- Team strength.
+- Schedule quality.
+Show a team's ranking with the ranking source and date. Do not display an unsourced number as a real ranking.
+10.2 Team profile
+Every school profile should display:
+- Official logo.
+- Full school name and nickname.
+- Location.
+- State association.
+- Classification.
+- Current record.
+- National ranking, when available.
+- State ranking, when available.
+- Head coach, if verified.
+- Home gym.
+- Verified roster.
+- Team strengths and weaknesses.
+- Schedule.
+- Upcoming opponents.
+- Recent results.
+- Local rivals.
+- State playoff route.
+- Roster/schedule data completeness indicators.
+10.3 Realistic team selection
+If the player chooses a nationally ranked school, place them into that school's verified roster context without overwriting the real roster.
+
+The created MyPLAYER is a simulated alternate-universe addition. Label them as the user's created player, not as a real-world athlete.
+
+Allow the user to choose:
+- A national prep academy.
+- A strong public-school program.
+- A competitive local school.
+- A smaller program with a path to immediate playing time.
+- A school near their chosen hometown.
+Make the consequences meaningful through team depth, role, local competition, and recruiting exposure.
+10.4 Schedule dashboard
+Display upcoming games with:
+- Opponent logo.
+- Opponent name.
+- Opponent state/city.
+- Home/away/neutral-site status.
+- Game date.
+- Tournament or league label.
+- Travel distance when away.
+- Opponent ranking and source date.
+- Opponent record.
+Add a map or schedule geography view showing the school's home location and away-game locations. The map should make obviously implausible travel patterns easy to identify during development.
+10.5 Local rivalry presentation
+Create a rivalry system based on:
+- Geographic proximity.
+- Shared district or league.
+- Repeated historical matchups.
+- State playoff history.
+- School rivalry records.
+- Recent close games.
+Rivalries must be grounded in actual schedule or historical context where possible. Do not invent a longstanding rivalry merely because two schools are close together.
+11. RANKINGS, TEAM STRENGTH, AND NATIONAL RECOGNITION
+High-school rankings are not the same thing as a simulation team's internal overall rating.
+
+Store them separately.
+11.1 External rankings
+For each ranking record, store:
+- Ranking provider.
+- Ranking type (national, state, regional, public school, prep, etc.).
+- Season.
+- Ranking date.
+- Rank position.
+- School ID.
+- Source URL.
+- Methodology note if available.
+Keep historical rankings by date so the game can show movement during a season.
+11.2 Internal team rating
+The simulation can calculate an internal team rating using:
+- Player estimated attributes.
+- Roster depth.
+- Starting lineup.
+- Player roles.
+- Current-season performance.
+- Opponent quality.
+- Offensive efficiency.
+- Defensive efficiency.
+- Coaching system.
+- Team chemistry.
+- Player availability.
+This internal rating must be labeled as a game rating, not an official ranking.
+11.3 Team strength should not be copied blindly from a ranking
+A school with a high national ranking should generally be strong, but its simulated strength must still reflect the actual roster and player profiles.
+
+A ranking should be one input, not the sole determinant of game outcomes.
+
+If a nationally ranked team's leading players graduate, its strength should change in the next season according to its new roster.
+12. ROSTER TURNOVER, GRADUATION, AND YEAR-TO-YEAR CONTINUITY
+High-school rosters change quickly. Treat each season as its own roster snapshot.
+
+At the end of each season:
+- Seniors graduate.
+- Postgraduate players may complete their program.
+- Younger players move up a grade.
+- Transfers may change schools where credible information supports them.
+- New incoming freshmen enter the roster.
+- New public roster information is researched for the next season.
+- Coaches and staff may change.
+- Team strength is recalculated.
+- State classifications and districts are rechecked when relevant.
+Do not carry a graduating senior into the next season's real roster.
+
+Do not erase a player's old school season when they transfer. Maintain their historical season affiliation separately from their current team.
+
+For the user's alternate career, preserve their path and statistics independently of real-world historical player data.
+13. RESEARCH WORKFLOW — CONTINUE UNTIL SOURCES ARE EXHAUSTED
+This research task is intentionally large. Do not treat it as a one-pass web lookup.
+
+Build a resumable research pipeline.
+13.1 Batch-based processing
+Process schools in batches organized by priority and state/region.
+
+Each batch should:
+1. Select the highest-priority unprocessed schools.
+2. Resolve canonical identities.
+3. Retrieve school profile data.
+4. Retrieve official logo or record logo as unavailable.
+5. Retrieve current-season real roster.
+6. Retrieve current-season schedule.
+7. Retrieve ranking records.
+8. Verify school location and classification.
+9. Resolve real opponents.
+10. Update database coverage status.
+11. Save the research ledger.
+12. Run duplicate and schema checks.
+13.2 Persistent research queue
+Maintain a queue with statuses:
+- queued.
+- in_progress.
+- verified_complete.
+- verified_partial.
+- source_unavailable.
+- blocked_by_access.
+- conflicting_data.
+- needs_manual_review.
+- rejected_duplicate.
+For every school, save the reason for its current status.
+
+Do not revisit already complete schools repeatedly unless a new season refresh is required.
+13.3 Stop condition
+The instruction is to continue adding real programs until the accessible, permitted, verifiable sources have been exhausted—not to stop after a fixed small number.
+
+A batch is not finished merely because a ranking page has been imported. Continue to the team's real roster, logo, location, and schedule.
+
+The national expansion task is considered exhausted only when:
+- All currently known Priority 1 schools have been processed.
+- All accessible Priority 2 schools have been processed.
+- Priority 3 national and prep candidates have been processed as far as sources allow.
+- State-leading and state-ranked programs have been researched.
+- Important regional programs have been researched.
+- Local opponent networks for implemented career regions have been populated.
+- The source discovery pipeline no longer returns new high-priority schools with usable public data, or a documented access/coverage blocker prevents further completion.
+Do not claim that every American high school has been completed. Report the real coverage achieved.
+13.4 Resume after tool/context limits
+Because the task may exceed one coding session, write a persistent progress file, for example:
+
+data/research/high-school-research-ledger.json
+
+It should contain:
+- Last processed batch.
+- Priority tier.
+- State/region.
+- Completed schools.
+- Partial schools.
+- Unavailable schools.
+- Pending schools.
+- Source URLs.
+- Next candidates.
+- Error log.
+- Last updated timestamp.
+Also create a human-readable HIGH_SCHOOL_DATABASE_PROGRESS.md report.
+
+At the beginning of every continuation session, read the ledger and resume from the first highest-priority unfinished candidate. Do not restart from scratch.
+14. DATA QUALITY AND DUPLICATE PREVENTION
+Implement strict validation.
+14.1 School validation
+Check:
+- One canonical school ID per institution/program identity.
+- Correct state and city.
+- Correct program type.
+- Correct association/classification when available.
+- Correct logo mapping.
+- Valid source URLs.
+- No alias collisions that merge different schools.
+14.2 Roster validation
+Check:
+- No duplicate player IDs within a season roster.
+- No player assigned to two schools in the same season unless a verified transfer/date transition explains it.
+- Class year is valid.
+- Jersey number formatting is valid.
+- Current roster is not accidentally copied from a previous season.
+- Generated players are separately marked.
+- Real roster count matches source data where source count is available.
+14.3 Schedule validation
+Check:
+- Every game has a unique ID.
+- Both teams reference the same game.
+- Both team schedules show compatible date/site/result information.
+- No team has duplicate fixtures.
+- No impossible same-date conflicts.
+- No unreasonable travel without a tournament/showcase explanation.
+- Home and away designations agree.
+- Neutral-site games have a tournament/event/location.
+- Results are sourced or clearly marked simulated.
+14.4 Logo validation
+Check:
+- File loads successfully.
+- Logo corresponds to the correct school.
+- Image is not a generic search thumbnail.
+- Aspect ratio is preserved.
+- No unrelated logo has been mapped by a fuzzy name match.
+- Missing logos remain explicitly missing rather than falsely replaced.
+15. SCHEDULING ENGINE — REQUIRED IMPLEMENTATION DETAILS
+Create a dedicated high-school scheduling strategy that is independent from NCAA and professional scheduling rules.
+
+Suggested conceptual components (adapt naming to existing architecture):
+- HighSchoolScheduleManager.
+- SchoolGeographyService.
+- StateAssociationResolver.
+- DistrictLeagueResolver.
+- OpponentPoolBuilder.
+- TournamentScheduleManager.
+- ScheduleConflictValidator.
+- TravelPlausibilityValidator.
+15.1 Opponent pool creation
+For a traditional high school, build an eligible opponent pool in this order:
+1. Official district/league members.
+2. Same classification schools in the same district/region.
+3. Nearby schools in the same state.
+4. Nearby schools in neighboring states.
+5. Verified traditional rivals.
+6. Tournament/showcase participants appropriate to the program type.
+Do not randomly select from the full national school database.
+15.2 Game selection scoring
+For each candidate opponent, calculate a scheduling score based on:
+- State association compatibility.
+- District/league relationship.
+- Classification compatibility.
+- Geographic distance.
+- Ranking/competitive quality.
+- Rivalry history.
+- Existing schedule history.
+- Opponent availability.
+- Calendar fit.
+- Travel load.
+Use the score to select a balanced schedule, not to select only the strongest teams. Real schools play a range of opponents.
+15.3 Strength-of-schedule balance
+A school's schedule should include an appropriate mix of:
+- Similar-strength opponents.
+- Local rivals.
+- District/league competition.
+- A few stronger tests.
+- A few manageable nonconference games where realistic.
+Do not schedule every weak team against national powerhouses. Do not give every national powerhouse only weak opponents. Strength of schedule should matter in rankings and recruiting, but geographic plausibility must remain central.
+15.4 Opponent availability
+Before adding a game:
+- Check both schools' calendars.
+- Check the date is valid for both programs.
+- Check no conflict exists.
+- Confirm one team is home or the game is neutral.
+- Confirm travel is feasible.
+- If it is a tournament, confirm both teams belong to the same event and bracket/round.
+Create one canonical game record and link it to both teams.
+15.5 Away-trip clustering
+When a team has multiple away games in a nearby area, group the travel logically if the calendar allows.
+
+Avoid generating repeated long isolated road trips. A team should not travel 1,500 miles for one random game and then return across the country two days later.
+
+For national academies, use real tour/event clustering where schedule data exists.
+15.6 No fake state geography
+Do not infer location from school nickname alone. Use verified city/state data and real coordinates. If a team has the same name as another school in a different state, resolve the exact institution.
+16. HIGH-SCHOOL DATABASE MANAGEMENT UI
+Add or improve an internal High School Database & Schedule Studio for developers and advanced users.
+
+It should include:
+16.1 Coverage dashboard
+Show:
+- Total real schools.
+- Teams by state.
+- Teams by priority tier.
+- Nationally ranked teams imported.
+- State-ranked teams imported.
+- Real logos verified.
+- Complete rosters.
+- Partial rosters.
+- Verified schedules.
+- Generated schedules.
+- Schools with missing coordinates.
+- Schools with unresolved aliases.
+- Schools awaiting research.
+16.2 Research queue
+Show each school with:
+- Name.
+- State.
+- Priority tier.
+- Ranking/source.
+- Logo status.
+- Roster status.
+- Schedule status.
+- Data confidence.
+- Last verified date.
+- Next required action.
+Filters:
+- Priority.
+- State.
+- Ranking.
+- Roster completion.
+- Logo completion.
+- Schedule completion.
+- Source availability.
+16.3 Data correction tools
+Allow authorized developer workflows to:
+- Merge duplicate school records after identity verification.
+- Add aliases.
+- Correct school location.
+- Replace a broken logo source.
+- Mark an incorrect roster stale.
+- Review source conflicts.
+- Re-run schedule validation.
+- Rebuild the opponent pool for a selected school.
+Do not allow casual edits to silently overwrite sourced values without preserving change history.
+16.4 Schedule geography visualization
+Display the school location and its scheduled opponents on a map.
+
+Use different markers for:
+- Same district/league.
+- Same state.
+- Neighboring state.
+- Long-distance invitational/showcase.
+Show each opponent's distance and the reason it was scheduled.
+
+This must make geographic schedule problems obvious.
+17. CAREER AND RECRUITING INTEGRATION
+High-school database improvements must connect to existing career and college recruiting systems.
+
+When the user plays for a real high school:
+- They become a simulated addition to the selected school's alternate career roster.
+- They retain their own created-player identity and statistics.
+- Real players remain represented as real-world roster data.
+- Recruiting interest reflects game performance, attributes, role, competition level, and available scouting information.
+- Real school reputation and verified roster strength affect the user's opportunity for playing time.
+- College recruiting should use actual college programs already present in the project.
+Do not claim real colleges offered a real student-athlete a scholarship unless it is an actual sourced event. In the alternate simulation, generated offers must be labeled as in-game simulated recruiting events.
+17.1 Recruiting value of opponent quality
+A high-school player's simulated exposure should be influenced by:
+- Opponent quality.
+- Ranked tournament participation.
+- State playoff performance.
+- Individual game performance.
+- Competition level.
+- Team role.
+- Verified player scouting data where available.
+Playing for a nationally ranked program should provide more exposure opportunities, but a standout player at a smaller local school must still be discoverable.
+17.2 Regional recruiting
+Allow nearby colleges and regional scouts to discover players, but do not make recruiting strictly geographic. Nationally prominent prospects can receive national attention. Lesser-known players may initially receive more local attention.
+18. SEASON REFRESH AND HISTORICAL DATA
+Do not overwrite the previous season when a new high-school season begins.
+
+Each season needs a separate snapshot of:
+- Team roster.
+- Player grade/class.
+- Coach.
+- Classification.
+- District/league.
+- Rankings.
+- Schedule.
+- Results.
+- Team record.
+- Individual statistics.
+- Awards.
+- State playoff progress.
+When the next season's sources become available, create a new season snapshot.
+
+A player graduating in the real-world dataset must not appear on the next real roster unless a verified postgraduate or eligibility explanation exists.
+
+Historical results should remain available to support:
+- School history.
+- Rivalry history.
+- State championships.
+- Player career records.
+- Recruiting context.
+- Career Documentary features from previous project parts.
+Keep real-world history separate from alternate-universe simulation history.
+19. PRIORITIZED IMPLEMENTATION PLAN
+This is intentionally a large task. Execute it in phases and maintain a durable progress ledger. Do not compress the work into a quick one-pass import.
+Phase 1 — Audit existing high-school system
+- Inspect all high-school data.
+- Inspect current schedules.
+- Diagnose random interstate travel.
+- Identify schema issues.
+- Preserve baseline data.
+- Produce an audit report.
+Phase 2 — Canonical identity and deduplication
+- Build stable school IDs.
+- Normalize names and aliases.
+- Resolve duplicate teams.
+- Separate schools from season-team records.
+- Add source provenance fields.
+Phase 3 — Geography foundation
+- Add/verify school coordinates.
+- Add state and metro/region fields.
+- Add association/classification/district fields.
+- Add program type and schedule profile.
+- Implement distance calculations.
+Phase 4 — Fix schedule generation immediately
+- Disable unrestricted national random-opponent selection for traditional schools.
+- Build local opponent pools.
+- Respect district/league/state membership.
+- Add travel validation.
+- Separate national prep schedules.
+- Add schedule reason codes.
+Do not wait until all school research is finished before fixing this bug.
+Phase 5 — Priority 1 national schools
+- Import national elite programs.
+- Verify real logos.
+- Verify current rosters.
+- Verify locations.
+- Verify schedules.
+- Add ranking metadata.
+Phase 6 — Priority 2 national schools
+- Expand through the national Top 50–100.
+- Complete actual roster/logo work for each team.
+- Discover opponents from their schedules.
+Phase 7 — Priority 3 national and prep programs
+- Continue through national Top 250 as source availability permits.
+- Add major prep academies and independent programs.
+- Keep schedule profiles distinct.
+Phase 8 — State leading programs
+- Research top programs by state.
+- Use multiple ranking sources.
+- Add state champions and finalists.
+- Verify state associations and classifications.
+Phase 9 — Local opponent networks
+- Build local schedule networks for schools already in the game.
+- Prioritize schools selected by existing MyPLAYER saves.
+- Ensure every selected school has a realistic opponent pool.
+Phase 10 — Roster and logo completion passes
+- Revisit every high-priority school with a partial roster.
+- Revisit every high-priority school with a missing logo.
+- Resolve conflicting records.
+- Verify player IDs and school affiliations.
+Phase 11 — State season structures
+- Add districts, leagues, classifications, and playoffs where verifiable.
+- Implement state-specific postseason formats.
+- Keep unknown formats clearly labeled as simplified.
+Phase 12 — Career and recruiting integration
+- Improve high-school selection.
+- Improve team profiles.
+- Improve roster screens.
+- Improve schedule dashboard.
+- Connect local and national rankings to recruiting.
+Phase 13 — Database Studio and research continuation
+- Add coverage dashboard.
+- Add persistent research queue.
+- Add map-based schedule audit.
+- Add research progress file.
+- Continue batches until accessible sources are exhausted.
+Phase 14 — Full quality assurance
+- Run duplicate checks.
+- Run roster validation.
+- Run logo validation.
+- Run schedule validation.
+- Run geography distribution tests.
+- Run full-season simulations for sample schools in different regions/program types.
+- Verify existing save compatibility.
+20. REQUIRED SAMPLE TEST SCHOOLS AND GEOGRAPHIC SCENARIOS
+Use representative school/program categories to validate the implementation. These are test categories, not a claim that every named school must be present in every season's roster dataset.
+
+Test at least:
+1. A nationally ranked California public/private high school.
+2. A nationally ranked Texas public high school.
+3. A nationally ranked Florida school or academy.
+4. A major Virginia/Maryland prep or state-association program.
+5. A Midwest ranked public or private program.
+6. A Northeast prep-school program.
+7. A traditional Alaska high school.
+8. A traditional Hawaii high school.
+9. A national prep academy with a verified national schedule.
+10. A smaller local school that is not nationally ranked but has a real district schedule.
+For every test team, verify:
+- The school identity is correct.
+- The logo is the correct logo.
+- The roster is not mixed with another school's roster.
+- The schedule profile matches the program type.
+- The location is correct.
+- The generated schedule is geographically believable.
+- The team has an appropriate competitive opponent pool.
+Required geography stress tests
+Texas traditional school
+A normal Texas school should primarily play its district, nearby Texas schools, and plausible tournaments. It must not receive routine games against random Alaska, New York, or California schools.
+California traditional school
+The school should primarily play its local league, Southern/Northern California region, and state competition. A national showcase game is possible when justified, but must not dominate the schedule.
+Alaska traditional school
+The school should primarily play locally available Alaska opponents and valid regional/state events. It should not receive a routine lower-48 cross-country schedule.
+Hawaii traditional school
+The school should primarily play Hawaii programs and locally plausible events. Mainland travel should be limited to verified invitational or tournament trips.
+National prep academy
+A verified national academy may travel across states to play top prep programs and showcases. The travel must be tied to the actual schedule/event profile, not random selection.
+Small-town local school
+Even if it is not nationally ranked, it should receive a realistic local schedule with neighboring schools and appropriate competition. It should not be ignored when a user selects it as their career school.
+21. ACCEPTANCE CRITERIA
+Do not declare this task complete based only on the number of inserted school records.
+21.1 Real-world database quality
+- Every added school has a canonical identity.
+- Every school has verified state/city information or a clearly unresolved status.
+- Every logo is real and correctly matched, or explicitly marked unavailable.
+- Every player on a real roster has a source reference.
+- Real and generated players are distinguishable.
+- Rankings include provider, season, rank date, and source.
+- Rosters are marked complete/partial/unavailable honestly.
+- Schedules are marked official/partial/generated honestly.
+- No school or player duplicates remain unresolved without a documented reason.
+21.2 Priority completion
+- All accessible Priority 1 schools have been researched.
+- National Top 50–100 coverage has been pursued and the remaining gaps documented.
+- National Top 250 and major prep-program coverage has been pursued as sources allow.
+- State-leading and relevant state-ranked teams have been researched.
+- Local opponent networks are complete enough for existing user-selected schools.
+- Low-ranked remote schools have not displaced higher-priority national programs in the research queue.
+Report actual counts. Do not claim a tier is complete if only its logos but not its rosters have been researched.
+21.3 Geographic schedule quality
+For traditional schools:
+- Most regular-season opponents are in the same state or plausible nearby region, consistent with the school's actual schedule pattern.
+- District/league opponents appear where known.
+- Long-distance games have a tournament/showcase/rivalry reason.
+- No random cross-country routine opponent selection remains.
+- Away-game distance is calculated and displayed.
+- There are no impossible date/location sequences.
+For national prep academies:
+- National travel is allowed when supported by actual program type and schedule evidence.
+- Travel still respects calendar and game conflicts.
+21.4 Career quality
+- A user can choose a real high school.
+- The school page displays real school identity and logo when available.
+- The roster distinguishes real and generated entries.
+- Upcoming opponents are real or explicitly generated.
+- The schedule looks regionally plausible.
+- Recruiting and career progression still work.
+- Existing career saves continue working.
+21.5 Regression quality
+- College schedules still work.
+- NBA schedules still work.
+- International schedules still work.
+- Franchise/Manager mode still works.
+- MyPLAYER career saves are not corrupted.
+- Shared player identities are not duplicated or overwritten.
+- Existing team logos and school data remain functional.
+22. FINAL DELIVERABLES
+Provide all of the following:
+1. Updated browser game source code.
+2. Expanded high-school school database.
+3. Real high-school roster dataset.
+4. Real logo asset collection and provenance manifest.
+5. Current-season rankings dataset with provider/source metadata.
+6. Current-season schedule dataset where verified.
+7. Geographic coordinates and schedule profiles.
+8. State association/classification/league metadata where verified.
+9. Schedule generation and travel-validation implementation.
+10. Persistent high-school research ledger.
+11. Human-readable HIGH_SCHOOL_DATABASE_PROGRESS.md.
+12. Before-and-after schedule geography report.
+13. Roster/logo completion report.
+14. Duplicate and data-integrity test results.
+15. Regression test results.
+16. List of unresolved data gaps and access restrictions.
+17. Clear commands/instructions to run the existing browser game.
+The final report must include:
+- Total schools before and after.
+- Total verified real logos.
+- Total verified complete rosters.
+- Total partial rosters.
+- Number of national ranked teams added.
+- Number of state-ranked programs added.
+- Number of local opponent schools added.
+- Total verified schedules.
+- Total generated schedules.
+- Percentage of generated traditional-school games inside the same state.
+- Percentage within the nearby region.
+- Percentage of long-distance games with a valid event reason.
+- Number of remaining duplicate/conflict records.
+23. FINAL DIRECTIVE
+This is not a request to add a few high-school logos and call the work finished.
+
+Build the largest practical verified real high-school basketball ecosystem that the available public sources and permitted data access make possible.
+
+Start with the nationally ranked teams and the most important prep programs. Continue through national rankings, state-leading programs, and major regional schools. Complete their real rosters and logos, not just their school names. Use schedules to discover additional real opponents. Keep a persistent queue and continue until the remaining candidates are either lower priority or cannot be verified from accessible sources.
+
+At the same time, fix the schedule generator so ordinary high schools play believable local and regional basketball. The fact that a school exists in the national database does not mean it belongs in every other school's opponent pool.
+
+A normal school should feel like it belongs to its state, classification, district, city, and local basketball culture. A national prep academy should feel like a national prep academy. A remote school should have a schedule that respects geography. A nationally ranked program should be discoverable and prioritized.
+
+The game should not send a random team from Texas to Alaska for a regular-season game just because both teams exist in the database.
+
+The game should not invent a roster to make a school look complete.
+
+The game should not spend its research budget on random unranked schools while major nationally ranked programs are still missing.
+
+Make the data real, the travel believable, the school identities authentic, and the high-school career genuinely enjoyable.
+
+The final result should make the user feel that they are playing an actual high-school basketball season in a real American basketball environment—not a random collection of school names connected by arbitrary matchups.
+
+Prioritize authenticity over raw database count, but keep expanding until the available high-priority real-world coverage is exhausted.

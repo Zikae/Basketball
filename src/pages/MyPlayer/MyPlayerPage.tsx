@@ -1,11 +1,24 @@
 import React, { useMemo, useState } from 'react';
-import { Award, Compass, Flame, Infinity as InfinityIcon, RotateCcw, Sliders, TrendingUp, Users } from 'lucide-react';
+import { Award, Brain, Compass, Dumbbell, Flame, Infinity as InfinityIcon, Lock, RotateCcw, Sliders, TrendingUp, Users } from 'lucide-react';
 import { applyArchetype, ARCHETYPES_BY_POSITION } from '../../data/archetypes';
 import { BADGE_DEFINITIONS } from '../../data/badges';
+import { DevelopmentCenterPanel } from '../../components/player/DevelopmentCenterPanel';
+import { PersonalityAndTendenciesPanel } from '../../components/player/PersonalityAndTendenciesPanel';
 import { PlayerIdentityDNASection } from '../../components/players/PlayerIdentityDNASection';
+import { getPlayerBuildCeilings } from '../../engine/player/buildCapsEngine';
+import { RoleConflictResolutionChoice } from '../../engine/player/personalityEngine';
+import { TendencyKey } from '../../engine/player/tendenciesEngine';
 import { formatHeight, getTopWeightedAttributesForPosition } from '../../engine/ratings/overall';
 import { computePlayerAverages, findPlayerComparisons } from '../../engine/statistics/statsEngine';
-import { AttributeKey, CareerState, CollegeRole, NBARole, PlayerAttributes } from '../../types/basketball';
+import {
+  AttributeKey,
+  CareerState,
+  CollegeRole,
+  NBARole,
+  PlayerAttributes,
+  TrainingCategory,
+  TrainingIntensityPlan,
+} from '../../types/basketball';
 
 interface MyPlayerPageProps {
   state: CareerState;
@@ -13,6 +26,12 @@ interface MyPlayerPageProps {
   onSetAllAttributes: (attrs: PlayerAttributes) => void;
   onToggleOverdrive: (enabled: boolean) => void;
   onSetManualRole: (role: string | null) => void;
+  onRunTrainingDrill: (drillId: string) => { ok: boolean; reason?: string; summary?: string };
+  onSetIntensityPlan: (plan: TrainingIntensityPlan) => void;
+  onRunOffseasonCamp: (focusCategory: TrainingCategory) => string;
+  onUpdateTendencyGoals: (goalIds: string[]) => void;
+  onUpdateCheatTendency: (key: TendencyKey, value: number) => void;
+  onResolveRoleConflict: (conflictId: string, choice: RoleConflictResolutionChoice) => string;
   onSelectBoxScore: (boxScoreId: string) => void;
   onSelectPlayer: (playerId: string) => void;
 }
@@ -132,7 +151,7 @@ const NBA_ROLES: NBARole[] = [
   'League Legend',
 ];
 
-type SubTab = 'upgrades' | 'dna' | 'badges' | 'stats' | 'gamelog' | 'comparisons';
+type SubTab = 'development' | 'personality' | 'upgrades' | 'dna' | 'badges' | 'stats' | 'gamelog' | 'comparisons';
 
 export const MyPlayerPage: React.FC<MyPlayerPageProps> = ({
   state,
@@ -140,16 +159,27 @@ export const MyPlayerPage: React.FC<MyPlayerPageProps> = ({
   onSetAllAttributes,
   onToggleOverdrive,
   onSetManualRole,
+  onRunTrainingDrill,
+  onSetIntensityPlan,
+  onRunOffseasonCamp,
+  onUpdateTendencyGoals,
+  onUpdateCheatTendency,
+  onResolveRoleConflict,
   onSelectBoxScore,
   onSelectPlayer,
 }) => {
   const user = state.players[state.myPlayer.playerId];
-  const [subTab, setSubTab] = useState<SubTab>('upgrades');
+  const isCheatMode = (state.careerMode ?? state.myPlayer.careerMode ?? 'STANDARD') === 'CHEAT_SANDBOX';
+  const [subTab, setSubTab] = useState<SubTab>(isCheatMode ? 'upgrades' : 'development');
   const [activeCat, setActiveCat] = useState<string>('finishing');
   const [logLeagueFilter, setLogLeagueFilter] = useState<'ALL' | 'NCAA' | 'NBA'>('ALL');
   const [badgeCatFilter, setBadgeCatFilter] = useState<string>('All');
 
-  const maxCap = state.myPlayer.overdriveEnabled || state.settings.overdriveAttributes ? 120 : 99;
+  const maxCap = isCheatMode && (state.myPlayer.overdriveEnabled || state.settings.overdriveAttributes) ? 120 : 99;
+  const buildCeilings = useMemo(
+    () => (user ? getPlayerBuildCeilings(user, isCheatMode ? 'CHEAT_SANDBOX' : 'STANDARD') : null),
+    [user, isCheatMode],
+  );
   const seasonAvg = useMemo(() => (user ? computePlayerAverages(user.seasonStats) : null), [user]);
   const careerAvg = useMemo(() => (user ? computePlayerAverages(user.careerStats) : null), [user]);
   const topKeys = useMemo(
@@ -161,7 +191,7 @@ export const MyPlayerPage: React.FC<MyPlayerPageProps> = ({
     [user, state.players],
   );
 
-  if (!user || !seasonAvg || !careerAvg) return null;
+  if (!user || !seasonAvg || !careerAvg || !buildCeilings) return null;
 
   const badgeTierMap = Object.fromEntries(user.badges.map((b) => [b.badgeId, b.tier]));
   const currentTeamObj =
@@ -266,7 +296,9 @@ export const MyPlayerPage: React.FC<MyPlayerPageProps> = ({
         <div className="flex flex-wrap items-center gap-2 mt-5 pt-4 border-t border-white/10">
           {(
             [
-              ['upgrades', '∞ Infinite Upgrades', Sliders],
+              ['development', 'Development Center', Dumbbell],
+              ['personality', 'Personality & Tendencies', Brain],
+              ['upgrades', isCheatMode ? '∞ Infinite Upgrades' : 'Attributes & Build Caps', Sliders],
               ['dna', 'Identity DNA & Arc', Compass],
               ['badges', `Badges (${user.badges.length}/38)`, Award],
               ['stats', 'Career Stats & Role', TrendingUp],
@@ -277,6 +309,7 @@ export const MyPlayerPage: React.FC<MyPlayerPageProps> = ({
             <button
               key={id}
               type="button"
+              data-testid={`myplayer-tab-${id}`}
               onClick={() => setSubTab(id)}
               className={`whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-semibold transition-colors ${
                 subTab === id
@@ -291,47 +324,86 @@ export const MyPlayerPage: React.FC<MyPlayerPageProps> = ({
         </div>
       </div>
 
-      {/* TAB 1: INFINITE ATTRIBUTE UPGRADES */}
+      {/* TAB 0A: DEEP DEVELOPMENT CENTER */}
+      {subTab === 'development' && (
+        <DevelopmentCenterPanel
+          state={state}
+          onRunDrill={onRunTrainingDrill}
+          onSetIntensityPlan={onSetIntensityPlan}
+          onRunOffseasonCamp={onRunOffseasonCamp}
+          onUpdateTendencyGoals={onUpdateTendencyGoals}
+        />
+      )}
+
+      {/* TAB 0B: PERSONALITY & TENDENCIES 2.0 */}
+      {subTab === 'personality' && (
+        <PersonalityAndTendenciesPanel
+          state={state}
+          onUpdateCheatTendency={onUpdateCheatTendency}
+          onResolveRoleConflict={onResolveRoleConflict}
+        />
+      )}
+
+      {/* TAB 1: ATTRIBUTES & BUILD CAPS (LOCKED IN STANDARD MODE, UNRESTRICTED IN CHEAT/SANDBOX) */}
       {subTab === 'upgrades' && (
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6" data-testid="myplayer-attributes-panel">
           <div className="space-y-4">
-            <div className="bg-[#11151E] border border-amber-500/35 rounded-lg p-5">
-              <div className="flex items-center gap-2 text-amber-400 font-semibold text-xs uppercase tracking-wider">
-                <InfinityIcon className="w-4 h-4" />
-                <span>ATTRIBUTE POINTS</span>
+            {isCheatMode ? (
+              <div className="bg-[#11151E] border border-amber-500/35 rounded-lg p-5">
+                <div className="flex items-center gap-2 text-amber-400 font-semibold text-xs uppercase tracking-wider">
+                  <InfinityIcon className="w-4 h-4" />
+                  <span>SANDBOX / CHEATS ENABLED</span>
+                </div>
+                <p className="text-xs text-slate-300 mt-2 leading-relaxed">
+                  Cheat / Sandbox Mode was selected at creation. Upgrade any of your 48 attributes freely with optional Overdrive 120.
+                </p>
+
+                <div className="mt-4 pt-4 border-t border-white/10 space-y-2.5">
+                  <label className="flex items-center justify-between text-xs text-slate-200 cursor-pointer">
+                    <span>Overdrive Cap (up to 120)</span>
+                    <input
+                      type="checkbox"
+                      checked={maxCap === 120}
+                      onChange={(e) => onToggleOverdrive(e.target.checked)}
+                      className="accent-amber-500 w-4 h-4"
+                    />
+                  </label>
+
+                  <button
+                    type="button"
+                    onClick={handleMaxAll}
+                    className="w-full py-2 px-3 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs transition-colors"
+                  >
+                    Max All Attributes ({maxCap})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleApplyStarterBaseline}
+                    className="w-full py-2 px-3 rounded-md bg-[#0D1017] border border-white/10 hover:border-white/25 text-slate-300 font-medium text-xs inline-flex items-center justify-center gap-1.5 transition-colors"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Reset to Realistic Baseline
+                  </button>
+                </div>
               </div>
-              <p className="text-xs text-slate-300 mt-2 leading-relaxed">
-                Upgrade any of your 48 attributes freely at any point in your career with zero currency or point deduction. Overall, badges, archetype, and team ratings update immediately.
-              </p>
-
-              <div className="mt-4 pt-4 border-t border-white/10 space-y-2.5">
-                <label className="flex items-center justify-between text-xs text-slate-200 cursor-pointer">
-                  <span>Overdrive Cap (up to 120)</span>
-                  <input
-                    type="checkbox"
-                    checked={maxCap === 120}
-                    onChange={(e) => onToggleOverdrive(e.target.checked)}
-                    className="accent-amber-500 w-4 h-4"
-                  />
-                </label>
-
+            ) : (
+              <div className="bg-[#11151E] border border-emerald-500/35 rounded-lg p-5 space-y-3" data-testid="standard-mode-lock-card">
+                <div className="flex items-center gap-2 text-emerald-400 font-semibold text-xs uppercase tracking-wider">
+                  <Lock className="w-4 h-4" />
+                  <span>STANDARD MODE · EARNED GROWTH</span>
+                </div>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Free attribute sliders and Overdrive 120 are locked on Standard Mode careers. Ratings improve strictly through weekly training drills, games, recovery, and offseason camps up to your physical build ceiling.
+                </p>
                 <button
                   type="button"
-                  onClick={handleMaxAll}
+                  onClick={() => setSubTab('development')}
                   className="w-full py-2 px-3 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs transition-colors"
                 >
-                  Max All Attributes ({maxCap})
-                </button>
-                <button
-                  type="button"
-                  onClick={handleApplyStarterBaseline}
-                  className="w-full py-2 px-3 rounded-md bg-[#0D1017] border border-white/10 hover:border-white/25 text-slate-300 font-medium text-xs inline-flex items-center justify-center gap-1.5 transition-colors"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  Reset to Realistic Baseline
+                  Open Development Center
                 </button>
               </div>
-            </div>
+            )}
 
             {/* Category Selector */}
             <div className="bg-[#11151E] border border-white/10 rounded-lg p-3 space-y-1">
@@ -362,31 +434,36 @@ export const MyPlayerPage: React.FC<MyPlayerPageProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-white/10">
               <div>
                 <h2 className="font-display text-2xl font-bold text-white">
-                  {currentCategory.label} Attributes
+                  {currentCategory.label} Attributes {!isCheatMode && '& Build Ceilings'}
                 </h2>
                 <p className="text-xs text-slate-400">
-                  Key {user.position} overall weights highlighted in amber · Max Cap: {maxCap}
+                  {isCheatMode
+                    ? `Key ${user.position} overall weights highlighted in amber · Max Cap: ${maxCap}`
+                    : `Amber bar = current rating · Slate marker = physical build ceiling (${formatHeight(user.heightInches)}, ${user.weightLbs} lbs, ${formatHeight(user.wingspanInches)} WS)`}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  const nextAttrs = { ...user.attributes };
-                  currentCategory.attrs.forEach(([k]) => {
-                    nextAttrs[k] = maxCap;
-                  });
-                  onSetAllAttributes(nextAttrs);
-                }}
-                className="px-3 py-1.5 rounded bg-white/10 hover:bg-white/15 text-xs font-medium text-white transition-colors"
-              >
-                Max {currentCategory.label} ({maxCap})
-              </button>
+              {isCheatMode && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextAttrs = { ...user.attributes };
+                    currentCategory.attrs.forEach(([k]) => {
+                      nextAttrs[k] = maxCap;
+                    });
+                    onSetAllAttributes(nextAttrs);
+                  }}
+                  className="px-3 py-1.5 rounded bg-white/10 hover:bg-white/15 text-xs font-medium text-white transition-colors"
+                >
+                  Max {currentCategory.label} ({maxCap})
+                </button>
+              )}
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-5">
               {currentCategory.attrs.map(([key, label]) => {
                 const val = user.attributes[key];
                 const isWeighted = topKeys.includes(key);
+                const capEntry = buildCeilings[key];
                 return (
                   <div
                     key={key}
@@ -397,52 +474,79 @@ export const MyPlayerPage: React.FC<MyPlayerPageProps> = ({
                         {label}
                         {isWeighted && <span className="ml-1.5 text-[10px] text-amber-400">★ Key</span>}
                       </label>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => onUpgradeAttribute(key, val - 1)}
-                          className="w-6 h-6 rounded bg-white/5 hover:bg-white/15 text-xs text-slate-300 font-mono"
-                          aria-label={`Decrease ${label}`}
-                        >
-                          -
-                        </button>
-                        <span
-                          className={`font-mono tabular-nums text-sm font-bold w-8 text-center ${
-                            val >= 95
-                              ? 'text-amber-400'
-                              : val >= 85
-                              ? 'text-emerald-400'
-                              : 'text-white'
-                          }`}
-                        >
-                          {val}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => onUpgradeAttribute(key, val + 1)}
-                          className="w-6 h-6 rounded bg-white/5 hover:bg-white/15 text-xs text-slate-300 font-mono"
-                          aria-label={`Increase ${label}`}
-                        >
-                          +
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onUpgradeAttribute(key, val + 5)}
-                          className="px-1.5 h-6 rounded bg-amber-500/15 hover:bg-amber-500/25 text-[11px] text-amber-300 font-mono"
-                        >
-                          +5
-                        </button>
-                      </div>
+                      {isCheatMode ? (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => onUpgradeAttribute(key, val - 1)}
+                            className="w-6 h-6 rounded bg-white/5 hover:bg-white/15 text-xs text-slate-300 font-mono"
+                            aria-label={`Decrease ${label}`}
+                          >
+                            -
+                          </button>
+                          <span
+                            className={`font-mono tabular-nums text-sm font-bold w-8 text-center ${
+                              val >= 95
+                                ? 'text-amber-400'
+                                : val >= 85
+                                ? 'text-emerald-400'
+                                : 'text-white'
+                            }`}
+                          >
+                            {val}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => onUpgradeAttribute(key, val + 1)}
+                            className="w-6 h-6 rounded bg-white/5 hover:bg-white/15 text-xs text-slate-300 font-mono"
+                            aria-label={`Increase ${label}`}
+                          >
+                            +
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onUpgradeAttribute(key, val + 5)}
+                            className="px-1.5 h-6 rounded bg-amber-500/15 hover:bg-amber-500/25 text-[11px] text-amber-300 font-mono"
+                          >
+                            +5
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="font-mono tabular-nums text-xs">
+                          <span className="text-white font-bold text-sm">{val}</span>
+                          <span className="text-slate-500"> / {capEntry.buildCeiling} Cap</span>
+                        </div>
+                      )}
                     </div>
-                    <input
-                      id={`attr-${key}`}
-                      type="range"
-                      min={25}
-                      max={maxCap}
-                      value={val}
-                      onChange={(e) => onUpgradeAttribute(key, Number(e.target.value))}
-                      className="w-full attr-slider"
-                    />
+                    {isCheatMode ? (
+                      <input
+                        id={`attr-${key}`}
+                        type="range"
+                        min={25}
+                        max={maxCap}
+                        value={val}
+                        onChange={(e) => onUpgradeAttribute(key, Number(e.target.value))}
+                        className="w-full attr-slider"
+                      />
+                    ) : (
+                      <div className="space-y-1">
+                        <div className="h-2 bg-[#090B10] rounded overflow-hidden relative border border-white/10">
+                          <div
+                            className="h-full bg-slate-700/70 absolute inset-y-0 left-0"
+                            style={{ width: `${capEntry.buildCeiling}%` }}
+                          />
+                          <div
+                            className="h-full bg-amber-500 relative z-10"
+                            style={{ width: `${Math.min(100, val)}%` }}
+                          />
+                        </div>
+                        {capEntry.limitingFactors.length > 0 && (
+                          <div className="text-[10px] text-slate-500 truncate">
+                            {capEntry.limitingFactors[0]}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -527,7 +631,7 @@ export const MyPlayerPage: React.FC<MyPlayerPageProps> = ({
       {/* TAB 3: CAREER STATS & ROLE */}
       {subTab === 'stats' && (
         <div className="space-y-6">
-          {state.settings.sandboxManualRole && (
+          {isCheatMode && state.settings.sandboxManualRole && (
             <div className="bg-[#11151E] border border-white/10 rounded-lg p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <div className="text-sm font-semibold text-white">Rotation Role Control (Sandbox)</div>

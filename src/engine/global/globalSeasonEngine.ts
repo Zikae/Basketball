@@ -12,6 +12,7 @@ import {
 } from '../../types/basketball';
 import { simulateBasketballGame } from '../simulation/matchEngine';
 import { applyBoxScoreToPlayer, computePlayerAverages } from '../statistics/statsEngine';
+import { generateGeographicallyRealisticHighSchoolSchedule } from '../highSchool/highSchoolScheduleEngine';
 
 function formatDateOffset(seasonYear: number, monthStart: number, dayStart: number, offsetDays: number): string {
   const dt = new Date(Date.UTC(seasonYear - 1, monthStart - 1, dayStart + offsetDays));
@@ -22,110 +23,15 @@ function formatDateOffset(seasonYear: number, monthStart: number, dayStart: numb
 }
 
 /**
- * Generates a realistic 22-game High School / National Prep regular season schedule across days 1..110.
- * Explicitly simulated using real state associations & EYBL Scholastic / regional groupings.
+ * Generates a geographically realistic, conflict-free 20–24 game High School / National Prep regular season
+ * schedule across days 2..108, respecting state associations, local districts/leagues, remote states (AK/HI),
+ * regional private leagues (WCAC, Trinity, Mission), and national prep circuits (EYBL Scholastic).
  */
 export function generateHighSchoolSchedule(
   seasonYear: number,
   schools: Record<string, HighSchoolTeam>,
 ): ScheduledGame[] {
-  const list = Object.values(schools);
-  if (list.length < 2) return [];
-
-  const games: ScheduledGame[] = [];
-  const gameCounts: Record<string, number> = {};
-  const busyDay = new Set<string>();
-  list.forEach((s) => { gameCounts[s.id] = 0; });
-
-  let gid = 1;
-  const targetGames = 22;
-
-  const scheduleMatch = (a: HighSchoolTeam, b: HighSchoolTeam, day: number, isShowcase: boolean) => {
-    const keyA = `${a.id}_${day}`;
-    const keyB = `${b.id}_${day}`;
-    if (busyDay.has(keyA) || busyDay.has(keyB)) return false;
-    busyDay.add(keyA);
-    busyDay.add(keyB);
-    gameCounts[a.id]++;
-    gameCounts[b.id]++;
-    const isPrep = a.entityType !== 'HIGH_SCHOOL' || b.entityType !== 'HIGH_SCHOOL';
-    games.push({
-      id: `hs_g_${seasonYear}_${gid++}`,
-      day,
-      date: formatDateOffset(seasonYear, 11, 12, day),
-      league: 'HS',
-      homeTeamId: a.id,
-      awayTeamId: b.id,
-      isConferenceGame: a.stateCode === b.stateCode || a.conferenceOrCircuit === b.conferenceOrCircuit,
-      neutralSite: isShowcase,
-      competitionType: isShowcase ? 'HS National Showcase' : 'HS Regular Season',
-      rulesetId: isPrep ? 'HS_PREP' : 'HS_NFHS',
-      played: false,
-    });
-    return true;
-  };
-
-  // Round-robin regional & showcase pairing across days 2..108 with opponent variety
-  const pairCounts: Record<string, number> = {};
-  const lastOpp: Record<string, string> = {};
-  const pairKey = (id1: string, id2: string) => (id1 < id2 ? `${id1}__${id2}` : `${id2}__${id1}`);
-
-  for (let round = 0; round < targetGames; round++) {
-    const day = 2 + round * 5;
-    const pool = [...list].sort((a, b) => {
-      const diff = gameCounts[a.id] - gameCounts[b.id];
-      if (diff !== 0) return diff;
-      const hashA = (a.id.charCodeAt(3) * 13 + a.prestige * 31 + round * 41) % 199;
-      const hashB = (b.id.charCodeAt(3) * 13 + b.prestige * 31 + round * 41) % 199;
-      return hashA - hashB;
-    });
-    const used = new Set<string>();
-
-    for (let i = 0; i < pool.length; i++) {
-      const a = pool[i];
-      if (used.has(a.id) || gameCounts[a.id] >= targetGames) continue;
-
-      const candidates = pool.slice(i + 1).filter((b) => !used.has(b.id) && gameCounts[b.id] < targetGames);
-      if (candidates.length === 0) continue;
-
-      // Score candidates: strongly prefer unplayed pairs & never back-to-back; reward same-state/circuit/tier parity
-      let bestOpp: HighSchoolTeam | undefined;
-      let bestScore = -1e9;
-      for (const b of candidates) {
-        const key = pairKey(a.id, b.id);
-        const meetings = pairCounts[key] ?? 0;
-        let score = 0;
-        if (meetings === 0) score += 80;
-        else if (meetings === 1) score += 20;
-        else score -= meetings * 60;
-        if (lastOpp[a.id] === b.id || lastOpp[b.id] === a.id) score -= 200;
-        if (b.stateCode === a.stateCode) score += 24;
-        if (b.conferenceOrCircuit === a.conferenceOrCircuit) score += 20;
-        if (Math.abs(b.prestige - a.prestige) <= 6) score += 16;
-        // Small deterministic tie-breaker per round
-        score += ((a.prestige + b.prestige + round * 7) % 11);
-        if (score > bestScore) {
-          bestScore = score;
-          bestOpp = b;
-        }
-      }
-
-      if (bestOpp) {
-        const isHomeA = (round + i) % 2 === 0;
-        const showcase = a.stateCode !== bestOpp.stateCode && a.prestige >= 90 && bestOpp.prestige >= 90;
-        if (scheduleMatch(isHomeA ? a : bestOpp, isHomeA ? bestOpp : a, day + (i % 2), showcase)) {
-          const key = pairKey(a.id, bestOpp.id);
-          pairCounts[key] = (pairCounts[key] ?? 0) + 1;
-          lastOpp[a.id] = bestOpp.id;
-          lastOpp[bestOpp.id] = a.id;
-          used.add(a.id);
-          used.add(bestOpp.id);
-        }
-      }
-    }
-  }
-
-  return games.sort((a, b) => a.day - b.day);
+  return generateGeographicallyRealisticHighSchoolSchedule(seasonYear, schools);
 }
 
 /**

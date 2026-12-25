@@ -6,21 +6,14 @@ import {
   TeamLineupOverride,
 } from '../../types/basketball';
 import { LEGACY_SIM_ENGINE_VERSION, SIM_ENGINE_VERSION } from '../../engine/simulation/simConfig';
+import {
+  openCourtLegacyDB,
+  STORE_CAREER_BACKUPS as STORE_BACKUPS,
+  STORE_CAREER_SAVES as STORE_SAVES,
+} from './dbSchema';
 
-export const CURRENT_SAVE_VERSION = 3;
+export const CURRENT_SAVE_VERSION = 4;
 
-const DB_NAME = 'CourtLegacyBasketballDB';
-const DB_VERSION = 5;
-const STORE_SAVES = 'career_saves';
-const STORE_BACKUPS = 'career_backups';
-const STORE_FRANCHISE_SAVES = 'franchise_saves';
-const STORE_FRANCHISE_BACKUPS = 'franchise_backups';
-const STORE_UNIVERSE_SAVES = 'universe_saves';
-const STORE_UNIVERSE_BACKUPS = 'universe_backups';
-const STORE_STUDIO_ASSETS = 'custom_studio_assets';
-const STORE_INSTALLED_MODS = 'installed_mods';
-const STORE_PATHWAY_SAVES = 'pathway_saves';
-const STORE_PATHWAY_BACKUPS = 'pathway_backups';
 const SETTINGS_KEY = 'court_legacy_settings_v1';
 
 export const DEFAULT_SETTINGS: GameSettings = {
@@ -49,48 +42,7 @@ export interface CustomRosterPackage {
 }
 
 function openDB(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    if (typeof indexedDB === 'undefined') {
-      reject(new Error('IndexedDB unavailable'));
-      return;
-    }
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
-    req.onupgradeneeded = () => {
-      const db = req.result;
-      if (!db.objectStoreNames.contains(STORE_SAVES)) {
-        db.createObjectStore(STORE_SAVES, { keyPath: 'slotId' });
-      }
-      if (!db.objectStoreNames.contains(STORE_BACKUPS)) {
-        db.createObjectStore(STORE_BACKUPS, { keyPath: 'slotId' });
-      }
-      if (!db.objectStoreNames.contains(STORE_FRANCHISE_SAVES)) {
-        db.createObjectStore(STORE_FRANCHISE_SAVES, { keyPath: 'slotId' });
-      }
-      if (!db.objectStoreNames.contains(STORE_FRANCHISE_BACKUPS)) {
-        db.createObjectStore(STORE_FRANCHISE_BACKUPS, { keyPath: 'slotId' });
-      }
-      if (!db.objectStoreNames.contains(STORE_UNIVERSE_SAVES)) {
-        db.createObjectStore(STORE_UNIVERSE_SAVES, { keyPath: 'slotId' });
-      }
-      if (!db.objectStoreNames.contains(STORE_UNIVERSE_BACKUPS)) {
-        db.createObjectStore(STORE_UNIVERSE_BACKUPS, { keyPath: 'slotId' });
-      }
-      if (!db.objectStoreNames.contains(STORE_STUDIO_ASSETS)) {
-        db.createObjectStore(STORE_STUDIO_ASSETS, { keyPath: 'key' });
-      }
-      if (!db.objectStoreNames.contains(STORE_INSTALLED_MODS)) {
-        db.createObjectStore(STORE_INSTALLED_MODS, { keyPath: 'key' });
-      }
-      if (!db.objectStoreNames.contains(STORE_PATHWAY_SAVES)) {
-        db.createObjectStore(STORE_PATHWAY_SAVES, { keyPath: 'slotId' });
-      }
-      if (!db.objectStoreNames.contains(STORE_PATHWAY_BACKUPS)) {
-        db.createObjectStore(STORE_PATHWAY_BACKUPS, { keyPath: 'slotId' });
-      }
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error ?? new Error('Failed to open IndexedDB'));
-  });
+  return openCourtLegacyDB();
 }
 
 export function createDefaultCareerLife(state: CareerState) {
@@ -145,10 +97,28 @@ export function migrateCareerState(raw: CareerState): CareerState {
     simEngineVersion: h.simEngineVersion ?? (hadEngineVersion ? raw.simEngineVersion : LEGACY_SIM_ENGINE_VERSION),
   }));
 
+  const inferredCareerMode =
+    raw.careerMode ??
+    raw.myPlayer?.careerMode ??
+    (raw.myPlayer?.overdriveEnabled || mergedSettings.overdriveAttributes || mergedSettings.careerPreset === 'Sandbox'
+      ? 'CHEAT_SANDBOX'
+      : 'STANDARD');
+
   const migrated: CareerState = {
     ...raw,
     version: CURRENT_SAVE_VERSION,
     simEngineVersion: SIM_ENGINE_VERSION,
+    worldTimelineId: raw.worldTimelineId ?? `timeline_legacy_${raw.slotId ?? 1}`,
+    careerMode: inferredCareerMode,
+    draftClassHistory: raw.draftClassHistory ?? {},
+    part10Versions: raw.part10Versions ?? {
+      creationRulesetVersion: '10.1.0',
+      draftClassRegistryVersion: '10.1.0',
+      attributeCapModelVersion: '10.1.0',
+      personalityModelVersion: '10.1.0',
+      tendenciesVersion: '10.1.0',
+      trainingSystemVersion: '10.1.0',
+    },
     history: migratedHistory,
     settings: mergedSettings,
     lineupOverrides: raw.lineupOverrides ?? {},
@@ -166,10 +136,13 @@ export function migrateCareerState(raw: CareerState): CareerState {
     intlAwards: raw.intlAwards ?? [],
     myPlayer: {
       ...raw.myPlayer,
+      careerMode: inferredCareerMode,
       pathway: raw.myPlayer.pathway ?? 'NCAA_DIRECT',
       hsYearsCompleted: raw.myPlayer.hsYearsCompleted ?? 0,
       intlYearsCompleted: raw.myPlayer.intlYearsCompleted ?? 0,
       memberships: raw.myPlayer.memberships ?? [],
+      undraftedHistory: raw.myPlayer.undraftedHistory ?? [],
+      activeRoleConflicts: raw.myPlayer.activeRoleConflicts ?? [],
     },
     careerLife: raw.careerLife
       ? {
@@ -375,6 +348,7 @@ export async function listSaveSlots(slotCount = 4): Promise<SaveSlotMeta[]> {
         teamName,
         seasonLabel: data.seasonLabel,
         stage: data.stage,
+        careerMode: data.careerMode ?? data.myPlayer?.careerMode ?? 'STANDARD',
         lastSavedAt: data.lastSavedAt,
       });
     }

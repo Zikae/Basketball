@@ -5,6 +5,7 @@ import {
   RoleMasteryKey,
   SimPlayerTendencies,
 } from '../../types/basketball';
+import { blendTendencyProfileIntoSim } from '../player/tendenciesEngine';
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
@@ -399,9 +400,19 @@ export function derivePlayerIdentity(player: Player): PlayerIdentityProfile {
     contestDiscipline: clamp(0.35 + (a.discipline + a.defensiveIQ - 140) * 0.008, 0.18, 0.92),
   };
 
+  // Bridge Part 10 Tendencies 2.0 + Personality into simulation tendencies when present
+  const blendedBase = player.tendencyProfile
+    ? blendTendencyProfileIntoSim(
+        baseTendencies,
+        player.tendencyProfile,
+        player.attributes,
+        player.personalityProfile,
+      )
+    : baseTendencies;
+
   // Merge any explicit player-specific tendency overrides (re-normalizing shot zones if customized)
   const merged: SimPlayerTendencies = {
-    ...baseTendencies,
+    ...blendedBase,
     ...(player.simTendencies ?? {}),
   };
 

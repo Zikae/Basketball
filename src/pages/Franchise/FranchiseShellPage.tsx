@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   ArrowLeftRight,
   Binoculars,
+  Briefcase,
   Building2,
   ClipboardList,
   FastForward,
@@ -32,6 +33,7 @@ import { FranchiseDraftAndFATab } from './FranchiseDraftAndFATab';
 import { FranchiseCollegeIntlTab } from './FranchiseCollegeIntlTab';
 import { FranchiseBusinessAndSandboxTab } from './FranchiseBusinessAndSandboxTab';
 import { FranchiseGameDayModal } from './FranchiseGameDayModal';
+import { FrontOfficeIntelligenceView } from '../../components/leagueOps/FrontOfficeIntelligenceView';
 
 interface FranchiseShellPageProps {
   state: FranchiseState;
@@ -46,6 +48,7 @@ type FranchiseTabId =
   | 'coaching'
   | 'transactions'
   | 'draft_fa'
+  | 'league_ops'
   | 'college_intl'
   | 'business'
   | 'standings';
@@ -113,6 +116,7 @@ export const FranchiseShellPage: React.FC<FranchiseShellPageProps> = ({
     { id: 'coaching', label: 'Coaching, Tactics & Staff', icon: <ClipboardList className="w-4 h-4" /> },
     { id: 'transactions', label: 'Trades, Cap & Contracts', icon: <ArrowLeftRight className="w-4 h-4" />, show: state.activeLeague !== 'NCAA' },
     { id: 'draft_fa', label: 'Scouting, Draft & FA', icon: <Binoculars className="w-4 h-4" />, show: state.activeLeague !== 'NCAA' },
+    { id: 'league_ops', label: 'League Office & AI', icon: <Briefcase className="w-4 h-4" />, show: state.activeLeague === 'NBA' },
     {
       id: 'college_intl',
       label: state.activeLeague === 'NCAA' ? 'Recruiting, Portal & NIL' : 'Intl Transfers & Academy',
@@ -316,6 +320,7 @@ export const FranchiseShellPage: React.FC<FranchiseShellPageProps> = ({
           {activeTab === 'coaching' && <FranchiseCoachingTab state={state} onUpdateState={onUpdateState} />}
           {activeTab === 'transactions' && <FranchiseTransactionsTab state={state} onUpdateState={onUpdateState} />}
           {activeTab === 'draft_fa' && <FranchiseDraftAndFATab state={state} onUpdateState={onUpdateState} />}
+          {activeTab === 'league_ops' && <FrontOfficeIntelligenceView state={state} onUpdateState={onUpdateState} />}
           {activeTab === 'college_intl' && <FranchiseCollegeIntlTab state={state} onUpdateState={onUpdateState} />}
           {activeTab === 'business' && <FranchiseBusinessAndSandboxTab state={state} onUpdateState={onUpdateState} />}
           {activeTab === 'standings' && (

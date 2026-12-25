@@ -23,6 +23,7 @@ import {
   TeamLineupOverride,
   TradeRecord,
 } from './basketball';
+import type { LeagueOperationsState, MultiTeamTradeLeg } from './leagueOps';
 
 export type FranchiseModeType =
   | 'NBA_FRANCHISE'
@@ -250,15 +251,30 @@ export interface DepthChartConfig {
   };
 }
 
+export type DraftPickProtectionType =
+  | 'Unprotected'
+  | 'Top-3 Protected'
+  | 'Top-5 Protected'
+  | 'Top-10 Protected'
+  | 'Lottery Protected (1-14)'
+  | 'Top-20 Protected';
+
 export interface DraftPickAsset {
   id: string;
   year: number;
   round: 1 | 2;
   originalTeamId: string;
   ownerTeamId: string;
-  protection: 'Unprotected' | 'Top-3 Protected' | 'Top-5 Protected' | 'Lottery Protected (1-14)' | 'Top-20 Protected';
+  protection: DraftPickProtectionType;
   isSwap: boolean;
   swapPartnerTeamId?: string;
+  // Part 12 permanent rollover, conveyance & provenance tracking
+  rolloverProtection?: DraftPickProtectionType;
+  rolloverToRound?: 1 | 2;
+  conveyedSeasonYear?: number;
+  conveyedPickNumber?: number;
+  conditionsNote?: string;
+  transferHistory?: { seasonYear: number; fromTeamId: string; toTeamId: string; note: string }[];
 }
 
 export interface PlayerDevelopmentPlan {
@@ -392,6 +408,9 @@ export interface TradeProposal {
   toPlayerIds: string[];
   fromPickIds: string[];
   toPickIds: string[];
+  fromCashM?: number;
+  toCashM?: number;
+  multiTeamLegs?: MultiTeamTradeLeg[];
   status: 'Pending' | 'Accepted' | 'Rejected' | 'Countered';
   aiEvaluationSummary: string;
   counterOffer?: {
@@ -675,4 +694,7 @@ export interface FranchiseState {
   dashboardHiddenWidgets: string[];
   pinnedWidgets: string[];
   customTeamIds: string[];
+
+  // Part 12 — League Operations, Cap Ledger, Structured Contracts, Front Office AI & Free Agency Ecosystem
+  leagueOps?: LeagueOperationsState;
 }

@@ -21,6 +21,10 @@ import {
   evaluateMultiFactorPlayerValue,
   syncLineupOverrideFromDepthChart,
 } from './franchiseTacticsAndRoster';
+import {
+  resolveDraftOrderWithProtectionsAndSwaps,
+  runIntelligentAIFreeAgencyWave,
+} from '../leagueOps';
 
 // 2025-26 NBA CBA Approximate Modeled Thresholds (clearly labeled as estimated simulation model)
 export const NBA_CBA = {
@@ -933,24 +937,16 @@ export function runNBADraftLotteryAction(state: FranchiseState): FranchiseState 
   const round1OrigOrder = [...top4, ...pool.map((x) => x.teamId), ...playoffTeams.map((t) => t.id)];
   const round2OrigOrder = teams.map((t) => t.id);
 
-  const resolveOrder = (origOrder: string[], round: 1 | 2): string[] =>
-    origOrder.map((origTeamId, idx) => {
-      const pickNum = idx + 1;
-      const pickRec = next.draftPicks.find(
-        (pk) => pk.year === next.seasonYear && pk.round === round && pk.originalTeamId === origTeamId,
-      );
-      if (!pickRec || pickRec.ownerTeamId === origTeamId) return origTeamId;
-      if (pickRec.protection === 'Top-3 Protected' && pickNum <= 3) return origTeamId;
-      if (pickRec.protection === 'Top-5 Protected' && pickNum <= 5) return origTeamId;
-      if (pickRec.protection === 'Lottery Protected (1-14)' && pickNum <= 14) return origTeamId;
-      if (pickRec.protection === 'Top-20 Protected' && pickNum <= 20) return origTeamId;
-      return pickRec.ownerTeamId;
-    });
+  // Part 12: Permanent protection, pick-swap, and conditional rollover resolution (never deletes obligations!)
+  const resolved = resolveDraftOrderWithProtectionsAndSwaps(
+    next,
+    next.seasonYear,
+    round1OrigOrder,
+    round2OrigOrder,
+  );
+  const round1Owners = resolved.resolvedOrder.slice(0, round1OrigOrder.length);
 
-  const round1Owners = resolveOrder(round1OrigOrder, 1);
-  const round2Owners = resolveOrder(round2OrigOrder, 2);
-
-  next.draftOrder = [...round1Owners, ...round2Owners];
+  next.draftOrder = resolved.resolvedOrder;
   next.draftCurrentPick = 0;
   next.draftResults = [];
   next.stage = 'OFFSEASON_DRAFT';
@@ -1241,15 +1237,23 @@ export function runAIFreeAgencyWaveAction(state: FranchiseState): FranchiseState
     .sort((a, b) => b.overall - a.overall);
 
   if (next.activeLeague === 'NBA') {
+    // Part 12: Run intelligent need-, strategy-, and personality-driven AI Free Agency wave first
+    runIntelligentAIFreeAgencyWave(next, 18);
+    // Refresh remaining FA pool for minimum roster-depth compliance across all AI teams
+    const remainingFas = next.freeAgentIds
+      .map((id) => next.players[id])
+      .filter((p): p is Player => Boolean(p) && isFreeAgentPlayer(p))
+      .sort((a, b) => b.overall - a.overall);
+
     const aiTeams = Object.values(next.nbaTeams).filter((t) => !next.controlledTeamIds.includes(t.id));
     for (const team of aiTeams) {
       let roster = getTeamRosterPlayers(next, team.id);
-      while (roster.length < 13 && fas.length > 0) {
+      while (roster.length < 13 && remainingFas.length > 0) {
         const snap = computeTeamCapSnapshot(next, team.id);
         const maxSpend = Math.max(snap.capSpaceM, ...snap.availableExceptions.map((e) => e.amountM));
-        const idx = fas.findIndex((p) => estimateFairMarketSalaryM(p) <= maxSpend + 2 || roster.length < 12);
-        const pickIdx = idx >= 0 ? idx : fas.length - 1;
-        const target = fas.splice(pickIdx, 1)[0];
+        const idx = remainingFas.findIndex((p) => estimateFairMarketSalaryM(p) <= maxSpend + 2 || roster.length < 12);
+        const pickIdx = idx >= 0 ? idx : remainingFas.length - 1;
+        const target = remainingFas.splice(pickIdx, 1)[0];
         if (!target) break;
 
         const salaryM = Number(Math.min(maxSpend, Math.max(NBA_CBA.VETERAN_MIN_M, estimateFairMarketSalaryM(target))).toFixed(2));

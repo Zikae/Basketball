@@ -4,6 +4,10 @@ import { formatHeight } from '../../engine/ratings/overall';
 import { computePlayerAverages } from '../../engine/statistics/statsEngine';
 import { CareerState, LeagueType } from '../../types/basketball';
 import { TeamLogo } from '../common/TeamLogo';
+import {
+  formatScheduleReasonLabel,
+  ScheduleGeographyMap,
+} from '../highSchool/ScheduleGeographyMap';
 
 interface TeamProfileModalProps {
   teamId: string;
@@ -170,6 +174,51 @@ export const TeamProfileModal: React.FC<TeamProfileModalProps> = ({
             </div>
           </div>
 
+          {/* High School External Rankings & Schedule Geography Map */}
+          {hsTeam && (
+            <div className="space-y-3">
+              <div className="bg-[#0D1017] border border-white/10 rounded-md px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="text-slate-300">
+                  <span className="text-slate-400">Program Type:</span>{' '}
+                  <span className="text-white font-semibold">
+                    {hsTeam.programType ?? 'Traditional State-Association'}
+                  </span>
+                  <span className="mx-1.5 text-slate-600">·</span>
+                  <span className="text-slate-400">Mark:</span>{' '}
+                  <span className="text-slate-200">
+                    {hsTeam.logoMeta.status === 'VERIFIED_OFFICIAL_CDN'
+                      ? 'Official Verified Logo'
+                      : 'Verified School-Color Monogram'}
+                  </span>
+                  {hsTeam.verifiedSeasonRecord && (
+                    <>
+                      <span className="mx-1.5 text-slate-600">·</span>
+                      <span className="text-slate-400">2025–26 Verified Record:</span>{' '}
+                      <span className="text-emerald-400 font-mono font-semibold">
+                        {hsTeam.verifiedSeasonRecord.wins}-{hsTeam.verifiedSeasonRecord.losses}
+                      </span>
+                    </>
+                  )}
+                </div>
+                {(hsTeam.externalRankings?.length ?? 0) > 0 && (
+                  <div className="text-amber-300 font-medium">
+                    {hsTeam.externalRankings!
+                      .map((r) => `#${r.rank} ${r.provider} (${r.asOfDate})`)
+                      .join(' · ')}
+                  </div>
+                )}
+              </div>
+
+              {state.highSchoolTeams && (
+                <ScheduleGeographyMap
+                  school={hsTeam}
+                  schools={state.highSchoolTeams}
+                  schedule={state.highSchoolSchedule ?? []}
+                />
+              )}
+            </div>
+          )}
+
           {/* Roster & Depth Chart */}
           <div>
             <h3 className="text-sm font-semibold text-slate-200 mb-2">
@@ -232,31 +281,50 @@ export const TeamProfileModal: React.FC<TeamProfileModalProps> = ({
             </div>
           </div>
 
-          {/* Recent Games */}
-          {recentPlayed.length > 0 && (
+          {/* Recent Games & Upcoming Travel Schedule */}
+          {(recentPlayed.length > 0 || (hsTeam && schedule.length > 0)) && (
             <div>
-              <h3 className="text-sm font-semibold text-slate-200 mb-2">Recent Results</h3>
+              <h3 className="text-sm font-semibold text-slate-200 mb-2">
+                {recentPlayed.length > 0 ? 'Recent Results' : 'Scheduled Matchups & Travel'}
+              </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {recentPlayed.map((g) => {
+                {(recentPlayed.length > 0 ? recentPlayed : schedule.slice(0, 10)).map((g) => {
                   const isHome = g.homeTeamId === teamId;
                   const oppId = isHome ? g.awayTeamId : g.homeTeamId;
                   const myScore = isHome ? g.homeScore ?? 0 : g.awayScore ?? 0;
                   const oppScore = isHome ? g.awayScore ?? 0 : g.homeScore ?? 0;
                   const won = myScore > oppScore;
+                  const hsOpp = hsTeam ? state.highSchoolTeams?.[oppId] : undefined;
                   return (
                     <button
                       key={g.id}
                       type="button"
                       disabled={!g.boxScoreId || !state.boxScores[g.boxScoreId]}
                       onClick={() => g.boxScoreId && state.boxScores[g.boxScoreId] && onSelectBoxScore(g.boxScoreId)}
-                      className="flex items-center justify-between px-3 py-2 bg-[#0D1017] border border-white/10 rounded text-xs hover:border-amber-500/40 disabled:opacity-70 text-left"
+                      className="flex items-center justify-between px-3 py-2 bg-[#0D1017] border border-white/10 rounded text-xs hover:border-amber-500/40 disabled:opacity-90 text-left gap-2"
                     >
-                      <span className="text-slate-300">
-                        {g.date} · {isHome ? 'vs' : '@'} {resolveOppName(oppId)}
-                      </span>
-                      <span className={`font-mono tabular-nums font-semibold ${won ? 'text-emerald-400' : 'text-rose-400'}`}>
-                        {won ? 'W' : 'L'} {myScore}–{oppScore}
-                      </span>
+                      <div className="min-w-0">
+                        <div className="text-slate-200 truncate">
+                          {g.date} · {g.neutralSite ? 'N' : isHome ? 'vs' : '@'} {resolveOppName(oppId)}
+                          {hsOpp ? ` (${hsOpp.city}, ${hsOpp.stateCode})` : ''}
+                        </div>
+                        {hsTeam && (
+                          <div className="text-[11px] text-slate-400 truncate tabular-nums">
+                            {g.travelDistanceMiles !== undefined ? `${g.travelDistanceMiles} mi` : ''}
+                            {g.scheduleReason ? ` · ${formatScheduleReasonLabel(g.scheduleReason)}` : ''}
+                            {g.eventName ? ` · ${g.eventName}` : ''}
+                          </div>
+                        )}
+                      </div>
+                      {g.played ? (
+                        <span className={`font-mono tabular-nums font-semibold shrink-0 ${won ? 'text-emerald-400' : 'text-rose-400'}`}>
+                          {won ? 'W' : 'L'} {myScore}–{oppScore}
+                        </span>
+                      ) : (
+                        <span className="font-mono text-[11px] text-slate-500 shrink-0">
+                          Day {g.day}
+                        </span>
+                      )}
                     </button>
                   );
                 })}

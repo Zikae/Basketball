@@ -51,6 +51,7 @@ import { evaluateBadges } from '../../data/badges';
 import { applyArchetype } from '../../data/archetypes';
 import { CURRENT_FRANCHISE_SAVE_VERSION } from '../../services/saves/franchiseSaveManager';
 import { SIM_ENGINE_VERSION } from '../simulation/simConfig';
+import { ensureLeagueOperationsState } from '../leagueOps';
 
 export interface FranchiseCreationInput {
   slotId: number;
@@ -1173,7 +1174,7 @@ export function createFranchiseSave(input: FranchiseCreationInput): FranchiseSta
     },
   };
 
-  return {
+  const createdState: FranchiseState = {
     version: CURRENT_FRANCHISE_SAVE_VERSION,
     slotId: input.slotId,
     saveName: input.saveName || `${controlledName} (${seasonLabel})`,
@@ -1341,4 +1342,6 @@ export function createFranchiseSave(input: FranchiseCreationInput): FranchiseSta
     customTeamIds,
     simEngineVersion: SIM_ENGINE_VERSION,
   };
+  ensureLeagueOperationsState(createdState);
+  return createdState;
 }

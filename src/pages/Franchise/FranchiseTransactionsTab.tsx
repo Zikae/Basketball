@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeftRight, CheckCircle2, DollarSign, Search, Sparkles, XCircle } from 'lucide-react';
+import { ArrowLeftRight, CheckCircle2, DollarSign, Layers, Search, Sparkles, Users, XCircle } from 'lucide-react';
 import { FranchiseState } from '../../types/franchise';
+import { MultiTeamTradeLeg } from '../../types/leagueOps';
 import { getUnifiedTeamMeta, playerFullName } from '../../engine/franchise/franchiseHelpers';
 import {
   computeTeamCapSnapshot,
@@ -15,6 +16,13 @@ import {
   validateTradeLegality,
   waiveOrBuyoutPlayerAction,
 } from '../../engine/franchise/franchiseTransactionsEngine';
+import {
+  executeAtomicStructuredTrade,
+  proposeStructuredTradeAction,
+  validateStructuredTrade,
+} from '../../engine/leagueOps';
+import { SalaryCapAndContractsView } from '../../components/leagueOps/SalaryCapAndContractsView';
+import { DraftPickManagerView } from '../../components/leagueOps/DraftPickManagerView';
 
 interface FranchiseTransactionsTabProps {
   state: FranchiseState;
@@ -22,7 +30,7 @@ interface FranchiseTransactionsTabProps {
 }
 
 export const FranchiseTransactionsTab: React.FC<FranchiseTransactionsTabProps> = ({ state, onUpdateState }) => {
-  const [subTab, setSubTab] = useState<'trade' | 'finder' | 'cap' | 'history'>('trade');
+  const [subTab, setSubTab] = useState<'trade' | 'finder' | 'cap' | 'picks' | 'history'>('trade');
 
   const otherTeams = useMemo(() => {
     if (state.activeLeague === 'NBA') {
@@ -36,11 +44,23 @@ export const FranchiseTransactionsTab: React.FC<FranchiseTransactionsTabProps> =
   }, [state]);
 
   const [partnerTeamId, setPartnerTeamId] = useState<string>(otherTeams[0]?.id ?? '');
+  const [threeTeamMode, setThreeTeamMode] = useState<boolean>(false);
+  const [thirdTeamId, setThirdTeamId] = useState<string>(otherTeams[1]?.id ?? otherTeams[0]?.id ?? '');
   const [sendPlayerIds, setSendPlayerIds] = useState<string[]>([]);
   const [recvPlayerIds, setRecvPlayerIds] = useState<string[]>([]);
   const [sendPickIds, setSendPickIds] = useState<string[]>([]);
   const [recvPickIds, setRecvPickIds] = useState<string[]>([]);
+  // 3-team additional legs (Partner -> Third, Third -> User)
+  const [partnerToThirdPlayerIds, setPartnerToThirdPlayerIds] = useState<string[]>([]);
+  const [thirdToUserPlayerIds, setThirdToUserPlayerIds] = useState<string[]>([]);
+  const [thirdToUserPickIds, setThirdToUserPickIds] = useState<string[]>([]);
+  const [sendCashM, setSendCashM] = useState<number>(0);
+  const [recvCashM, setRecvCashM] = useState<number>(0);
   const [tradeFeedback, setTradeFeedback] = useState<{ status: string; text: string } | null>(null);
+  const [pendingStructuredCounter, setPendingStructuredCounter] = useState<{
+    note: string;
+    legs: MultiTeamTradeLeg[];
+  } | null>(null);
 
   // Trade Finder state
   const myRoster = useMemo(() => getTeamRosterPlayers(state, state.controlledTeamId).sort((a, b) => b.overall - a.overall), [state]);
@@ -55,13 +75,99 @@ export const FranchiseTransactionsTab: React.FC<FranchiseTransactionsTabProps> =
   const [contractNotice, setContractNotice] = useState<string | null>(null);
 
   const partnerRoster = useMemo(() => getTeamRosterPlayers(state, partnerTeamId).sort((a, b) => b.overall - a.overall), [state, partnerTeamId]);
-  const myPicks = useMemo(() => state.draftPicks.filter((pk) => pk.ownerTeamId === state.controlledTeamId), [state]);
-  const partnerPicks = useMemo(() => state.draftPicks.filter((pk) => pk.ownerTeamId === partnerTeamId), [state, partnerTeamId]);
+  const thirdRoster = useMemo(
+    () => (threeTeamMode && thirdTeamId ? getTeamRosterPlayers(state, thirdTeamId).sort((a, b) => b.overall - a.overall) : []),
+    [state, threeTeamMode, thirdTeamId],
+  );
+  const myPicks = useMemo(
+    () => state.draftPicks.filter((pk) => pk.ownerTeamId === state.controlledTeamId && !pk.conveyedSeasonYear),
+    [state],
+  );
+  const partnerPicks = useMemo(
+    () => state.draftPicks.filter((pk) => pk.ownerTeamId === partnerTeamId && !pk.conveyedSeasonYear),
+    [state, partnerTeamId],
+  );
+  const thirdPicks = useMemo(
+    () => (threeTeamMode && thirdTeamId ? state.draftPicks.filter((pk) => pk.ownerTeamId === thirdTeamId && !pk.conveyedSeasonYear) : []),
+    [state, threeTeamMode, thirdTeamId],
+  );
 
-  const validation = useMemo(
+  const structuredLegs: MultiTeamTradeLeg[] = useMemo(() => {
+    const legs: MultiTeamTradeLeg[] = [];
+    if (sendPlayerIds.length > 0 || sendPickIds.length > 0 || sendCashM > 0) {
+      legs.push({
+        fromTeamId: state.controlledTeamId,
+        toTeamId: partnerTeamId,
+        playerIds: sendPlayerIds,
+        pickIds: sendPickIds,
+        cashConsiderationsM: sendCashM > 0 ? sendCashM : undefined,
+      });
+    }
+    if (recvPlayerIds.length > 0 || recvPickIds.length > 0 || recvCashM > 0) {
+      legs.push({
+        fromTeamId: partnerTeamId,
+        toTeamId: state.controlledTeamId,
+        playerIds: recvPlayerIds,
+        pickIds: recvPickIds,
+        cashConsiderationsM: recvCashM > 0 ? recvCashM : undefined,
+      });
+    }
+    if (threeTeamMode && thirdTeamId && thirdTeamId !== partnerTeamId) {
+      if (partnerToThirdPlayerIds.length > 0) {
+        legs.push({
+          fromTeamId: partnerTeamId,
+          toTeamId: thirdTeamId,
+          playerIds: partnerToThirdPlayerIds,
+          pickIds: [],
+        });
+      }
+      if (thirdToUserPlayerIds.length > 0 || thirdToUserPickIds.length > 0) {
+        legs.push({
+          fromTeamId: thirdTeamId,
+          toTeamId: state.controlledTeamId,
+          playerIds: thirdToUserPlayerIds,
+          pickIds: thirdToUserPickIds,
+        });
+      }
+    }
+    return legs;
+  }, [
+    state.controlledTeamId,
+    partnerTeamId,
+    thirdTeamId,
+    threeTeamMode,
+    sendPlayerIds,
+    sendPickIds,
+    sendCashM,
+    recvPlayerIds,
+    recvPickIds,
+    recvCashM,
+    partnerToThirdPlayerIds,
+    thirdToUserPlayerIds,
+    thirdToUserPickIds,
+  ]);
+
+  const useStructuredNBA = state.activeLeague === 'NBA';
+  const structuredValidation = useMemo(
+    () => (useStructuredNBA ? validateStructuredTrade(state, structuredLegs) : null),
+    [state, useStructuredNBA, structuredLegs],
+  );
+  const legacyValidation = useMemo(
     () => validateTradeLegality(state, state.controlledTeamId, partnerTeamId, sendPlayerIds, recvPlayerIds, sendPickIds, recvPickIds),
     [state, partnerTeamId, sendPlayerIds, recvPlayerIds, sendPickIds, recvPickIds],
   );
+  const validation = useMemo(() => {
+    if (useStructuredNBA && structuredValidation) {
+      const userSummary = structuredValidation.teamSummaries[state.controlledTeamId];
+      return {
+        legal: structuredValidation.valid,
+        reasons: structuredValidation.reasons,
+        fromOutgoingM: userSummary?.outgoingSalaryM ?? 0,
+        toOutgoingM: userSummary?.incomingSalaryM ?? 0,
+      };
+    }
+    return legacyValidation;
+  }, [useStructuredNBA, structuredValidation, legacyValidation, state.controlledTeamId]);
 
   const capSnap = computeTeamCapSnapshot(state, state.controlledTeamId);
 
@@ -69,15 +175,38 @@ export const FranchiseTransactionsTab: React.FC<FranchiseTransactionsTabProps> =
     setter(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
   };
 
+  const resetSelections = () => {
+    setSendPlayerIds([]);
+    setRecvPlayerIds([]);
+    setSendPickIds([]);
+    setRecvPickIds([]);
+    setPartnerToThirdPlayerIds([]);
+    setThirdToUserPlayerIds([]);
+    setThirdToUserPickIds([]);
+    setSendCashM(0);
+    setRecvCashM(0);
+  };
+
   const handleProposeTrade = () => {
+    if (useStructuredNBA) {
+      const next = structuredClone(state);
+      const res = proposeStructuredTradeAction(next, structuredLegs);
+      setTradeFeedback({ status: res.status, text: res.message });
+      if (res.status === 'Accepted' && res.ok) {
+        onUpdateState(next);
+        setPendingStructuredCounter(null);
+        resetSelections();
+      } else if (res.status === 'Countered' && res.counterLegs) {
+        setPendingStructuredCounter({ note: res.message, legs: res.counterLegs });
+      }
+      return;
+    }
+
     const res = proposeTradeAction(state, partnerTeamId, sendPlayerIds, recvPlayerIds, sendPickIds, recvPickIds);
     onUpdateState(res.state);
     setTradeFeedback({ status: res.proposal.status, text: res.proposal.aiEvaluationSummary });
     if (res.proposal.status === 'Accepted') {
-      setSendPlayerIds([]);
-      setRecvPlayerIds([]);
-      setSendPickIds([]);
-      setRecvPickIds([]);
+      resetSelections();
     }
   };
 
@@ -100,24 +229,28 @@ export const FranchiseTransactionsTab: React.FC<FranchiseTransactionsTabProps> =
       <div className="flex flex-wrap items-center justify-between gap-3 bg-[#11151E] border border-slate-800/90 rounded-xl p-2.5">
         <div className="flex flex-wrap gap-1.5">
           {[
-            { id: 'trade', label: 'Trade Machine', icon: <ArrowLeftRight className="w-3.5 h-3.5" /> },
-            { id: 'finder', label: 'Trade Finder & Block', icon: <Search className="w-3.5 h-3.5" /> },
-            { id: 'cap', label: 'Salary Cap & Contracts', icon: <DollarSign className="w-3.5 h-3.5" /> },
-            { id: 'history', label: `Transactions (${state.transactions.length})`, icon: <Sparkles className="w-3.5 h-3.5" /> },
-          ].map((t) => (
-            <button
-              key={t.id}
-              onClick={() => setSubTab(t.id as typeof subTab)}
-              className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
-                subTab === t.id ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:bg-slate-800/80'
-              }`}
-            >
-              {t.icon} {t.label}
-            </button>
-          ))}
+            { id: 'trade', label: 'Trade Machine', icon: <ArrowLeftRight className="w-3.5 h-3.5" />, show: true },
+            { id: 'finder', label: 'Trade Finder & Block', icon: <Search className="w-3.5 h-3.5" />, show: true },
+            { id: 'cap', label: 'Salary Cap & Contracts', icon: <DollarSign className="w-3.5 h-3.5" />, show: true },
+            { id: 'picks', label: 'Draft Picks & Swaps', icon: <Layers className="w-3.5 h-3.5" />, show: state.activeLeague === 'NBA' },
+            { id: 'history', label: `Transactions (${state.transactions.length})`, icon: <Sparkles className="w-3.5 h-3.5" />, show: true },
+          ]
+            .filter((t) => t.show)
+            .map((t) => (
+              <button
+                key={t.id}
+                onClick={() => setSubTab(t.id as typeof subTab)}
+                data-testid={`tx-subtab-${t.id}`}
+                className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
+                  subTab === t.id ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:bg-slate-800/80'
+                }`}
+              >
+                {t.icon} {t.label}
+              </button>
+            ))}
         </div>
         <span className="text-[11px] font-mono text-slate-400 px-2">
-          Modeled CBA Est.: Cap ${NBA_CBA.SALARY_CAP_M}M · Tax ${NBA_CBA.LUXURY_TAX_M}M · 2nd Apron ${NBA_CBA.SECOND_APRON_M}M
+          Sim Cap Rules: Cap ${state.leagueOps?.financialConfig.salaryCapM ?? NBA_CBA.SALARY_CAP_M}M · Tax ${state.leagueOps?.financialConfig.luxuryTaxM ?? NBA_CBA.LUXURY_TAX_M}M · 2nd Apron ${state.leagueOps?.financialConfig.secondApronM ?? NBA_CBA.SECOND_APRON_M}M
         </span>
       </div>
 
@@ -175,6 +308,94 @@ export const FranchiseTransactionsTab: React.FC<FranchiseTransactionsTabProps> =
             </div>
           )}
 
+          {pendingStructuredCounter && (
+            <div className="bg-amber-500/10 border border-amber-500/40 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="text-xs">
+                <p className="font-bold uppercase tracking-wider text-amber-300">Front Office Counteroffer</p>
+                <p className="text-slate-200 mt-0.5">{pendingStructuredCounter.note}</p>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => {
+                    const next = structuredClone(state);
+                    const exec = executeAtomicStructuredTrade(next, pendingStructuredCounter.legs, 'Accepted AI front-office counteroffer.', 72);
+                    if (exec.ok) {
+                      onUpdateState(next);
+                      setTradeFeedback({ status: 'Accepted', text: exec.message });
+                      setPendingStructuredCounter(null);
+                      resetSelections();
+                    } else {
+                      setTradeFeedback({ status: 'Rejected', text: exec.message });
+                    }
+                  }}
+                  className="px-3 py-1.5 rounded bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs"
+                >
+                  Accept Counteroffer
+                </button>
+                <button
+                  onClick={() => setPendingStructuredCounter(null)}
+                  className="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs"
+                >
+                  Decline
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Mode & Cash Strip for NBA */}
+          {useStructuredNBA && (
+            <div className="bg-[#11151E] border border-slate-800/90 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={() => {
+                    setThreeTeamMode(!threeTeamMode);
+                    setPartnerToThirdPlayerIds([]);
+                    setThirdToUserPlayerIds([]);
+                    setThirdToUserPickIds([]);
+                  }}
+                  data-testid="toggle-3team-btn"
+                  className={`px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 border transition ${
+                    threeTeamMode
+                      ? 'bg-sky-500/20 border-sky-500/50 text-sky-300'
+                      : 'bg-[#0B0F17] border-slate-700 text-slate-300 hover:border-slate-500'
+                  }`}
+                >
+                  <Users className="w-3.5 h-3.5" /> {threeTeamMode ? '3-Team Trade Active' : 'Enable 3-Team Trade'}
+                </button>
+                <span className="text-[11px] font-mono text-slate-400">
+                  Deadline: Day {state.leagueOps?.financialConfig.tradeDeadlineDay ?? 112}
+                  {state.leagueOps?.tradeDeadlinePassed ? ' (PASSED)' : ' (OPEN)'}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-3 font-mono text-[11px]">
+                <label className="flex items-center gap-1.5 text-slate-300">
+                  <span>Send Cash ($M):</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={6.5}
+                    step={0.5}
+                    value={sendCashM}
+                    onChange={(e) => setSendCashM(Math.max(0, Math.min(6.5, Number(e.target.value) || 0)))}
+                    className="w-16 px-2 py-1 rounded bg-[#0B0F17] border border-slate-700 text-amber-300"
+                  />
+                </label>
+                <label className="flex items-center gap-1.5 text-slate-300">
+                  <span>Receive Cash ($M):</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={6.5}
+                    step={0.5}
+                    value={recvCashM}
+                    onChange={(e) => setRecvCashM(Math.max(0, Math.min(6.5, Number(e.target.value) || 0)))}
+                    className="w-16 px-2 py-1 rounded bg-[#0B0F17] border border-slate-700 text-emerald-300"
+                  />
+                </label>
+              </div>
+            </div>
+          )}
+
           {/* Validation Summary Bar */}
           <div className="bg-[#11151E] border border-slate-800/90 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
@@ -185,10 +406,12 @@ export const FranchiseTransactionsTab: React.FC<FranchiseTransactionsTabProps> =
               )}
               <div>
                 <p className="text-xs font-bold text-white font-mono">
-                  Outgoing: ${validation.fromOutgoingM.toFixed(1)}M ({sendPlayerIds.length}P, {sendPickIds.length}Pk) ↔ Incoming: ${validation.toOutgoingM.toFixed(1)}M ({recvPlayerIds.length}P, {recvPickIds.length}Pk)
+                  Outgoing: ${validation.fromOutgoingM.toFixed(1)}M ({sendPlayerIds.length}P, {sendPickIds.length}Pk{sendCashM > 0 ? `, $${sendCashM}M` : ''}) ↔ Incoming: ${validation.toOutgoingM.toFixed(1)}M ({recvPlayerIds.length + thirdToUserPlayerIds.length}P, {recvPickIds.length + thirdToUserPickIds.length}Pk{recvCashM > 0 ? `, $${recvCashM}M` : ''})
                 </p>
                 <p className="text-[11px] text-slate-400">
-                  {validation.legal ? 'Passes CBA salary-matching & roster rules. Ready to submit.' : validation.reasons.join(' · ')}
+                  {validation.legal
+                    ? 'Passes apron salary-matching, Stepien rule, NTC, and roster rules. Ready to submit.'
+                    : validation.reasons.join(' · ')}
                 </p>
               </div>
             </div>
@@ -198,11 +421,11 @@ export const FranchiseTransactionsTab: React.FC<FranchiseTransactionsTabProps> =
               data-testid="propose-trade-btn"
               className="px-5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-bold text-xs transition"
             >
-              Propose Trade to Front Office
+              Propose {threeTeamMode ? '3-Team ' : ''}Trade
             </button>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div className={`grid grid-cols-1 ${threeTeamMode ? 'lg:grid-cols-3' : 'lg:grid-cols-2'} gap-5`}>
             {/* Your Assets */}
             <div className="bg-[#11151E] border border-slate-800/90 rounded-xl p-4 space-y-3">
               <div className="flex items-center justify-between">
@@ -322,6 +545,101 @@ export const FranchiseTransactionsTab: React.FC<FranchiseTransactionsTabProps> =
                 </div>
               )}
             </div>
+
+            {/* Optional 3rd Team Column */}
+            {threeTeamMode && useStructuredNBA && (
+              <div className="bg-[#11151E] border border-sky-500/30 rounded-xl p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <select
+                    value={thirdTeamId}
+                    onChange={(e) => {
+                      setThirdTeamId(e.target.value);
+                      setThirdToUserPlayerIds([]);
+                      setThirdToUserPickIds([]);
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-[#0B0F17] border border-slate-700 text-xs font-semibold text-white"
+                  >
+                    {otherTeams
+                      .filter((t) => t.id !== partnerTeamId)
+                      .map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {'fullName' in t ? t.fullName : t.canonicalName}
+                        </option>
+                      ))}
+                  </select>
+                  <span className="font-mono text-[10px] text-sky-400 uppercase">3rd Team → You</span>
+                </div>
+                <div className="space-y-1 max-h-52 overflow-y-auto pr-1">
+                  {thirdRoster.map((p) => {
+                    const sel = thirdToUserPlayerIds.includes(p.id);
+                    return (
+                      <button
+                        key={p.id}
+                        onClick={() => toggleId(thirdToUserPlayerIds, p.id, setThirdToUserPlayerIds)}
+                        className={`w-full text-left px-3 py-2 rounded-lg border text-xs flex items-center justify-between ${
+                          sel ? 'bg-emerald-500/15 border-emerald-500/70 text-white' : 'bg-[#0B0F17] border-slate-800 text-slate-300'
+                        }`}
+                      >
+                        <span>
+                          <span className="font-mono text-emerald-400 mr-2">{p.position}</span>
+                          {playerFullName(p)}
+                        </span>
+                        <span className="font-mono text-slate-400">
+                          OVR {p.overall} · ${(p.contract?.annualSalaryM ?? 0).toFixed(1)}M
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {partnerRoster.length > 0 && (
+                  <div className="pt-2 border-t border-slate-800">
+                    <p className="text-[10px] font-bold uppercase text-slate-400 mb-1">
+                      Route Partner Players → 3rd Team
+                    </p>
+                    <div className="flex flex-wrap gap-1">
+                      {partnerRoster
+                        .filter((p) => !recvPlayerIds.includes(p.id))
+                        .slice(0, 8)
+                        .map((p) => {
+                          const sel = partnerToThirdPlayerIds.includes(p.id);
+                          return (
+                            <button
+                              key={p.id}
+                              onClick={() => toggleId(partnerToThirdPlayerIds, p.id, setPartnerToThirdPlayerIds)}
+                              className={`px-2 py-1 rounded border text-[10px] ${
+                                sel ? 'bg-sky-500 text-slate-950 border-sky-400 font-bold' : 'bg-[#0B0F17] border-slate-800 text-slate-300'
+                              }`}
+                            >
+                              {p.lastName} (${(p.contract?.annualSalaryM ?? 0).toFixed(1)}M)
+                            </button>
+                          );
+                        })}
+                    </div>
+                  </div>
+                )}
+                {thirdPicks.length > 0 && (
+                  <div>
+                    <p className="text-[10px] font-bold uppercase text-slate-400 mb-1">3rd Team Picks → You</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {thirdPicks.slice(0, 6).map((pk) => {
+                        const sel = thirdToUserPickIds.includes(pk.id);
+                        return (
+                          <button
+                            key={pk.id}
+                            onClick={() => toggleId(thirdToUserPickIds, pk.id, setThirdToUserPickIds)}
+                            className={`px-2 py-1 rounded border text-[11px] font-mono ${
+                              sel ? 'bg-emerald-500 text-slate-950 border-emerald-400 font-bold' : 'bg-[#0B0F17] border-slate-800 text-slate-300'
+                            }`}
+                          >
+                            {pk.year} R{pk.round}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -374,8 +692,11 @@ export const FranchiseTransactionsTab: React.FC<FranchiseTransactionsTabProps> =
       )}
 
       {/* 3. SALARY CAP & CONTRACTS */}
-      {subTab === 'cap' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      {subTab === 'cap' &&
+        (state.activeLeague === 'NBA' ? (
+          <SalaryCapAndContractsView state={state} onUpdateState={onUpdateState} />
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div className="lg:col-span-7 bg-[#11151E] border border-slate-800/90 rounded-xl p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold uppercase tracking-wider text-slate-200">Cap Sheet & Apron Compliance</h2>
@@ -512,6 +833,11 @@ export const FranchiseTransactionsTab: React.FC<FranchiseTransactionsTabProps> =
             )}
           </div>
         </div>
+        ))}
+
+      {/* 3B. DRAFT PICKS & SWAPS MANAGER */}
+      {subTab === 'picks' && state.activeLeague === 'NBA' && (
+        <DraftPickManagerView state={state} />
       )}
 
       {/* 4. TRANSACTION LOG */}

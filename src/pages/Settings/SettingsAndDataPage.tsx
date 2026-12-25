@@ -193,14 +193,27 @@ export const SettingsAndDataPage: React.FC<SettingsAndDataPageProps> = ({
       )}
 
       {/* TAB 2: SETTINGS */}
-      {subTab === 'settings' && (
+      {subTab === 'settings' && (() => {
+        const isStandardLocked = Boolean(
+          state && (state.careerMode ?? state.myPlayer.careerMode ?? 'STANDARD') !== 'CHEAT_SANDBOX',
+        );
+        return (
         <div className="bg-[#11151E] border border-white/10 rounded-lg p-6 space-y-5 max-w-3xl">
           <div>
             <h2 className="font-display text-2xl font-bold text-white">Simulation & Sandbox Settings</h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              Choose a quick career difficulty preset or customize individual simulation rules. Infinite Attribute Points remain active in all modes.
+              Choose a quick career difficulty preset or customize individual simulation rules. Standard Mode careers earn progression organically; Cheat / Sandbox careers unlock unrestricted editors.
             </p>
           </div>
+
+          {isStandardLocked && (
+            <div
+              data-testid="settings-standard-lock-banner"
+              className="p-3.5 rounded-md bg-emerald-950/35 border border-emerald-500/35 text-xs text-emerald-200 leading-relaxed"
+            >
+              <span className="font-semibold text-emerald-300">Standard Mode Locked:</span> This save was created in Standard Mode. Cheat / Sandbox presets, Overdrive (&gt;99), manual role overrides, and direct school overrides are permanently locked for this career. Create a new save in Cheat / Sandbox Mode to use sandbox toggles.
+            </div>
+          )}
 
           {/* Career Difficulty Presets */}
           <div className="grid sm:grid-cols-3 gap-2.5">
@@ -223,7 +236,7 @@ export const SettingsAndDataPage: React.FC<SettingsAndDataPageProps> = ({
                   desc: 'Default realistic progression with balanced fatigue, coach trust & trade pace.',
                   patch: {
                     careerPreset: 'Balanced Career' as const,
-                    sandboxDirectSchoolPick: true,
+                    sandboxDirectSchoolPick: !isStandardLocked,
                     sandboxManualRole: false,
                     fatigueImpact: 'Normal' as const,
                     coachStrictness: 'Balanced' as const,
@@ -244,21 +257,32 @@ export const SettingsAndDataPage: React.FC<SettingsAndDataPageProps> = ({
                   },
                 },
               ] as const
-            ).map((preset) => (
+            ).map((preset) => {
+              const presetDisabled = isStandardLocked && preset.id === 'Sandbox';
+              return (
               <button
                 key={preset.id}
                 type="button"
-                onClick={() => onUpdateSettings({ ...settings, ...preset.patch })}
+                disabled={presetDisabled}
+                onClick={() => {
+                  if (presetDisabled) return;
+                  onUpdateSettings({ ...settings, ...preset.patch });
+                }}
                 className={`text-left p-3.5 rounded-lg border transition-colors ${
-                  settings.careerPreset === preset.id
+                  presetDisabled
+                    ? 'bg-[#0D1017]/60 border-white/5 text-slate-500 opacity-50 cursor-not-allowed'
+                    : settings.careerPreset === preset.id
                     ? 'bg-amber-500/15 border-amber-500 text-white'
                     : 'bg-[#0D1017] border-white/10 text-slate-300 hover:border-white/25'
                 }`}
               >
-                <div className="text-xs font-bold text-amber-400 uppercase tracking-wider">{preset.id}</div>
+                <div className="text-xs font-bold text-amber-400 uppercase tracking-wider">
+                  {preset.id} {presetDisabled ? '(Locked)' : ''}
+                </div>
                 <p className="text-[11px] text-slate-400 mt-1 leading-snug">{preset.desc}</p>
               </button>
-            ))}
+              );
+            })}
           </div>
 
           <div className="space-y-3 text-sm">
@@ -296,14 +320,20 @@ export const SettingsAndDataPage: React.FC<SettingsAndDataPageProps> = ({
               </select>
             </div>
 
-            <label className="flex items-center justify-between p-3.5 rounded-md bg-[#0D1017] border border-white/10 cursor-pointer">
+            <label
+              className={`flex items-center justify-between p-3.5 rounded-md bg-[#0D1017] border border-white/10 ${
+                isStandardLocked ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
+              }`}
+            >
               <div>
-                <div className="font-semibold text-white">Sandbox: Direct 362-School College Picker</div>
+                <div className="font-semibold text-white">Sandbox: Direct 365-School College Picker</div>
                 <div className="text-xs text-slate-400">Allow committing directly to any Division I school regardless of offers.</div>
               </div>
               <input
                 type="checkbox"
-                checked={settings.sandboxDirectSchoolPick}
+                data-testid="setting-sandbox-school-pick"
+                disabled={isStandardLocked}
+                checked={!isStandardLocked && settings.sandboxDirectSchoolPick}
                 onChange={(e) =>
                   onUpdateSettings({ ...settings, sandboxDirectSchoolPick: e.target.checked })
                 }
@@ -311,27 +341,39 @@ export const SettingsAndDataPage: React.FC<SettingsAndDataPageProps> = ({
               />
             </label>
 
-            <label className="flex items-center justify-between p-3.5 rounded-md bg-[#0D1017] border border-white/10 cursor-pointer">
+            <label
+              className={`flex items-center justify-between p-3.5 rounded-md bg-[#0D1017] border border-white/10 ${
+                isStandardLocked ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
+              }`}
+            >
               <div>
                 <div className="font-semibold text-white">Sandbox: Manual Rotation Role Override</div>
                 <div className="text-xs text-slate-400">Allow forcing Starter / Star / Sixth Man / Bench role in MyPlayer Hub.</div>
               </div>
               <input
                 type="checkbox"
-                checked={settings.sandboxManualRole}
+                data-testid="setting-sandbox-manual-role"
+                disabled={isStandardLocked}
+                checked={!isStandardLocked && settings.sandboxManualRole}
                 onChange={(e) => onUpdateSettings({ ...settings, sandboxManualRole: e.target.checked })}
                 className="accent-amber-500 w-4 h-4"
               />
             </label>
 
-            <label className="flex items-center justify-between p-3.5 rounded-md bg-[#0D1017] border border-white/10 cursor-pointer">
+            <label
+              className={`flex items-center justify-between p-3.5 rounded-md bg-[#0D1017] border border-white/10 ${
+                isStandardLocked ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
+              }`}
+            >
               <div>
                 <div className="font-semibold text-white">Overdrive Attribute Cap (&gt;99 up to 120)</div>
                 <div className="text-xs text-slate-400">Unlock attribute sliders past 99 up to 120 in Infinite Upgrades.</div>
               </div>
               <input
                 type="checkbox"
-                checked={settings.overdriveAttributes}
+                data-testid="setting-overdrive-attributes"
+                disabled={isStandardLocked}
+                checked={!isStandardLocked && settings.overdriveAttributes}
                 onChange={(e) =>
                   onUpdateSettings({ ...settings, overdriveAttributes: e.target.checked })
                 }
@@ -439,7 +481,8 @@ export const SettingsAndDataPage: React.FC<SettingsAndDataPageProps> = ({
             </label>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* TAB 3: SAVES & JSON */}
       {subTab === 'saves' && state && (

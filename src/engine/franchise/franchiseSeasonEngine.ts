@@ -49,6 +49,12 @@ import {
   finalizeCollegeOffseasonClass,
 } from './franchiseCollegeIntlEngine';
 import {
+  processLeagueWaiverWire,
+  refreshLeagueStrategiesAndJobSecurity,
+  runAutonomousAITradeOperations,
+  syncLeagueOperationsForNewSeason,
+} from '../leagueOps';
+import {
   advanceFacilityUpgrades,
   recordHomeGameBusinessImpact,
   refreshOwnerObjectives,
@@ -280,32 +286,49 @@ function tickDailyRecoveryAndAI(state: FranchiseState, days: number): void {
   advanceFacilityUpgrades(state, days);
   refreshOwnerObjectives(state);
 
-  // Periodic autonomous AI-to-AI NBA trade (keeps the league alive!)
+  // Part 12: Process League Waiver Wire (48-hr reverse-standings priority) & Trade Deadline status
+  if (state.activeLeague === 'NBA') {
+    processLeagueWaiverWire(state, false);
+    if (state.leagueOps) {
+      state.leagueOps.tradeDeadlinePassed =
+        state.stage === 'REGULAR_SEASON' && state.currentDay > state.leagueOps.financialConfig.tradeDeadlineDay;
+    }
+    if (state.stage === 'REGULAR_SEASON' && state.currentDay > 15 && state.currentDay % 30 === 0) {
+      refreshLeagueStrategiesAndJobSecurity(state, true);
+    }
+  }
+
+  // Periodic autonomous AI-to-AI NBA trades (strategy-aligned buyers vs sellers, confidence-scored, pre-deadline)
   if (
     state.activeLeague === 'NBA' &&
     state.stage === 'REGULAR_SEASON' &&
-    state.currentDay > 15 &&
-    state.currentDay < 120 &&
-    state.currentDay % 19 === 0
+    state.currentDay > 20 &&
+    state.currentDay <= (state.leagueOps?.financialConfig.tradeDeadlineDay ?? 112) &&
+    (state.currentDay % 19 === 0 || (state.currentDay >= 100 && state.currentDay % 5 === 0))
   ) {
     const freqChance =
-      state.settings.aiTradeFrequency === 'High' ? 0.65 : state.settings.aiTradeFrequency === 'Low' ? 0.15 : 0.38;
+      state.settings.aiTradeFrequency === 'High' ? 0.72 : state.settings.aiTradeFrequency === 'Low' ? 0.18 : 0.44;
     const rng = createSeededRng(state.seed + state.seasonYear * 503 + state.currentDay * 17);
     if (rng() < freqChance) {
-      const aiTeams = Object.values(state.nbaTeams).filter((t) => !state.controlledTeamIds.includes(t.id));
-      if (aiTeams.length >= 2) {
-        const tA = aiTeams[Math.floor(rng() * aiTeams.length)];
-        const tB = aiTeams[Math.floor(rng() * aiTeams.length)];
-        if (tA && tB && tA.id !== tB.id) {
-          const rA = getTeamRosterPlayers(state, tA.id).filter((p) => p.overall >= 72 && p.overall <= 82);
-          const rB = getTeamRosterPlayers(state, tB.id).filter((p) => p.overall >= 72 && p.overall <= 82);
-          const pA = rA[Math.floor(rng() * rA.length)];
-          const pB = rB.find((b) => Math.abs((b.contract?.annualSalaryM ?? 5) - (pA?.contract?.annualSalaryM ?? 5)) <= 3.5);
-          if (pA && pB) {
-            const check = validateTradeLegality(state, tA.id, tB.id, [pA.id], [pB.id], [], []);
-            if (check.legal) {
-              const swapped = executeApprovedTrade(state, tA.id, tB.id, [pA.id], [pB.id], [], []);
-              Object.assign(state, swapped);
+      const maxDeals = state.currentDay >= 100 ? 2 : 1;
+      const aiRes = runAutonomousAITradeOperations(state, maxDeals);
+      // Fallback light swap if no seller/buyer pair matched yet and high trade frequency is selected
+      if (aiRes.executedDeals === 0 && state.settings.aiTradeFrequency === 'High') {
+        const aiTeams = Object.values(state.nbaTeams).filter((t) => !state.controlledTeamIds.includes(t.id));
+        if (aiTeams.length >= 2) {
+          const tA = aiTeams[Math.floor(rng() * aiTeams.length)];
+          const tB = aiTeams[Math.floor(rng() * aiTeams.length)];
+          if (tA && tB && tA.id !== tB.id) {
+            const rA = getTeamRosterPlayers(state, tA.id).filter((p) => p.overall >= 72 && p.overall <= 80);
+            const rB = getTeamRosterPlayers(state, tB.id).filter((p) => p.overall >= 72 && p.overall <= 80);
+            const pA = rA[Math.floor(rng() * rA.length)];
+            const pB = rB.find((b) => Math.abs((b.contract?.annualSalaryM ?? 5) - (pA?.contract?.annualSalaryM ?? 5)) <= 3.0);
+            if (pA && pB) {
+              const check = validateTradeLegality(state, tA.id, tB.id, [pA.id], [pB.id], [], []);
+              if (check.legal) {
+                const swapped = executeApprovedTrade(state, tA.id, tB.id, [pA.id], [pB.id], [], []);
+                Object.assign(state, swapped);
+              }
             }
           }
         }
@@ -365,6 +388,10 @@ export function simFranchiseDays(state: FranchiseState, daysToAdvance: number): 
   const remaining = next.schedule.some((g) => !g.played);
   if (!remaining) {
     initializePostseasonInternal(next);
+  }
+
+  if (next.activeLeague === 'NBA') {
+    syncLeagueOperationsForNewSeason(next);
   }
 
   return next;

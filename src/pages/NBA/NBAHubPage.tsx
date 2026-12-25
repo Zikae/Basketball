@@ -702,6 +702,14 @@ export const NBAHubPage: React.FC<NBAHubPageProps> = ({
                         <div className="text-[11px] text-slate-400 mt-2">
                           Role: {o.projectedRole} · {o.option}
                         </div>
+                        {(o.capMechanism || o.teamStrategy || o.offerTag) && (
+                          <div className="text-[10px] font-mono text-amber-300/90 mt-1.5 flex flex-wrap gap-x-2 gap-y-0.5">
+                            {o.offerTag && <span>{o.offerTag}</span>}
+                            {o.teamStrategy && <span>· {o.teamStrategy}</span>}
+                            {o.capMechanism && <span>· {o.capMechanism}</span>}
+                            {o.structure && <span>· {o.structure}</span>}
+                          </div>
+                        )}
                       </div>
                       <button
                         type="button"

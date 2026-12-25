@@ -1,12 +1,14 @@
 import React, { useRef, useState } from 'react';
-import { ArrowRight, Building2, Compass, Database, FolderOpen, Globe2, Plus, Trash2, Upload } from 'lucide-react';
+import { ArrowRight, Building2, Compass, Database, FolderOpen, GitBranch, Globe2, Layers, Plus, Trash2, Upload } from 'lucide-react';
 import arenaHero from '../../assets/images/arena_hardwood_hero_1797979480098.jpg';
 import { SaveSlotMeta } from '../../types/basketball';
 import { FranchiseSaveSlotMeta } from '../../types/franchise';
+import { UnifiedWorldSummaryMeta } from '../../services/saves/worldSaveManager';
 
 interface MainMenuPageProps {
   slots: SaveSlotMeta[];
   franchiseSlots: FranchiseSaveSlotMeta[];
+  unifiedWorlds?: UnifiedWorldSummaryMeta[];
   onStartNewCareer: (slotId: number) => void;
   onLoadSlot: (slotId: number) => void;
   onDeleteSlot: (slotId: number) => void;
@@ -15,6 +17,9 @@ interface MainMenuPageProps {
   onLoadFranchiseSlot: (slotId: number) => void;
   onDeleteFranchiseSlot: (slotId: number) => void;
   onImportFranchiseSave: (jsonText: string, slotId: number) => string | null;
+  onOpenUnifiedUniverseSetup?: () => void;
+  onLoadUnifiedWorld?: (universeId: string) => void;
+  onDeleteUnifiedWorld?: (universeId: string) => void;
   onOpenLivingUniverse: () => void;
   onOpenPathways?: () => void;
   onOpenDataSources: () => void;
@@ -24,6 +29,7 @@ interface MainMenuPageProps {
 export const MainMenuPage: React.FC<MainMenuPageProps> = ({
   slots,
   franchiseSlots,
+  unifiedWorlds = [],
   onStartNewCareer,
   onLoadSlot,
   onDeleteSlot,
@@ -32,6 +38,9 @@ export const MainMenuPage: React.FC<MainMenuPageProps> = ({
   onLoadFranchiseSlot,
   onDeleteFranchiseSlot,
   onImportFranchiseSave,
+  onOpenUnifiedUniverseSetup,
+  onLoadUnifiedWorld,
+  onDeleteUnifiedWorld,
   onOpenLivingUniverse,
   onOpenPathways,
   onOpenDataSources,
@@ -82,23 +91,23 @@ export const MainMenuPage: React.FC<MainMenuPageProps> = ({
   return (
     <div className="min-h-screen bg-[#090B10] text-slate-100 flex flex-col">
       {/* Top Bar Contract (3 zones) */}
-      <header className="flex items-center justify-between gap-6 px-8 py-4 border-b border-white/10 bg-[#0D1017]">
+      <header className="flex items-center justify-between gap-4 px-6 py-4 border-b border-white/10 bg-[#0D1017]">
         <div className="font-display text-2xl font-extrabold tracking-wide text-white whitespace-nowrap shrink-0">
           COURT LEGACY
         </div>
-        <nav className="hidden lg:flex items-center gap-5 text-sm text-slate-400">
-          <span className="whitespace-nowrap shrink-0">U.S. High School (50 States + D.C.)</span>
+        <nav className="hidden xl:flex items-center gap-3 text-xs text-slate-400 min-w-0">
+          <span className="whitespace-nowrap shrink-0">U.S. High School</span>
           <span aria-hidden="true">·</span>
           <span className="whitespace-nowrap shrink-0">365 NCAA D1</span>
           <span aria-hidden="true">·</span>
           <span className="whitespace-nowrap shrink-0">61 Intl Clubs</span>
           <span aria-hidden="true">·</span>
-          <span className="whitespace-nowrap shrink-0">30 NBA Franchises</span>
+          <span className="whitespace-nowrap shrink-0">30 NBA</span>
           <span aria-hidden="true">·</span>
           <button
             type="button"
             onClick={onOpenDataSources}
-            className="text-slate-300 hover:text-amber-400 transition-colors whitespace-nowrap shrink-0"
+            className="text-slate-300 hover:text-amber-400 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             Data Sources
           </button>
@@ -121,7 +130,7 @@ export const MainMenuPage: React.FC<MainMenuPageProps> = ({
             type="button"
             data-testid="header-universe-btn"
             onClick={onOpenLivingUniverse}
-            className="px-3 py-2 text-xs sm:text-sm font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="px-3 py-2 text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             Living Universe
           </button>
@@ -129,14 +138,14 @@ export const MainMenuPage: React.FC<MainMenuPageProps> = ({
             type="button"
             data-testid="header-franchise-btn"
             onClick={() => onStartNewFranchise(firstEmptyFranchiseSlot)}
-            className="px-3 py-2 text-xs sm:text-sm font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="px-3 py-2 text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             Franchise / GM
           </button>
           <button
             type="button"
             onClick={() => onStartNewCareer(firstEmptySlot)}
-            className="px-3 py-2 text-xs sm:text-sm font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="px-3 py-2 text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             New MyPLAYER
           </button>
@@ -164,11 +173,23 @@ export const MainMenuPage: React.FC<MainMenuPageProps> = ({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
+            {onOpenUnifiedUniverseSetup && (
+              <button
+                type="button"
+                data-testid="open-unified-universe-btn"
+                onClick={onOpenUnifiedUniverseSetup}
+                className="flex items-center gap-2 px-5 py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm rounded transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <Layers className="w-4 h-4" />
+                Launch Unified Universe
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            )}
             {latestSaved && (
               <button
                 type="button"
                 onClick={() => onLoadSlot(latestSaved.slotId)}
-                className="flex items-center gap-2 px-5 py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm rounded transition-colors whitespace-nowrap"
+                className="flex items-center gap-2 px-5 py-3 bg-[#171C28] hover:bg-[#1E2536] text-amber-300 border border-amber-500/40 font-semibold text-sm rounded transition-colors whitespace-nowrap cursor-pointer"
               >
                 <FolderOpen className="w-4 h-4" />
                 Continue {latestSaved.playerName}
@@ -178,11 +199,7 @@ export const MainMenuPage: React.FC<MainMenuPageProps> = ({
             <button
               type="button"
               onClick={() => onStartNewCareer(firstEmptySlot)}
-              className={`flex items-center gap-2 px-5 py-3 font-semibold text-sm rounded transition-colors whitespace-nowrap ${
-                latestSaved
-                  ? 'bg-[#171C28] hover:bg-[#1E2536] text-white border border-white/15'
-                  : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
-              }`}
+              className="flex items-center gap-2 px-5 py-3 bg-[#171C28] hover:bg-[#1E2536] text-white border border-white/15 font-semibold text-sm rounded transition-colors whitespace-nowrap cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               Create New MyPLAYER
@@ -220,7 +237,7 @@ export const MainMenuPage: React.FC<MainMenuPageProps> = ({
               <button
                 type="button"
                 onClick={() => onLoadFranchiseSlot(latestFranchise.slotId)}
-                className="flex items-center gap-2 px-4 py-3 bg-[#171C28] hover:bg-[#1E2536] text-emerald-300 border border-emerald-500/35 font-semibold text-sm rounded transition-colors whitespace-nowrap"
+                className="flex items-center gap-2 px-4 py-3 bg-[#171C28] hover:bg-[#1E2536] text-emerald-300 border border-emerald-500/35 font-semibold text-sm rounded transition-colors whitespace-nowrap cursor-pointer"
               >
                 <FolderOpen className="w-4 h-4" />
                 Resume {latestFranchise.teamName}
@@ -232,6 +249,112 @@ export const MainMenuPage: React.FC<MainMenuPageProps> = ({
 
       {/* Save Slots & Import */}
       <main className="max-w-6xl mx-auto w-full px-8 py-10 flex-1 space-y-12">
+        {/* SECTION 0: UNIFIED CONNECTED BASKETBALL UNIVERSES (PART 11) */}
+        {onOpenUnifiedUniverseSetup && (
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 className="font-display text-2xl font-bold text-white flex items-center gap-2.5">
+                  <Layers className="w-5 h-5 text-amber-400" />
+                  Unified Connected Basketball Universes
+                </h2>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  One canonical world state linking MyPLAYER, Franchise / GM, Coaching, Pathways, and FIBA National Teams with a shared global calendar, unified rosters, and isolated timeline branches.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenUnifiedUniverseSetup}
+                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded transition-colors cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Create Connected Universe
+              </button>
+            </div>
+
+            {unifiedWorlds.length === 0 ? (
+              <div className="bg-[#11151E] border border-amber-500/20 rounded-md p-5 flex flex-wrap items-center justify-between gap-4">
+                <div className="space-y-1 max-w-2xl">
+                  <div className="text-sm font-semibold text-white">
+                    Start a Connected World or Attach Existing Saves Non-Destructively
+                  </div>
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    Trades, signings, injuries, draft picks, and coaching hires propagate across every attached mode on a single canonical timeline—while keeping your standalone saves untouched.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onOpenUnifiedUniverseSetup}
+                  className="inline-flex items-center gap-2 px-4 py-2 bg-[#171C28] hover:bg-amber-500 hover:text-slate-950 border border-amber-500/35 text-amber-300 font-semibold text-xs rounded transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  Open Universe Wizard
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {unifiedWorlds.map((w) => {
+                  const modes = [
+                    w.hasCareer ? 'MyPLAYER' : null,
+                    w.hasFranchise ? 'Franchise' : null,
+                    w.hasPathway ? 'Pathways' : null,
+                    w.hasLivingUniverse ? 'FIBA / World' : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ');
+                  return (
+                    <div
+                      key={w.universeId}
+                      data-testid={`saved-unified-world-${w.universeId}`}
+                      className="bg-[#11151E] border border-amber-500/25 rounded-md p-5 flex flex-col justify-between gap-4"
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2 text-xs text-slate-400">
+                          <span className="inline-flex items-center gap-1 font-mono text-sky-400">
+                            <GitBranch className="w-3.5 h-3.5" />
+                            {w.activeBranchId} ({w.branchCount})
+                          </span>
+                          <span className="font-mono tabular-nums text-amber-400">{w.currentDate}</span>
+                        </div>
+                        <div className="font-display text-lg font-bold text-white leading-tight truncate">
+                          {w.name}
+                        </div>
+                        <div className="text-xs text-slate-300 truncate">
+                          {modes || 'Canonical World'}
+                        </div>
+                        <div className="text-[11px] text-slate-400 font-mono tabular-nums">
+                          {w.entityCount} Entities · {w.eventCount} Events · {w.seasonLabel}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {onLoadUnifiedWorld && (
+                          <button
+                            type="button"
+                            onClick={() => onLoadUnifiedWorld(w.universeId)}
+                            className="flex-1 py-2 px-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded transition-colors cursor-pointer"
+                          >
+                            Enter Connected World
+                          </button>
+                        )}
+                        {onDeleteUnifiedWorld && (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteUnifiedWorld(w.universeId)}
+                            aria-label={`Delete Unified World ${w.name}`}
+                            className="p-2 bg-[#171C28] hover:bg-rose-950/60 hover:text-rose-300 border border-white/10 rounded text-slate-400 transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
         {/* SECTION 1: FRANCHISE & BASKETBALL OPERATIONS SLOTS */}
         <section className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -431,8 +554,19 @@ export const MainMenuPage: React.FC<MainMenuPageProps> = ({
 
                   {slot.exists ? (
                     <div className="mt-3 space-y-1">
-                      <div className="font-display text-xl font-bold text-white leading-tight">
-                        {slot.playerName}
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="font-display text-xl font-bold text-white leading-tight truncate">
+                          {slot.playerName}
+                        </div>
+                        <span
+                          className={`text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0 ${
+                            slot.careerMode === 'CHEAT_SANDBOX'
+                              ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                              : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                          }`}
+                        >
+                          {slot.careerMode === 'CHEAT_SANDBOX' ? 'Sandbox' : 'Standard'}
+                        </span>
                       </div>
                       <div className="text-xs text-slate-300">
                         {slot.position} · {slot.teamName}

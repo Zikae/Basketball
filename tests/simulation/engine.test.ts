@@ -175,6 +175,7 @@ test('Full end-to-end career lifecycle: Creation -> Infinite Upgrades -> College
     archetypeId: 'three_level_scorer',
     attributes: attrs,
     overdriveEnabled: false,
+    careerMode: 'CHEAT_SANDBOX',
   });
 
   // Infinite attribute upgrades never fail and update OVR immediately

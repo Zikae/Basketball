@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import {
   Award,
   BarChart3,
@@ -27,6 +27,7 @@ import { BasketballEncyclopediaModal } from './components/common/BasketballEncyc
 import { BoxScoreModal } from './components/common/BoxScoreModal';
 import { GlobalSearchModal } from './components/common/GlobalSearchModal';
 import { TeamLogo } from './components/common/TeamLogo';
+import { DraftClassStudio } from './components/draft/DraftClassStudio';
 import { PlayerProfileModal } from './components/players/PlayerProfileModal';
 import { TeamProfileModal } from './components/teams/TeamProfileModal';
 import {
@@ -38,7 +39,10 @@ import {
   setTrainingFocusAction,
   signBrandDeal,
 } from './engine/career/careerLifeEngine';
+import { RoleConflictResolutionChoice } from './engine/player/personalityEngine';
+import { TendencyKey } from './engine/player/tendenciesEngine';
 import {
+  acceptUndraftedOfferAction,
   addCustomFictionalPlayer,
   advanceHSPlayoffsAction,
   advanceIntlPlayoffsAction,
@@ -60,15 +64,20 @@ import {
   enterTransferPortalAction,
   finishDraftAndBeginNBASeason,
   graduateHSToCollegeRecruitingAction,
+  isCheatSandboxCareer,
   prepareNextUserGame,
   recomputeMyPlayerDerived,
   requestTradeAction,
+  resolveMyPlayerRoleConflictAction,
   retireMyPlayerAction,
   returnToCollegeAction,
   returnToHighSchoolAction,
   runConferenceTournamentsAction,
+  runMyPlayerOffseasonCampAction,
+  runMyPlayerTrainingDrillAction,
   setAllMyPlayerAttributes,
   setTeamLineupOverride,
+  setWeeklyTrainingPlanAction,
   signFreeAgentOfferAction,
   signWithInternationalClubAction,
   simDraftPicksAction,
@@ -77,8 +86,11 @@ import {
   simulateUntilNextUserGame,
   startNextSeason,
   toggleOverdriveMode,
+  updateCheatTendencyAction,
   updateDraftPrepAction,
+  updateTendencyGoalsAction,
   upgradeMyPlayerAttribute,
+  withdrawFromDraftAction,
 } from './engine/season-management/careerManager';
 import { AnalyticsAndSandboxPage } from './pages/Analytics/AnalyticsAndSandboxPage';
 import { AwardsHistoryPage } from './pages/Awards/AwardsHistoryPage';
@@ -130,15 +142,49 @@ import {
   RealismPresetId,
   SaveSlotMeta,
   ScheduledGame,
+  TrainingCategory,
+  TrainingIntensityPlan,
 } from './types/basketball';
 import { FranchiseSaveSlotMeta, FranchiseState } from './types/franchise';
+import { CourtLegacyWorldState } from './types/world';
+import { ConnectedWorldBar } from './components/world/ConnectedWorldBar';
+import { WorldInboxDrawer } from './components/world/WorldInboxDrawer';
+import {
+  UnifiedUniverseLaunchConfig,
+  UnifiedUniverseSetupModal,
+} from './pages/World/UnifiedUniverseSetupModal';
+import { WorldKernel } from './engine/world/worldKernel';
+import {
+  deleteUnifiedWorld,
+  listUnifiedWorlds,
+  loadUnifiedWorld,
+  loadWorldBranchSnapshot,
+  saveUnifiedWorld,
+  UnifiedWorldSummaryMeta,
+} from './services/saves/worldSaveManager';
 
-type AppView = 'menu' | 'creation' | 'career' | 'datasources_standalone' | 'franchise_setup' | 'franchise' | 'universe' | 'simlab';
+const WorldIntegrityStudioPage = lazy(() =>
+  import('./pages/World/WorldIntegrityStudioPage').then((m) => ({
+    default: m.WorldIntegrityStudioPage,
+  })),
+);
+
+type AppView =
+  | 'menu'
+  | 'creation'
+  | 'career'
+  | 'datasources_standalone'
+  | 'franchise_setup'
+  | 'franchise'
+  | 'universe'
+  | 'simlab'
+  | 'world_integrity';
 type CareerTab =
   | 'dashboard'
   | 'gameday'
   | 'careerlife'
   | 'myplayer'
+  | 'draftclasses'
   | 'analytics'
   | 'recruiting'
   | 'draft'
@@ -186,6 +232,13 @@ export function App() {
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
   const [encyclopediaOpen, setEncyclopediaOpen] = useState(false);
 
+  // Unified Basketball World (Part 11)
+  const [activeWorld, setActiveWorld] = useState<CourtLegacyWorldState | null>(null);
+  const [savedWorlds, setSavedWorlds] = useState<UnifiedWorldSummaryMeta[]>([]);
+  const [universeSetupOpen, setUniverseSetupOpen] = useState(false);
+  const [worldInboxOpen, setWorldInboxOpen] = useState(false);
+  const [worldSaveStatus, setWorldSaveStatus] = useState<'Saved' | 'Saving' | 'Needs Attention'>('Saved');
+
   // Cmd/Ctrl + K opens Global Search & Compare inside career view
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -201,21 +254,79 @@ export function App() {
   }, [view, career]);
 
   const refreshSlots = useCallback(async () => {
-    const [loadedCareers, loadedFranchises] = await Promise.all([
+    const [loadedCareers, loadedFranchises, loadedWorlds] = await Promise.all([
       listSaveSlots(4),
       listFranchiseSaveSlots(4),
+      listUnifiedWorlds(),
     ]);
     setSlots(loadedCareers);
     setFranchiseSlots(loadedFranchises);
+    setSavedWorlds(loadedWorlds);
+  }, []);
+
+  const persistWorld = useCallback(async (nextWorld: CourtLegacyWorldState) => {
+    setActiveWorld(nextWorld);
+    setWorldSaveStatus('Saving');
+    const res = await saveUnifiedWorld(nextWorld);
+    setWorldSaveStatus(res.ok ? 'Saved' : 'Needs Attention');
+    const updatedList = await listUnifiedWorlds();
+    setSavedWorlds(updatedList);
+  }, []);
+
+  const buildConnectedDemoWorld = useCallback((name = '2025–26 Connected Basketball World') => {
+    const demoCareer = createDemoAutostartCareer();
+    const demoFranchise = createFranchiseSave({
+      slotId: 1,
+      saveName: 'Boston Celtics Franchise',
+      managerName: 'Alex Vance',
+      mode: 'NBA_FRANCHISE',
+      role: 'FULL_CONTROL',
+      scenario: 'START_TODAY',
+      activeLeague: 'NBA',
+      teamId: 'nba_bos',
+      difficulty: 'Standard',
+      philosophy: 'Win Now',
+      strictSalaryCap: true,
+      strictRosterRules: true,
+      injuriesEnabled: true,
+      scoutingFogOfWar: true,
+    });
+    const world = WorldKernel.createUniverse({
+      name,
+      profileType: 'CONNECTED_UNIVERSE',
+      startDate: demoCareer.currentDate,
+      seasonLabel: demoCareer.seasonLabel,
+    });
+    WorldKernel.attachCareer(world, demoCareer);
+    WorldKernel.attachFranchise(world, demoFranchise);
+    WorldKernel.syncCareerAndFranchise(world);
+    WorldKernel.appendEvent(world, {
+      eventType: 'PLAYER_CREATED',
+      effectiveDate: world.worldClock.currentDate,
+      sourceSystem: 'WORLD_KERNEL',
+      actorIds: [demoCareer.myPlayer.playerId, demoFranchise.controlledTeamId],
+      competitionId: 'comp_nba_2025_26',
+      idempotencyKey: `world_init_${world.metadata.universeId}`,
+      headline: `${name} initialized`,
+      body: `Connected MyPLAYER (${demoCareer.players[demoCareer.myPlayer.playerId]?.firstName ?? 'Player'}) and NBA Franchise (${demoFranchise.saveName}) on a shared canonical timeline.`,
+      inboxCategory: 'MILESTONE',
+    });
+    return world;
   }, []);
 
   useEffect(() => {
     void refreshSlots();
 
-    // Support ?autostart=1 or ?franchise=1 for instant demo/automated verification
+    // Support ?autostart=1, ?franchise=1, or ?world_integrity=1 for instant demo/automated verification
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
-      if (params.get('autostart') === '1') {
+      if (params.get('world_integrity') === '1') {
+        const demoWorld = buildConnectedDemoWorld('Connected Basketball Integrity Demo');
+        setActiveWorld(demoWorld);
+        if (demoWorld.attachedCareer) setCareer(demoWorld.attachedCareer);
+        if (demoWorld.attachedFranchise) setFranchise(demoWorld.attachedFranchise);
+        setView('world_integrity');
+      } else if (params.get('autostart') === '1') {
         const demo = createDemoAutostartCareer();
         setCareer(demo);
         setActiveSlotId(demo.slotId);
@@ -255,17 +366,28 @@ export function App() {
         setView('simlab');
       }
     }
-  }, [refreshSlots]);
+  }, [refreshSlots, buildConnectedDemoWorld]);
 
-  const commitCareerUpdate = useCallback((next: CareerState, targetTab?: CareerTab) => {
-    setCareer(next);
-    if (targetTab) setTab(targetTab);
-    if (next.settings.autoSave) {
-      void saveCareerToSlot(next);
-    }
-  }, []);
+  const commitCareerUpdate = useCallback(
+    (next: CareerState, targetTab?: CareerTab) => {
+      setCareer(next);
+      if (targetTab) setTab(targetTab);
+      if (activeWorld) {
+        const nextWorld = structuredClone(activeWorld);
+        nextWorld.attachedCareer = next;
+        nextWorld.worldClock.currentDate = next.currentDate || nextWorld.worldClock.currentDate;
+        WorldKernel.syncCareerAndFranchise(nextWorld);
+        if (nextWorld.attachedFranchise) setFranchise(nextWorld.attachedFranchise);
+        void persistWorld(nextWorld);
+      } else if (next.settings.autoSave) {
+        void saveCareerToSlot(next);
+      }
+    },
+    [activeWorld, persistWorld],
+  );
 
   const handleStartNewCareer = (slotId: number) => {
+    setActiveWorld(null);
     setActiveSlotId(slotId);
     setView('creation');
   };
@@ -274,11 +396,16 @@ export function App() {
     const rawLoaded = await loadCareerFromSlot(slotId);
     if (!rawLoaded) return;
     const loaded = ensureGlobalWorldLoaded(rawLoaded);
+    setActiveWorld(null);
     setCareer(loaded);
     setActiveSlotId(slotId);
     if (loaded.stage === 'RECRUITING' || loaded.stage === 'COMMITMENT' || loaded.stage === 'TRANSFER_PORTAL') {
       setTab('recruiting');
-    } else if (loaded.stage === 'NBA_DRAFT_PREP' || loaded.stage === 'NBA_DRAFT') {
+    } else if (
+      loaded.stage === 'NBA_DRAFT_PREP' ||
+      loaded.stage === 'NBA_DRAFT' ||
+      loaded.stage === 'UNDRAFTED_OUTCOME'
+    ) {
       setTab('draft');
     } else {
       setTab('dashboard');
@@ -312,7 +439,9 @@ export function App() {
   };
 
   const handleReturnToMenu = async () => {
-    if (career && career.settings.autoSave) {
+    if (activeWorld) {
+      await persistWorld(activeWorld);
+    } else if (career && career.settings.autoSave) {
       await saveCareerToSlot(career);
     }
     await refreshSlots();
@@ -320,20 +449,30 @@ export function App() {
   };
 
   const handleUpdateSettings = (nextSettings: GameSettings) => {
-    setSettings(nextSettings);
-    saveLocalSettings(nextSettings);
+    const lockedStandard = Boolean(career && !isCheatSandboxCareer(career));
+    const sanitized: GameSettings = lockedStandard
+      ? {
+          ...nextSettings,
+          overdriveAttributes: false,
+          sandboxDirectSchoolPick: false,
+          sandboxManualRole: false,
+          careerPreset: nextSettings.careerPreset === 'Sandbox' ? 'Balanced Career' : nextSettings.careerPreset,
+        }
+      : nextSettings;
+    setSettings(sanitized);
+    saveLocalSettings(sanitized);
     if (career) {
       const updated: CareerState = {
         ...career,
-        settings: nextSettings,
-        myPlayer: { ...career.myPlayer, overdriveEnabled: nextSettings.overdriveAttributes },
+        settings: sanitized,
+        myPlayer: { ...career.myPlayer, overdriveEnabled: lockedStandard ? false : sanitized.overdriveAttributes },
       };
       commitCareerUpdate(updated);
     }
   };
 
   const handleSetManualRole = (role: string | null) => {
-    if (!career) return;
+    if (!career || !isCheatSandboxCareer(career)) return;
     const next = structuredClone(career);
     next.myPlayer.manualRoleOverride = role;
     recomputeMyPlayerDerived(next);
@@ -348,12 +487,14 @@ export function App() {
   };
 
   const handleSelectRealismPreset = (preset: RealismPresetId) => {
-    const nextTimeline = preset === 'SANDBOX' ? 'ALTERNATE_UNIVERSE' : 'HISTORICAL_ACCURACY';
+    const lockedStandard = Boolean(career && !isCheatSandboxCareer(career));
+    const effectivePreset: RealismPresetId = lockedStandard && preset === 'SANDBOX' ? 'HISTORICAL_SIMULATION' : preset;
+    const nextTimeline = effectivePreset === 'SANDBOX' ? 'ALTERNATE_UNIVERSE' : 'HISTORICAL_ACCURACY';
     const nextSettings: GameSettings = {
       ...settings,
-      realismPreset: preset,
+      realismPreset: effectivePreset,
       timelineMode: nextTimeline,
-      overdriveAttributes: preset === 'SANDBOX' ? true : settings.overdriveAttributes,
+      overdriveAttributes: lockedStandard ? false : effectivePreset === 'SANDBOX' ? true : settings.overdriveAttributes,
     };
     handleUpdateSettings(nextSettings);
   };
@@ -368,14 +509,21 @@ export function App() {
   const commitFranchiseUpdate = useCallback(
     (next: FranchiseState) => {
       setFranchise(next);
-      if (settings.autoSave) {
+      if (activeWorld) {
+        const nextWorld = structuredClone(activeWorld);
+        nextWorld.attachedFranchise = next;
+        WorldKernel.syncCareerAndFranchise(nextWorld);
+        if (nextWorld.attachedCareer) setCareer(nextWorld.attachedCareer);
+        void persistWorld(nextWorld);
+      } else if (settings.autoSave) {
         void saveFranchiseToSlot(next);
       }
     },
-    [settings.autoSave],
+    [activeWorld, persistWorld, settings.autoSave],
   );
 
   const handleStartNewFranchise = (slotId: number) => {
+    setActiveWorld(null);
     setActiveFranchiseSlotId(slotId);
     setView('franchise_setup');
   };
@@ -383,6 +531,7 @@ export function App() {
   const handleLoadFranchiseSlot = async (slotId: number) => {
     const loaded = await loadFranchiseFromSlot(slotId);
     if (!loaded) return;
+    setActiveWorld(null);
     setFranchise(loaded);
     setActiveFranchiseSlotId(slotId);
     setView('franchise');
@@ -398,6 +547,7 @@ export function App() {
     if (parsed.error || !parsed.state) return parsed.error ?? 'Invalid franchise save file.';
     const imported: FranchiseState = { ...parsed.state, slotId };
     void saveFranchiseToSlot(imported).then(() => refreshSlots());
+    setActiveWorld(null);
     setFranchise(imported);
     setActiveFranchiseSlotId(slotId);
     setView('franchise');
@@ -412,53 +562,339 @@ export function App() {
   };
 
   const handleReturnFromFranchise = async () => {
-    if (franchise) {
+    if (activeWorld) {
+      await persistWorld(activeWorld);
+    } else if (franchise) {
       await saveFranchiseToSlot(franchise);
     }
     await refreshSlots();
     setView('menu');
   };
 
+  // UNIFIED BASKETBALL WORLD HANDLERS (PART 11)
+  const handleLaunchUnifiedUniverse = async (config: UnifiedUniverseLaunchConfig) => {
+    let world = WorldKernel.createUniverse({
+      name: config.universeName,
+      profileType: config.profileType,
+    });
+
+    // Attach or create MyPLAYER Career
+    if (config.attachCareerSlotId !== null) {
+      const rawCareer = await loadCareerFromSlot(config.attachCareerSlotId);
+      if (rawCareer) {
+        const hydrated = ensureGlobalWorldLoaded(rawCareer);
+        const mig = WorldKernel.migrateLegacySave(
+          world,
+          { type: 'CAREER', slotId: String(config.attachCareerSlotId), data: hydrated },
+          {
+            importAsCopy: config.importAsCopy,
+            conflictPolicy: config.conflictPolicy,
+          },
+        );
+        if (mig.success) world = mig.world;
+      }
+    } else if (config.profileType !== 'FRANCHISE_UNIVERSE') {
+      const freshCareer = createDemoAutostartCareer();
+      WorldKernel.attachCareer(world, freshCareer);
+    }
+
+    // Attach or create NBA Franchise
+    if (config.attachFranchiseSlotId !== null) {
+      const rawFranchise = await loadFranchiseFromSlot(config.attachFranchiseSlotId);
+      if (rawFranchise) {
+        const mig = WorldKernel.migrateLegacySave(
+          world,
+          { type: 'FRANCHISE', slotId: String(config.attachFranchiseSlotId), data: rawFranchise },
+          {
+            importAsCopy: config.importAsCopy,
+            conflictPolicy: config.conflictPolicy,
+          },
+        );
+        if (mig.success) world = mig.world;
+      }
+    } else if (config.profileType !== 'CAREER_FOCUSED') {
+      const freshFranchise = createFranchiseSave({
+        slotId: 1,
+        saveName: `${config.universeName} · Celtics GM`,
+        managerName: 'Alex Vance',
+        mode: 'NBA_FRANCHISE',
+        role: 'FULL_CONTROL',
+        scenario: 'START_TODAY',
+        activeLeague: 'NBA',
+        teamId: 'nba_bos',
+        difficulty: 'Standard',
+        philosophy: 'Win Now',
+        strictSalaryCap: true,
+        strictRosterRules: true,
+        injuriesEnabled: true,
+        scoutingFogOfWar: true,
+      });
+      WorldKernel.attachFranchise(world, freshFranchise);
+    }
+
+    WorldKernel.syncCareerAndFranchise(world);
+    WorldKernel.appendEvent(world, {
+      eventType: 'PLAYER_CREATED',
+      effectiveDate: world.worldClock.currentDate,
+      sourceSystem: 'WORLD_KERNEL',
+      actorIds: [
+        ...(world.attachedCareer ? [world.attachedCareer.myPlayer.playerId] : []),
+        ...(world.attachedFranchise ? [world.attachedFranchise.controlledTeamId] : []),
+      ],
+      competitionId: 'comp_nba_2025_26',
+      idempotencyKey: `world_launch_${world.metadata.universeId}`,
+      headline: `${world.metadata.name} launched`,
+      body: `Connected Basketball Universe active on branch "${world.activeBranchId}" (${Object.keys(world.entities).length} canonical entities linked).`,
+      inboxCategory: 'MILESTONE',
+    });
+
+    await persistWorld(world);
+    if (world.attachedCareer) {
+      setCareer(world.attachedCareer);
+      setActiveSlotId(world.attachedCareer.slotId);
+    }
+    if (world.attachedFranchise) {
+      setFranchise(world.attachedFranchise);
+      setActiveFranchiseSlotId(world.attachedFranchise.slotId);
+    }
+    setUniverseSetupOpen(false);
+    setTab('dashboard');
+    if (config.profileType === 'FRANCHISE_UNIVERSE' && world.attachedFranchise) {
+      setView('franchise');
+    } else if (world.attachedCareer) {
+      setView('career');
+    } else if (world.attachedFranchise) {
+      setView('franchise');
+    } else {
+      setView('world_integrity');
+    }
+  };
+
+  const handleLoadUnifiedWorld = async (universeId: string) => {
+    const loaded = await loadUnifiedWorld(universeId);
+    if (!loaded) return;
+    setActiveWorld(loaded);
+    if (loaded.attachedCareer) {
+      setCareer(loaded.attachedCareer);
+      setActiveSlotId(loaded.attachedCareer.slotId);
+    }
+    if (loaded.attachedFranchise) {
+      setFranchise(loaded.attachedFranchise);
+      setActiveFranchiseSlotId(loaded.attachedFranchise.slotId);
+    }
+    setTab('dashboard');
+    if (loaded.attachedCareer) {
+      setView('career');
+    } else if (loaded.attachedFranchise) {
+      setView('franchise');
+    } else {
+      setView('world_integrity');
+    }
+  };
+
+  const handleDeleteUnifiedWorld = async (universeId: string) => {
+    await deleteUnifiedWorld(universeId);
+    if (activeWorld?.metadata.universeId === universeId) {
+      setActiveWorld(null);
+    }
+    await refreshSlots();
+  };
+
+  const handleSwitchWorldView = (target: 'career' | 'franchise' | 'universe' | 'world_integrity') => {
+    if (target === 'career' && activeWorld?.attachedCareer) {
+      setCareer(activeWorld.attachedCareer);
+      setView('career');
+    } else if (target === 'franchise' && activeWorld?.attachedFranchise) {
+      setFranchise(activeWorld.attachedFranchise);
+      setView('franchise');
+    } else if (target === 'universe') {
+      setUniverseInitialTab('overview');
+      setView('universe');
+    } else if (target === 'world_integrity') {
+      setView('world_integrity');
+    }
+  };
+
+  const handleAdvanceWorldDay = () => {
+    if (!activeWorld) return;
+    const cloned = structuredClone(activeWorld);
+    WorldKernel.advanceDay(cloned);
+    if (cloned.attachedCareer) setCareer(cloned.attachedCareer);
+    if (cloned.attachedFranchise) setFranchise(cloned.attachedFranchise);
+    void persistWorld(cloned);
+  };
+
+  const handleUpdateWorld = (next: CourtLegacyWorldState) => {
+    if (next.attachedCareer) setCareer(next.attachedCareer);
+    if (next.attachedFranchise) setFranchise(next.attachedFranchise);
+    void persistWorld(next);
+  };
+
+  const handleForkWorldBranch = async (branchName: string, description: string) => {
+    if (!activeWorld) return;
+    // Save current branch snapshot first so switching back restores the exact pre-fork state
+    await saveUnifiedWorld(activeWorld);
+    const { forkedWorld } = WorldKernel.forkBranch(activeWorld, branchName, description);
+    if (forkedWorld.attachedCareer) setCareer(forkedWorld.attachedCareer);
+    if (forkedWorld.attachedFranchise) setFranchise(forkedWorld.attachedFranchise);
+    await persistWorld(forkedWorld);
+  };
+
+  const handleSwitchWorldBranch = async (branchId: string) => {
+    if (!activeWorld || branchId === activeWorld.activeBranchId) return;
+    await saveUnifiedWorld(activeWorld);
+    const loadedBranch = await loadWorldBranchSnapshot(activeWorld.metadata.universeId, branchId);
+    if (loadedBranch) {
+      // Ensure branch registry stays up to date across branches
+      loadedBranch.branches = { ...loadedBranch.branches, ...activeWorld.branches };
+      setActiveWorld(loadedBranch);
+      if (loadedBranch.attachedCareer) setCareer(loadedBranch.attachedCareer);
+      if (loadedBranch.attachedFranchise) setFranchise(loadedBranch.attachedFranchise);
+    } else {
+      const cloned = structuredClone(activeWorld);
+      cloned.activeBranchId = branchId;
+      await persistWorld(cloned);
+    }
+  };
+
+  const handleMarkInboxAllRead = () => {
+    if (!activeWorld) return;
+    const cloned = structuredClone(activeWorld);
+    for (const item of cloned.inbox) item.read = true;
+    void persistWorld(cloned);
+  };
+
+  const handleResolveInboxAction = (inboxId: string, actionLabel: string) => {
+    if (!activeWorld) return;
+    const cloned = structuredClone(activeWorld);
+    const item = cloned.inbox.find((i) => i.inboxId === inboxId);
+    if (item) {
+      item.read = true;
+      item.resolved = true;
+      item.resolutionNote = `Resolved: ${actionLabel} on ${cloned.worldClock.currentDate}`;
+    }
+    void persistWorld(cloned);
+  };
+
   // MAIN MENU
   if (view === 'menu') {
     return (
-      <MainMenuPage
-        slots={slots}
-        franchiseSlots={franchiseSlots}
-        onStartNewCareer={handleStartNewCareer}
-        onLoadSlot={(slotId) => void handleLoadSlot(slotId)}
-        onDeleteSlot={(slotId) => void handleDeleteSlot(slotId)}
-        onImportSave={handleImportSaveToSlot}
-        onStartNewFranchise={handleStartNewFranchise}
-        onLoadFranchiseSlot={(slotId) => void handleLoadFranchiseSlot(slotId)}
-        onDeleteFranchiseSlot={(slotId) => void handleDeleteFranchiseSlot(slotId)}
-        onImportFranchiseSave={handleImportFranchiseToSlot}
-        onOpenLivingUniverse={() => {
-          setUniverseInitialTab('overview');
-          setView('universe');
-        }}
-        onOpenPathways={() => {
-          setUniverseInitialTab('pathways');
-          setView('universe');
-        }}
-        onOpenDataSources={() => setView('datasources_standalone')}
-        onOpenSimLab={() => setView('simlab')}
-      />
+      <>
+        <MainMenuPage
+          slots={slots}
+          franchiseSlots={franchiseSlots}
+          unifiedWorlds={savedWorlds}
+          onStartNewCareer={handleStartNewCareer}
+          onLoadSlot={(slotId) => void handleLoadSlot(slotId)}
+          onDeleteSlot={(slotId) => void handleDeleteSlot(slotId)}
+          onImportSave={handleImportSaveToSlot}
+          onStartNewFranchise={handleStartNewFranchise}
+          onLoadFranchiseSlot={(slotId) => void handleLoadFranchiseSlot(slotId)}
+          onDeleteFranchiseSlot={(slotId) => void handleDeleteFranchiseSlot(slotId)}
+          onImportFranchiseSave={handleImportFranchiseToSlot}
+          onOpenUnifiedUniverseSetup={() => setUniverseSetupOpen(true)}
+          onLoadUnifiedWorld={(id) => void handleLoadUnifiedWorld(id)}
+          onDeleteUnifiedWorld={(id) => void handleDeleteUnifiedWorld(id)}
+          onOpenLivingUniverse={() => {
+            setActiveWorld(null);
+            setUniverseInitialTab('overview');
+            setView('universe');
+          }}
+          onOpenPathways={() => {
+            setActiveWorld(null);
+            setUniverseInitialTab('pathways');
+            setView('universe');
+          }}
+          onOpenDataSources={() => setView('datasources_standalone')}
+          onOpenSimLab={() => setView('simlab')}
+        />
+        <UnifiedUniverseSetupModal
+          open={universeSetupOpen}
+          careerSlots={slots}
+          franchiseSlots={franchiseSlots}
+          onClose={() => setUniverseSetupOpen(false)}
+          onLaunchUniverse={(cfg) => void handleLaunchUnifiedUniverse(cfg)}
+        />
+      </>
+    );
+  }
+
+  // WORLD INTEGRITY & SYNCHRONIZATION STUDIO (PART 11)
+  if (view === 'world_integrity' && activeWorld) {
+    return (
+      <div className="min-h-screen bg-[#090B10] flex flex-col">
+        <ConnectedWorldBar
+          world={activeWorld}
+          activeView="world_integrity"
+          saveStatus={worldSaveStatus}
+          onSwitchView={handleSwitchWorldView}
+          onOpenInbox={() => setWorldInboxOpen(true)}
+          onAdvanceWorldDay={handleAdvanceWorldDay}
+        />
+        <Suspense
+          fallback={
+            <div className="min-h-[60vh] flex items-center justify-center text-sm text-slate-400">
+              Loading World Integrity &amp; Synchronization Studio...
+            </div>
+          }
+        >
+          <WorldIntegrityStudioPage
+            world={activeWorld}
+            onUpdateWorld={handleUpdateWorld}
+            onForkBranch={(name, desc) => void handleForkWorldBranch(name, desc)}
+            onSwitchBranch={(bid) => void handleSwitchWorldBranch(bid)}
+            onOpenSimLab={() => setView('simlab')}
+            onReturnToMenu={() => void handleReturnToMenu()}
+          />
+        </Suspense>
+        <WorldInboxDrawer
+          open={worldInboxOpen}
+          world={activeWorld}
+          onClose={() => setWorldInboxOpen(false)}
+          onMarkAllRead={handleMarkInboxAllRead}
+          onResolveInboxAction={handleResolveInboxAction}
+        />
+      </div>
     );
   }
 
   // BASKETBALL SIMULATION LAB (STANDALONE)
   if (view === 'simlab') {
-    return <SimulationLabPage onBack={() => setView('menu')} />;
+    return (
+      <SimulationLabPage
+        onBack={() => setView(activeWorld ? 'world_integrity' : 'menu')}
+      />
+    );
   }
 
   // LIVING BASKETBALL UNIVERSE HUB (PART 5)
   if (view === 'universe') {
     return (
-      <UniverseHubPage
-        initialTab={universeInitialTab}
-        onReturnToMenu={() => setView('menu')}
-      />
+      <div className="min-h-screen bg-[#090B10] flex flex-col">
+        {activeWorld && (
+          <ConnectedWorldBar
+            world={activeWorld}
+            activeView="universe"
+            saveStatus={worldSaveStatus}
+            onSwitchView={handleSwitchWorldView}
+            onOpenInbox={() => setWorldInboxOpen(true)}
+            onAdvanceWorldDay={handleAdvanceWorldDay}
+          />
+        )}
+        <UniverseHubPage
+          initialTab={universeInitialTab}
+          onReturnToMenu={() => void handleReturnToMenu()}
+        />
+        {activeWorld && (
+          <WorldInboxDrawer
+            open={worldInboxOpen}
+            world={activeWorld}
+            onClose={() => setWorldInboxOpen(false)}
+            onMarkAllRead={handleMarkInboxAllRead}
+            onResolveInboxAction={handleResolveInboxAction}
+          />
+        )}
+      </div>
     );
   }
 
@@ -476,16 +912,44 @@ export function App() {
   // FRANCHISE / GM / COACHING OPERATIONS SHELL
   if (view === 'franchise' && franchise) {
     return (
-      <FranchiseShellPage
-        state={franchise}
-        onUpdateState={commitFranchiseUpdate}
-        onSaveNow={async (next) => {
-          const target = next ?? franchise;
-          await saveFranchiseToSlot(target);
-          await refreshSlots();
-        }}
-        onReturnToMenu={() => void handleReturnFromFranchise()}
-      />
+      <div className="min-h-screen bg-[#090B10] flex flex-col">
+        {activeWorld && (
+          <ConnectedWorldBar
+            world={activeWorld}
+            activeView="franchise"
+            saveStatus={worldSaveStatus}
+            onSwitchView={handleSwitchWorldView}
+            onOpenInbox={() => setWorldInboxOpen(true)}
+            onAdvanceWorldDay={handleAdvanceWorldDay}
+          />
+        )}
+        <FranchiseShellPage
+          state={franchise}
+          onUpdateState={commitFranchiseUpdate}
+          onSaveNow={async (next) => {
+            const target = next ?? franchise;
+            if (activeWorld) {
+              const nextWorld = structuredClone(activeWorld);
+              nextWorld.attachedFranchise = target;
+              WorldKernel.syncCareerAndFranchise(nextWorld);
+              await persistWorld(nextWorld);
+            } else {
+              await saveFranchiseToSlot(target);
+              await refreshSlots();
+            }
+          }}
+          onReturnToMenu={() => void handleReturnFromFranchise()}
+        />
+        {activeWorld && (
+          <WorldInboxDrawer
+            open={worldInboxOpen}
+            world={activeWorld}
+            onClose={() => setWorldInboxOpen(false)}
+            onMarkAllRead={handleMarkInboxAllRead}
+            onResolveInboxAction={handleResolveInboxAction}
+          />
+        )}
+      </div>
     );
   }
 
@@ -548,15 +1012,28 @@ export function App() {
     career.stage === 'RECRUITING' ||
     career.stage === 'COMMITMENT' ||
     career.stage === 'TRANSFER_PORTAL';
-  const showDraftNav = career.stage === 'NBA_DRAFT_PREP' || career.stage === 'NBA_DRAFT';
+  const showDraftNav =
+    career.stage === 'NBA_DRAFT_PREP' ||
+    career.stage === 'NBA_DRAFT' ||
+    career.stage === 'UNDRAFTED_OUTCOME';
+  const cheatSandbox = isCheatSandboxCareer(career);
 
   const navItems: { id: CareerTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
     ...(showRecruitingNav ? [{ id: 'recruiting' as const, label: career.stage === 'TRANSFER_PORTAL' ? 'Transfer Portal' : 'Recruiting', icon: Sparkles }] : []),
-    ...(showDraftNav ? [{ id: 'draft' as const, label: 'NBA Draft Room', icon: UserCheck }] : []),
+    ...(showDraftNav
+      ? [
+          {
+            id: 'draft' as const,
+            label: career.stage === 'UNDRAFTED_OUTCOME' ? 'Undrafted Pathways' : 'NBA Draft Room',
+            icon: UserCheck,
+          },
+        ]
+      : []),
     { id: 'dashboard', label: 'Career Home', icon: LayoutDashboard },
     { id: 'gameday', label: 'Game Day Hub', icon: Zap },
     { id: 'careerlife', label: 'Career Life', icon: Flame },
-    { id: 'myplayer', label: 'MyPlayer (∞)', icon: Sliders },
+    { id: 'myplayer', label: cheatSandbox ? 'MyPlayer (Sandbox)' : 'MyPlayer & Dev', icon: Sliders },
+    { id: 'draftclasses', label: 'Draft Classes', icon: UserCheck },
     { id: 'analytics', label: 'Analytics & Search', icon: BarChart3 },
     { id: 'highschool', label: 'High School (50 States)', icon: School },
     { id: 'college', label: 'NCAA Division I', icon: GraduationCap },
@@ -586,6 +1063,7 @@ export function App() {
     INTL_OFFSEASON: 'International Offseason',
     NBA_DRAFT_PREP: 'Draft Combine',
     NBA_DRAFT: 'NBA Draft Night',
+    UNDRAFTED_OUTCOME: 'Undrafted Free Agent',
     NBA_SEASON: 'NBA Regular Season',
     NBA_PLAY_IN: 'NBA Play-In',
     NBA_PLAYOFFS: 'NBA Playoffs',
@@ -676,11 +1154,22 @@ export function App() {
   );
 
   return (
-    <div className="min-h-screen bg-[#090B10] text-slate-100 flex">
-      {/* Desktop Sidebar */}
-      <aside className="hidden lg:block w-60 shrink-0 bg-[#11151E] border-r border-white/10 sticky top-0 h-screen">
-        {renderSidebarContent()}
-      </aside>
+    <div className="min-h-screen bg-[#090B10] text-slate-100 flex flex-col">
+      {activeWorld && (
+        <ConnectedWorldBar
+          world={activeWorld}
+          activeView="career"
+          saveStatus={worldSaveStatus}
+          onSwitchView={handleSwitchWorldView}
+          onOpenInbox={() => setWorldInboxOpen(true)}
+          onAdvanceWorldDay={handleAdvanceWorldDay}
+        />
+      )}
+      <div className="flex-1 flex min-w-0">
+        {/* Desktop Sidebar */}
+        <aside className="hidden lg:block w-60 shrink-0 bg-[#11151E] border-r border-white/10 sticky top-0 h-screen">
+          {renderSidebarContent()}
+        </aside>
 
       {/* Mobile Drawer */}
       {mobileNavOpen && (
@@ -798,11 +1287,27 @@ export function App() {
               onUpdateDraftPrep={(payload) => commitCareerUpdate(updateDraftPrepAction(career, payload))}
               onEnterDraftRoom={() => commitCareerUpdate(enterDraftRoomAction(career), 'draft')}
               onSimDraftPicks={(count) => commitCareerUpdate(simDraftPicksAction(career, count))}
-              onFinishDraftAndEnterNBA={() =>
-                commitCareerUpdate(finishDraftAndBeginNBASeason(career), 'dashboard')
-              }
+              onWithdrawFromDraft={() => {
+                const next = withdrawFromDraftAction(career);
+                commitCareerUpdate(next, 'dashboard');
+              }}
+              onFinishDraftAndEnterNBA={() => {
+                const next = finishDraftAndBeginNBASeason(career);
+                commitCareerUpdate(next, next.stage === 'UNDRAFTED_OUTCOME' ? 'draft' : 'dashboard');
+              }}
+              onAcceptUndraftedOffer={(offerId) => {
+                const next = acceptUndraftedOfferAction(career, offerId);
+                commitCareerUpdate(next, 'dashboard');
+              }}
               onSelectPlayer={(pid) => setActivePlayerId(pid)}
               onSelectTeam={(teamId, league) => setActiveTeamModal({ teamId, league })}
+            />
+          )}
+
+          {tab === 'draftclasses' && (
+            <DraftClassStudio
+              state={career}
+              onSelectPlayer={(pid) => setActivePlayerId(pid)}
             />
           )}
 
@@ -915,6 +1420,30 @@ export function App() {
                 commitCareerUpdate(toggleOverdriveMode(career, enabled))
               }
               onSetManualRole={handleSetManualRole}
+              onRunTrainingDrill={(drillId: string) => {
+                const res = runMyPlayerTrainingDrillAction(career, drillId);
+                commitCareerUpdate(res.state);
+                return { ok: res.ok, reason: res.reason, summary: res.summary };
+              }}
+              onSetIntensityPlan={(plan: TrainingIntensityPlan) =>
+                commitCareerUpdate(setWeeklyTrainingPlanAction(career, plan))
+              }
+              onRunOffseasonCamp={(focusCategory: TrainingCategory) => {
+                const res = runMyPlayerOffseasonCampAction(career, focusCategory);
+                commitCareerUpdate(res.state);
+                return res.summary;
+              }}
+              onUpdateTendencyGoals={(goalIds: string[]) =>
+                commitCareerUpdate(updateTendencyGoalsAction(career, goalIds))
+              }
+              onUpdateCheatTendency={(key: TendencyKey, value: number) =>
+                commitCareerUpdate(updateCheatTendencyAction(career, key, value))
+              }
+              onResolveRoleConflict={(conflictId: string, choice: RoleConflictResolutionChoice) => {
+                const res = resolveMyPlayerRoleConflictAction(career, conflictId, choice);
+                commitCareerUpdate(res.state);
+                return res.summary;
+              }}
               onSelectBoxScore={(id) => setActiveBoxScoreId(id)}
               onSelectPlayer={(pid) => setActivePlayerId(pid)}
             />
@@ -1090,6 +1619,17 @@ export function App() {
           onClose={() => setEncyclopediaOpen(false)}
         />
       )}
+
+      {activeWorld && (
+        <WorldInboxDrawer
+          open={worldInboxOpen}
+          world={activeWorld}
+          onClose={() => setWorldInboxOpen(false)}
+          onMarkAllRead={handleMarkInboxAllRead}
+          onResolveInboxAction={handleResolveInboxAction}
+        />
+      )}
+      </div>
     </div>
   );
 }

@@ -1,0 +1,2105 @@
+COURT LEGACY — PART 10
+THE PLAYER IS NOT THE OVERALL: AUTHENTIC DRAFT CLASSES, REALISTIC CAREER OUTCOMES, PLAYER BUILD LIMITS, PERSONALITY, TENDENCIES & A DEEP DEVELOPMENT SYSTEM
+MASTER IMPLEMENTATION PROMPT — ADDITIVE CODEBASE EXPANSION
+0. EXECUTIVE DIRECTIVE
+You are continuing development of Court Legacy, an existing browser-based basketball career, franchise, and global basketball-universe simulator. This is not a new project. The game already contains a large React/TypeScript codebase, multiple career and franchise modes, a possession-based basketball engine, real-world team/player datasets, career pathways, draft systems, a training/life layer, a data provenance system, historical modes, and an established save architecture.
+
+Your assignment is to make the player career experience substantially more believable, consequential, and distinctive by implementing the systems in this prompt.
+
+This expansion has five central goals:
+1. Every draft year must have the correct draft class. A player belonging to an earlier class must never randomly appear in a later NBA Combine or Draft.
+2. Going undrafted must be a real outcome. A player with poor production, weak scouting, low-level competition, or an unsuitable profile must not be guaranteed an NBA selection merely because they are the user-created player.
+3. The created player's physical build must matter. Height, wingspan, weight, reach, athletic profile, age, and body type must influence ratings, attribute ceilings, tendencies, and on-court behavior.
+4. Personality and tendencies must have actual consequences. They must influence both the career simulation and what the player does during possessions—not just appear as decorative profile labels.
+5. Player development must become a genuine long-term system. Training, practice, coaching, recovery, work ethic, role, potential, age, habits, and opportunity should determine how a player changes over time.
+The goal is not to make the user's player successful automatically. The goal is to make the user's career believable, responsive, and replayable. A five-star prospect can become a star, become a role player, stagnate, transfer, go undrafted, or find success overseas. A low-ranked player can develop late and earn a professional opportunity. A small guard can become an extraordinary athlete, but exceptional physical abilities should be rare and justified rather than freely assigned in a normal career.
+
+Build the systems behind a convincing basketball career, not another collection of menus.
+
+This prompt is additive to Parts 1–9 and the two prior statistical calibration passes. Preserve all existing functionality unless a specific change is required here. Do not remove a feature because it is inconvenient to integrate.
+1. EXISTING PROJECT CONTEXT — READ BEFORE EDITING
+The current project audit describes the following baseline. Treat these details as a starting map, not permission to assume the code has not changed. Inspect the live repository before modifying anything.
+1.1 Technology and project scale
+The audited project is a client-side browser application built with:
+- React 19.
+- TypeScript 5.7.
+- Vite 6.
+- Tailwind CSS v4.
+- IndexedDB persistence through CourtLegacyBasketballDB.
+- localStorage fallback.
+- Node's built-in test runner with tsx.
+- No required backend server or runtime database server.
+The audit snapshot reported approximately 96,900 lines across TypeScript, JSON, and Markdown, 60 passing tests across eight suites, SIM_ENGINE_VERSION = '2.1.0', CURRENT_SAVE_VERSION = 3, and IndexedDB database version 5. Re-run the current tests and inspect the current package scripts before relying on those exact values.
+1.2 Existing career and simulation systems
+The codebase already contains systems that this prompt should extend rather than duplicate:
+- src/engine/drafting/draftEngine.ts
+- src/engine/career/careerLifeEngine.ts
+- src/engine/ratings/overall.ts
+- src/engine/ratings/careerArcEngine.ts
+- src/engine/simulation/matchEngine.ts
+- src/engine/simulation/playerIdentity.ts
+- src/engine/simulation/simConfig.ts
+- src/engine/statistics/statsEngine.ts
+- src/engine/recruiting/recruitingEngine.ts
+- src/engine/season-management/careerManager.ts
+- src/engine/global/globalSeasonEngine.ts
+- src/engine/pathways/developmentAndScoutingEngine.ts
+- src/engine/pathways/pathwayEcosystemEngine.ts
+- src/engine/pathways/gLeagueAndProBridgeEngine.ts
+- src/engine/pathways/pathwayValidator.ts
+- Character creation and profile components under src/pages/ and src/components/.
+- Existing player identity, role mastery, badges, career chapters, signature moments, and Career Life systems.
+Inspect the actual file names and current implementations. The audit may be stale after previous AI work.
+1.3 Existing mode structure and known integration gap
+The audited build has separate career, franchise, universe, and pathway save ecosystems. MyPLAYER Career, Franchise Mode, the Living Universe, and the Pathways ecosystem have separate state types and save managers. Some systems share simulation helpers, but not every player or transaction automatically moves between every mode.
+
+For this prompt, the most important requirement is that the new player-development and draft systems must be integrated into the actual MyPLAYER career lifecycle. Do not create a beautiful training system that only exists inside a disconnected Pathways tab. Do not create a Draft Class Studio that displays data but is ignored by careerManager.ts and draftEngine.ts.
+
+Where practical, expose shared read-only draft-class and player-development services to Franchise/Manager Mode, but preserve each mode's save ownership and avoid a risky full-state rewrite.
+1.4 Existing content and data honesty
+The audit describes:
+- 30 NBA teams, with verified real roster coverage of 300 players in the inspected snapshot, while deeper roster spots remain incomplete.
+- 365 NCAA Division I men's programs, with many generated depth players and only a subset of verified real athletes.
+- A 231-school high-school directory, with 282 verified players across 35 schools and generated depth elsewhere.
+- 61 international men's clubs across 23 leagues and 26 countries, with partial verified roster coverage.
+- Separate WNBA, women's college, international women's, national-team, historical, G League, D2/D3/NAIA/JUCO, prep, academy, and grassroots systems.
+- A strict provenance philosophy distinguishing verified real-world data, estimated simulation ratings, historical reconstruction, user-created content, and generated simulation depth.
+Continue that honesty. Never manufacture a real person's draft year, birth date, school history, combine measurement, injury, selection result, or career event. Future real-world prospects must not be treated as confirmed when their eligibility or draft plans are not confirmed. Generated prospects are allowed for the simulated future, but they must be labeled as generated simulation players.
+1.5 Non-negotiable project safety rules
+- Do not rewrite the entire application.
+- Do not replace the existing save system with an incompatible new one.
+- Do not remove the statistical-calibration systems or their tests.
+- Do not delete historical simulation configurations used by the Simulation Lab.
+- Do not change the established provenance model into unverified hardcoded data.
+- Do not add a backend requirement for these features.
+- Do not turn the app into a real-time 3D game; this remains a browser-based statistical basketball simulator with interactive, possession-by-possession game presentation.
+- Do not make UI-only changes while leaving the engine unchanged.
+- Do not claim a system is complete until it is connected to the career loop and covered by tests.
+2. FIRST ACTION: FULL CODEBASE AUDIT AND BASELINE REPORT
+Before implementing anything, inspect the existing codebase and create a concise but precise implementation map.
+2.1 Audit these systems
+Inspect:
+1. Draft class data and how it is loaded.
+2. Draft-year calculation.
+3. Draft eligibility logic.
+4. NBA Combine invitation logic.
+5. Draft projection generation.
+6. Draft order and lottery logic.
+7. Draft-night player selection.
+8. Undrafted free-agent handling, if any.
+9. Player identity and stable IDs.
+10. Player birth dates, ages, class years, and school histories.
+11. High-school, prep, academy, JUCO, NCAA, international, and G League pathways.
+12. Existing attribute model and position-weighted overall calculations.
+13. Existing physical build model.
+14. Existing potential and aging model.
+15. Existing 14-role mastery and Player Identity DNA.
+16. Existing tendencies, if any.
+17. Existing badges and badge thresholds.
+18. Existing Career Life weekly schedule and activities.
+19. Existing training, practice, recovery, and player development code.
+20. Existing personality, chemistry, coach trust, reputation, and relationships.
+21. Existing character creation flow.
+22. Existing cheat/sandbox settings and infinite upgrade behavior.
+23. Save serialization and migrations.
+24. Career timeline and season advancement.
+25. Existing G League, international, and alternative professional pathways.
+2.2 Trace the complete draft lifecycle
+Document how the application currently moves a prospect through:
+
+High School / Academy / College / International Club / Other Pathway → Draft Eligibility → Declaration → Combine Invitation → Combine → Individual Workouts → Draft Board → Draft Night → Drafted or Undrafted → Professional Opportunity
+
+Find every point at which a player can be inserted into a draft class. A common source of the current bug is an incorrect fallback that places every prospect into the current class, or a generator that rebuilds a draft pool without filtering out previous classes.
+
+Do not patch only the visible Combine page. Fix the source-of-truth data and every consumer of that data.
+2.3 Establish a reproducible baseline
+Before changing code:
+- Run the existing typecheck/lint command.
+- Run the complete existing test suite.
+- Run the current production build.
+- Export or preserve a copy of the current career save format.
+- Record the current draft class contents for each year currently represented.
+- Record the existing draft/Combine candidate counts.
+- Record which player IDs appear in multiple draft years.
+- Record which real players have no explicit draft-year or eligibility metadata.
+- Record whether undrafted prospects can remain undrafted.
+- Record the current standard-mode and cheat-mode behavior.
+- Record any existing training or personality fields.
+Create a report named PART_10_BASELINE_AUDIT.md or an equivalent documented audit artifact.
+
+Do not begin changing the class generator until the existing data flow is understood.
+3. CORE ARCHITECTURE: ONE CANONICAL PLAYER IDENTITY AND ONE WORLD TIMELINE
+The same basketball player must not become a different person whenever they move between a school, league, roster, or mode.
+3.1 Stable player identity
+Every player must have one canonical immutable player ID. Names are not unique identifiers.
+
+A player record should support fields such as:
+- playerId
+- displayName
+- legalName where appropriate and available
+- birthDate or a documented age estimate
+- birthDateConfidence
+- nationality
+- hometown
+- primaryPosition
+- secondaryPosition
+- height
+- heightMeasurementContext
+- weight
+- wingspan
+- standingReach
+- handedness
+- schoolHistory
+- clubHistory
+- currentTeamId
+- careerStage
+- graduationYear
+- collegeClassYear
+- firstEligibleDraftYear
+- draftEligibilityStatus
+- declaredDraftYear
+- draftedYear
+- draftedTeamId
+- draftPickNumber
+- professionalContractStatus
+- dataProvenance
+Use the project's current type conventions and migrate carefully. The list above is the conceptual minimum, not an instruction to duplicate fields already present.
+3.2 Separate real-world identity from simulated career history
+A real player may have:
+- A verified real-world identity and background.
+- A verified historical draft result.
+- A simulated alternate-universe career record.
+- Simulated future statistics.
+These are different layers.
+
+Do not overwrite a real historical identity when the player enters an alternate simulated timeline. Use a clear world/timeline ID or career-state reference to separate alternate outcomes.
+3.3 Canonical in-game calendar
+All career decisions must use the game's world calendar, not the computer's current date.
+
+The system must know:
+- Current in-game date.
+- Current season.
+- Current school year.
+- Current competition year.
+- Current draft year.
+- Player's in-game age.
+- Player's school/college eligibility state.
+- Whether a draft declaration window is open.
+- Whether a Combine event has already occurred.
+A player appearing at the 2028 Combine must belong to the 2028 draft pool in that particular world timeline. The application must not use a loose year comparison or a generic list of prominent prospects.
+4. DRAFT CLASS REGISTRY — A SEPARATE, CANONICAL CLASS FOR EVERY YEAR
+This is the most urgent data correction in this prompt.
+
+Build a dedicated Draft Class Registry that is the single source of truth for every historical, current, and simulated future NBA Draft class.
+4.1 Required annual class structure
+Every supported draft year must have its own independent record.
+
+Conceptual structure:
+interface DraftClass {
+  draftYear: number;
+  classId: string;
+  worldTimelineId: string;
+  classStatus: "HISTORICAL_FINAL" | "CURRENT_ACTIVE" | "FUTURE_PROJECTED" | "SIMULATED_ALTERNATE";
+  competitionSnapshot: string;
+  prospects: DraftProspect[];
+  actualDraftResults?: DraftResult[];
+  undraftedPlayers?: DraftProspect[];
+  combineEventId?: string;
+  sourceMetadata: DataSourceRecord[];
+  lastValidatedAt?: string;
+  validationStatus: string;
+}
+Adapt this to the existing type system. Do not copy this snippet blindly if equivalent types already exist.
+
+Each prospect must have a stable player ID and explicit relationship to one draft class.
+4.2 No cross-year leakage
+A prospect must never appear in multiple future Combine pools simply because they are a famous basketball name.
+
+Rules:
+- A player selected in a previous draft cannot appear in a later draft class in the same timeline.
+- A player who signed a professional contract and is no longer draft-eligible cannot re-enter the pool.
+- A player who is legally eligible but withdraws from a draft may be considered in a later year only if the applicable rules permit it and the withdrawal event is recorded.
+- A prospect must not be copied into a later class as a new generated player.
+- A player's real-world draft year must remain separate from a branch's alternate simulated draft year.
+- Each draft class must be generated from eligibility and cohort data, not from an unfiltered global prospect list.
+4.3 Explicit regression example: the 2028 Combine
+The current bug allows AJ Dybantsa and other players associated with the 2025–26/2026 prospect cycle to appear in a 2028 Combine.
+
+This must be fixed at the data and engine level.
+
+For a timeline in which AJ Dybantsa belongs to the 2026 draft class and is drafted or otherwise exits that class, he must not appear in the 2028 Combine. The same rule applies to every other earlier-class player.
+
+If the user deliberately starts an alternate-universe timeline before the relevant draft and changes the player's path—for example, the player withdraws from the earlier class—then the branch must record the changed event and re-evaluate eligibility under that season's actual rules. Do not silently carry a player forward simply because an alternate timeline exists.
+
+The test must verify the 2028 candidate pool, not just the page label.
+4.4 Historical draft classes
+For every historical year supported by the game's historical timeline:
+- Include the actual draft selections.
+- Preserve the actual draft order, round, pick, and selecting team where verifiable.
+- Record the prospect's school, league, or international origin where available.
+- Preserve traded-pick context where the project already models it.
+- Record players who were eligible but went undrafted when reliable historical data exists.
+- Distinguish actual historical results from simulated alternate outcomes.
+- Preserve source URLs and data retrieval dates.
+Prioritize full historical coverage for the modern era, then expand earlier years according to the supported historical-mode range and source availability.
+
+Do not create fake historical draft picks to make a year look complete.
+
+A historical class with incomplete source coverage must be marked partial, with the missing portion identified.
+4.5 Current and future draft classes
+Future classes require special treatment.
+
+A future class is not a historical fact. It is a projection or a simulated class.
+
+Use separate labels:
+- REAL_VERIFIED_PROSPECT: a real player with verified identity and a credible, sourced eligibility/cohort record.
+- REAL_PROSPECT_UNCONFIRMED: a real player whose future draft timing or declaration is not confirmed.
+- FUTURE_PROJECTION: a sourced projection, explicitly not a confirmed draft participant.
+- GENERATED_SIMULATION: a fictional player created for a simulated future class.
+- USER_CREATED: a player created by the user.
+Never label a generated prospect as a real prospect.
+
+Do not invent future real-world prospects or claim that a real athlete has declared for a draft when they have not.
+
+For simulated future seasons, generate a believable pool of fictional prospects from the game's own high-school, prep, academy, college, JUCO, international, and G League ecosystems. Those prospects should have complete simulated histories and stable IDs.
+4.6 Draft class cohort validation
+Each draft class should validate:
+- Age range and date-of-birth consistency.
+- High-school graduation cohort.
+- College class year and seasons played.
+- Eligibility status.
+- Prior declarations and withdrawals.
+- Prior professional contracts.
+- Existing draft result.
+- Current team.
+- Duplicate player IDs.
+- Duplicate identity records.
+- Timeline membership.
+Do not infer eligibility solely from a player's class-year label. Apply the relevant competition and season rules.
+4.7 Draft Class Studio
+Create or extend a development-facing Draft Class Studio.
+
+It should provide:
+- Draft-year selector.
+- Historical/current/future status.
+- Prospect list.
+- Player origin.
+- Eligibility status.
+- Real/generated/projection labels.
+- Current school or club.
+- Age at draft.
+- Draft declaration status.
+- Combine invitation status.
+- Draft result, when applicable.
+- Source and provenance details.
+- Duplicate-ID warnings.
+- Wrong-year warnings.
+- Missing-eligibility warnings.
+- Class completeness percentage.
+- Exportable validation report.
+Allow authorized development tools to repair class assignments, but never silently alter a real player's historical draft year.
+5. DRAFT ELIGIBILITY ENGINE — THE DRAFT MUST FOLLOW THE PLAYER'S ACTUAL PATH
+The player should not automatically become an NBA prospect just because a college season ended.
+
+Build a season-aware eligibility evaluator.
+5.1 Eligibility inputs
+Evaluate:
+- Age and birth date.
+- High-school graduation status.
+- College enrollment history.
+- College season history.
+- Redshirt status where relevant.
+- JUCO history.
+- International status.
+- Professional contract history.
+- Previous draft declarations.
+- Prior withdrawal events.
+- Applicable NBA eligibility rules for the selected draft year.
+- Applicable NCAA eligibility and transfer rules for the selected season.
+Research the applicable official rules for the in-game season. Do not hardcode an old eligibility rule and assume it remains valid forever.
+
+Keep eligibility rules in a versioned ruleset by season.
+5.2 Eligibility states
+Use explicit states such as:
+- NOT_ELIGIBLE.
+- ELIGIBLE_NOT_DECLARED.
+- DECLARED.
+- WITHDRAWN.
+- DRAFTED.
+- UNDRAFTED.
+- SIGNED_PROFESSIONAL_CONTRACT.
+- RETAINED_COLLEGE_ELIGIBILITY.
+- ELIGIBILITY_UNVERIFIED.
+Adapt labels to current types, but preserve the distinction between eligibility and declaration.
+5.3 User decisions
+At the proper point in the career calendar, present realistic choices:
+- Return to current school if eligible.
+- Transfer to another college if eligible and allowed.
+- Enter the NBA Draft if eligible.
+- Withdraw from the draft if allowed and still within the appropriate window.
+- Pursue an international professional offer.
+- Explore G League or other professional pathways where eligible.
+- Continue development in another supported competition.
+Do not offer impossible choices.
+5.4 No automatic NBA declaration
+A player should not enter the Combine just because their college season ended.
+
+The user must explicitly declare, or the career scenario must contain a legitimate declaration event.
+
+AI-controlled players should declare based on their own circumstances, evaluation, eligibility, contract situation, family/financial considerations as simulated, and career goals.
+6. NO GUARANTEED DRAFT PICK — MAKE GOING UNDRAFTED A REAL CAREER OUTCOME
+This is a central requirement.
+
+The user's player must not receive a guaranteed NBA draft selection.
+
+A terrible statistical season at a small, obscure college should not still produce an NBA selection merely because the user owns that player.
+6.1 Draft selection must be earned
+Draft evaluation should consider a broad, position-aware set of inputs:
+Basketball ability
+- Current overall rating.
+- Relevant individual attributes.
+- Positional skill profile.
+- Role mastery.
+- Basketball IQ.
+- Offensive and defensive impact.
+- Shooting profile.
+- Playmaking.
+- Rebounding.
+- Defensive versatility.
+- Consistency.
+Production
+- Points, rebounds, assists, steals, blocks, turnovers.
+- Efficiency.
+- Usage.
+- Minutes.
+- Games played.
+- Advanced statistics.
+- Strength of competition.
+- Performance against quality opponents.
+- Performance in postseason games.
+- Trends across multiple seasons.
+Physical profile
+- Height.
+- Wingspan.
+- Standing reach.
+- Weight and strength.
+- Speed.
+- Acceleration.
+- Vertical.
+- Agility.
+- Position versatility.
+- Physical projection.
+Career and scouting context
+- Age.
+- Development trajectory.
+- Potential band.
+- College or club reputation.
+- Competition level.
+- Scouting reports.
+- Combine results.
+- Private workouts.
+- Interview performance.
+- Role fit.
+- Injury/medical availability where verified or legitimately simulated.
+- Character/personality assessment, handled carefully and without simplistic moral labels.
+No single input should guarantee selection.
+6.2 Draft evaluation tiers
+Generate realistic evaluation categories, for example:
+- Generational prospect.
+- Franchise-level prospect.
+- Lottery prospect.
+- First-round prospect.
+- Second-round prospect.
+- Two-way candidate.
+- Training-camp candidate.
+- Undrafted free-agent prospect.
+- International-development prospect.
+- Not currently viewed as an NBA prospect.
+These are evaluations, not guarantees.
+
+A high overall rating does not automatically make someone a first-round pick. A player may have a high current rating but poor projection, limited role fit, weak competition-adjusted production, or unresolved weaknesses.
+
+Conversely, a young prospect with modest current ratings may be selected because of age, physical tools, skills, and long-term projection.
+6.3 Team-specific draft boards
+Each NBA team should maintain its own board based on:
+- Roster needs.
+- Position depth.
+- Coaching scheme.
+- Existing player contracts.
+- Timeline: rebuilding, retooling, or contending.
+- Draft philosophy.
+- Player development capacity.
+- Risk tolerance.
+- Scouting confidence.
+- Available picks.
+A player might be a late first-round prospect for one team and a second-round prospect for another.
+
+Do not make every team use the same sorted overall-rating list.
+6.4 Draft probability and uncertainty
+The engine may calculate projected ranges or probabilities internally, but it must not promise a pick.
+
+Use realistic uncertainty. A player projected at pick 25 might go 18th, 34th, or undrafted depending on the class, workouts, team boards, trades, and draft-night decisions.
+
+Draft outcomes should not be completely random. They should emerge from team boards, player evaluations, pick ownership, and class depth.
+6.5 Small-school and lower-competition prospects
+A player from a low-profile college must be evaluated fairly, not automatically dismissed.
+
+Adjust for:
+- Competition level.
+- Team role.
+- Teammate quality.
+- Available minutes.
+- Statistical dominance.
+- Physical projection.
+- Skill translation.
+- Performance against stronger opponents.
+- Verified scouting events.
+A player averaging 25 points in a weak league should not automatically be considered better than a player averaging 15 in a major conference.
+
+But a dominant small-school prospect can still earn attention through production, athletic tools, skill, and credible scouting.
+
+The system must avoid both prestige bias and unrealistic small-school overrating.
+7. THE UNDRAFTED PATHWAY — THE CAREER DOES NOT END ON DRAFT NIGHT
+If the player is not selected, do not force a consolation NBA contract or silently insert them into a roster.
+
+The user should experience a believable post-draft decision period.
+7.1 Undrafted status
+After the draft:
+- Record the player as undrafted for that year.
+- Preserve their draft class and draft-year history.
+- Do not place them in a later draft class unless they are legally eligible and the rules explicitly permit it.
+- Do not mark them as an NBA rookie if they have not signed or appeared in an NBA game under the chosen rules.
+- Update their career record accurately.
+7.2 Post-draft opportunities
+Generate opportunities based on skill, production, scouting, team needs, and reputation:
+- NBA Summer League invitation.
+- NBA training-camp invitation.
+- Exhibit 10-type or equivalent camp opportunity where current rules permit.
+- Two-way contract opportunity where eligible and rules permit.
+- G League contract or affiliate opportunity.
+- International professional contract.
+- Domestic lower-division professional opportunity.
+- Return to school if eligibility and timing allow.
+- Continue in an existing professional league.
+- Attend open tryouts or private workouts if the world supports them.
+Do not guarantee that every undrafted player receives every offer.
+7.3 Realistic decision screen
+For every offer, display:
+- Team/club name and logo.
+- Competition and league.
+- Contract type.
+- Salary or compensation if supported by the data/rules.
+- Contract length.
+- Roster status.
+- Expected role.
+- Development opportunity.
+- Competition level.
+- Location.
+- Travel and living considerations as simplified game systems if already modeled.
+- Chance of making the final roster where modeled.
+- Whether the opportunity has an NBA pathway.
+The user must be able to accept, reject, negotiate where supported, or wait for another offer with realistic consequences.
+7.4 G League and international consequences
+Make the existing G League and international systems genuine alternatives, not decorative directories.
+
+An undrafted player should be able to:
+- Join a G League team.
+- Earn minutes through performance.
+- Develop attributes and tendencies.
+- Receive an NBA call-up or two-way opportunity.
+- Be waived, retained, or reassigned under the appropriate rules.
+- Accept an overseas offer.
+- Move between international clubs when transfer windows permit.
+- Build a successful non-NBA career.
+- Become an international star without ever playing in the NBA.
+Use the existing pathway ecosystem and gLeagueAndProBridgeEngine.ts where appropriate. Do not create a second disconnected G League simulation.
+7.5 Late-bloomer system
+A player who goes undrafted at 21 or 22 should not be permanently locked out of meaningful development.
+
+Support:
+- Improved shooting.
+- Improved strength.
+- Defensive specialization.
+- Role adaptation.
+- Improved decision-making.
+- Better conditioning.
+- Increased consistency.
+- Breakout seasons.
+- International success.
+- Later NBA opportunities.
+The player should have to earn the opportunity. Do not create a guaranteed comeback.
+8. NBA COMBINE — A REAL, SELECTIVE EVENT
+The Combine should be tied directly to the active draft class.
+8.1 Invitations
+Not every declared prospect should automatically be invited.
+
+Combine invitations should be selective and influenced by:
+- Draft projections.
+- Scout interest.
+- Player profile.
+- Competition level.
+- Age and eligibility.
+- Verified reputation.
+- Performance.
+- Team and league scouting coverage.
+- Event-specific eligibility.
+Some players may skip parts of the Combine or decline participation where the relevant rules and scenario support it.
+
+Record the actual state: invited, accepted, declined, withdrew, participated, or unavailable.
+8.2 Combine measurements
+Include a configurable set of basketball-relevant measurements:
+- Height without shoes.
+- Height with shoes.
+- Weight.
+- Wingspan.
+- Standing reach.
+- Body/physical measurements where legitimately available.
+- Standing vertical.
+- Maximum vertical.
+- Sprint.
+- Lane agility.
+- Shuttle-style movement test.
+- Strength test where appropriate.
+Never invent historical real-world combine values. For generated prospects in simulated future classes, generate plausible results and label them simulated.
+8.3 Basketball skill stations
+Include:
+- Spot-up shooting.
+- Moving shooting.
+- Three-point shooting.
+- Mid-range shooting.
+- Free throws.
+- Finishing drills.
+- Ball-handling drills.
+- Passing drills.
+- Defensive movement drills.
+- Reaction and decision drills.
+Results should reflect skill ratings, tendencies, fatigue, confidence, and consistency—not just random dice rolls.
+8.4 Scrimmage performance
+If a Combine scrimmage is simulated:
+- Use actual class members only.
+- Use appropriate rules and game length.
+- Give players realistic roles.
+- Track minutes and stats.
+- Generate scouting notes from their performance.
+- Do not let one scrimmage overwrite an entire multi-season profile.
+8.5 Interview and personality evaluation
+Teams may conduct interviews.
+
+Interview outcomes should draw on the player's personality profile, communication style, preparation, self-awareness, adaptability, and scenario-specific answers.
+
+Do not treat one personality type as universally superior. Different teams may value different traits.
+8.6 Medical and availability information
+Use verified real-world information when representing real athletes in a historical snapshot.
+
+For generated simulation players, medical status may be simulated, clearly labeled as generated career information.
+
+Never invent a real player's injury diagnosis, private medical details, or recovery timeline.
+9. PRIVATE WORKOUTS, SCOUTING, AND DRAFT NIGHT
+9.1 Team workouts
+Allow a prospect to receive invitations from NBA teams for private workouts.
+
+A workout can include:
+- Shooting drills.
+- Finishing drills.
+- Ball-handling.
+- Passing reads.
+- Defensive footwork.
+- Pick-and-roll reads.
+- Small-sided scrimmages.
+- Role-specific drills.
+- Interview sessions.
+The results should be saved to a workout log and influence specific team evaluations.
+
+A player may perform well in a workout for one team and poorly for another because the drill emphasis or scheme differs.
+9.2 Scouting reports
+Create reports from multiple scout perspectives:
+- National scout.
+- Regional scout.
+- International scout.
+- Analytics scout.
+- Player-development scout.
+- Coaching staff evaluation.
+Reports should include:
+- Strengths.
+- Weaknesses.
+- Likely NBA role.
+- Best role projection.
+- Floor and ceiling range.
+- Skill translation.
+- Physical projection.
+- Decision-making.
+- Risk factors supported by available information.
+- Development priorities.
+- Confidence level.
+Different scouts can disagree. Make disagreement visible rather than averaging every report into a false certainty.
+9.3 Draft board and mock drafts
+Provide:
+- Consensus board.
+- Team-specific boards.
+- Media mock draft.
+- User's personal board.
+- Big board movement.
+- Risers and fallers.
+- Prospects likely to return to school.
+- Prospects likely to withdraw.
+- Players outside the projected draft range.
+A mock draft is a projection, not a guarantee.
+9.4 Draft night
+Make draft night feel consequential.
+
+Include:
+- Lottery results.
+- Pick ownership.
+- Draft trades where supported.
+- Team selection.
+- Prospect reaction.
+- Player/team fit.
+- Draft grade.
+- Post-pick press coverage.
+- Team roster implications.
+- Rookie role projection.
+The player can be drafted, slide, be selected unexpectedly, or go undrafted.
+
+Do not force a cinematic first-round moment for every MyPLAYER.
+10. CHARACTER CREATION 2.0 — BUILD A REAL ATHLETE, NOT JUST AN OVR
+Expand the MyPLAYER creation flow into a guided but detailed athlete builder.
+
+The user should understand that every choice has consequences.
+10.1 Creation stages
+Organize the workflow into clear steps:
+1. Career origin and starting pathway.
+2. Identity and age.
+3. Physical build.
+4. Position and role.
+5. Archetype / playstyle preset.
+6. Attribute allocation.
+7. Attribute ceilings and potential.
+8. Personality.
+9. Offensive tendencies.
+10. Defensive tendencies.
+11. Training preferences and development profile.
+12. Standard Mode or Cheat Mode.
+13. Final build report and confirmation.
+Show a live player summary while the user edits the build.
+10.2 Physical profile
+Support:
+- Height.
+- Weight.
+- Wingspan.
+- Standing reach.
+- Body frame.
+- Shoulder/torso build where modeled.
+- Handedness.
+- Relative strength.
+- Acceleration profile.
+- Top speed.
+- Vertical ability.
+- Agility.
+- Coordination.
+- Balance.
+- Flexibility or mobility where useful.
+- Durability profile.
+- Age and physical maturity.
+Do not treat all physical information as visual-only customization.
+
+The physical profile must influence the simulation engine through defined, testable calculations.
+10.3 Position and hybrid role
+Allow PG, SG, SF, PF, and C, plus hybrid positions.
+
+Position is not a hard-coded restriction on what a player can do. It influences:
+- Positional overall weights.
+- Defensive assignments.
+- Rebounding responsibilities.
+- Role evaluation.
+- Attribute ceilings where physically justified.
+- Coach expectations.
+- Tendencies and role presets.
+A player may change position over time if physical development, skills, and role support it.
+10.4 Archetype is a starting identity, not a cage
+Keep the existing archetype catalog and its integration with badges and Identity DNA.
+
+An archetype should:
+- Suggest initial attribute distribution.
+- Suggest tendencies.
+- Influence the initial role projection.
+- Suggest training priorities.
+- Provide a readable player identity.
+It must not permanently dictate the player's behavior or development.
+
+A shooter can become a stronger playmaker. A defensive guard can become a high-level scorer. A big can become a perimeter threat. These changes should require time, training, and opportunity.
+11. STANDARD MODE VS CHEAT MODE — THE FREE RATING CHANGER MUST BE CONTROLLED AT CREATION
+This is a direct user requirement.
+
+The user must explicitly choose whether a new MyPLAYER career is a normal career or a cheat-enabled sandbox career during the new-player creation process.
+11.1 Standard Mode — default
+Standard Mode should be the default and should provide the intended career experience.
+
+In Standard Mode:
+- The free rating changer is unavailable.
+- Attribute edits must follow the development/progression system.
+- Build-based attribute ceilings apply.
+- Potential and age curves apply.
+- Training and coaching influence growth.
+- The user cannot freely set every attribute to 99 after creation.
+- The player cannot bypass build caps through the normal UI.
+- Attribute improvements must be earned through the implemented progression model.
+- The user can still choose a strong starting build within the selected career-origin rules.
+Do not make Standard Mode unfairly restrictive. Players should be able to become very good through meaningful development.
+11.2 Cheat Mode — explicit creation-time toggle
+During creation, provide a clear option:
+
+Enable Cheats / Sandbox Rating Editor
+
+Explain exactly what it unlocks before the user confirms.
+
+When enabled:
+- The free rating changer is unlocked.
+- Unlimited attribute editing is available.
+- Build ceilings can be overridden.
+- The user can change the current overall and individual ratings.
+- Optional Overdrive values above 99 may be enabled if the current architecture supports them.
+- The user can freely adjust badges and tendencies through the sandbox tools.
+- The user can use sandbox-only development controls.
+The cheat flag must be stored inside the career save metadata and player/career record.
+11.3 Cheat Mode must be selected before the career is created
+After career creation:
+- The Standard Mode save cannot simply toggle cheats on through a normal settings button.
+- The rating changer must remain hidden/locked in Standard Mode.
+- The UI must clearly label cheat-enabled saves.
+- A cheat-enabled career should be labeled SANDBOX / CHEATS ENABLED in save selection and career settings.
+- Imported saves must preserve the mode flag.
+- Save validation must not silently grant cheat access to an ordinary Standard Mode career.
+Do not pretend this is tamper-proof anti-cheat security. This is a single-player browser game. The requirement is that the normal in-game workflow respects the chosen mode and clearly classifies saves.
+11.4 Existing legacy saves
+Preserve previously created careers.
+
+If an older save already used unlimited upgrades or an unrestricted editor, preserve its existing behavior and classify it appropriately as a legacy sandbox career where that can be inferred reliably.
+
+Do not silently strip ratings from existing players.
+
+Do not convert every old save to Standard Mode without a migration strategy.
+12. BUILD-BASED ATTRIBUTE CAPS — PHYSICAL PROFILE MUST MATTER
+A major realism improvement is to distinguish:
+- Current attribute rating.
+- Potential attribute rating.
+- Build-specific maximum ceiling.
+- Temporary performance modifier.
+- Cheat/sandbox override.
+The displayed overall should still be calculated through the position-aware rating model, but the available attribute ceiling must reflect a plausible athlete.
+12.1 Build ceilings
+In Standard Mode, each attribute should have a maximum based on the player's build and physical profile.
+
+Examples:
+- A 5'11 point guard should not casually reach elite driving-dunk ratings with an average vertical and ordinary strength.
+- A short guard with exceptional vertical, explosiveness, strength, and verified/anomaly-style athletic profile may be allowed a rare high dunk ceiling.
+- A very tall, heavy center may have a high interior finishing and rebounding ceiling but a lower top-speed or lateral-agility ceiling than a smaller guard.
+- A long-armed wing may have stronger block, steal, contest, or rebounding potential than a similar player with short reach, but not automatic elite defensive skill.
+- A light, agile guard may have a high speed and ball-handling ceiling but a lower strength ceiling unless trained.
+- A strong center may have high strength and interior defense ceilings but not automatically have elite perimeter shooting.
+These are examples of relationships, not fixed universal rules.
+12.2 Do not use crude height-only caps
+Height must matter, but do not create simplistic rules such as height < 6'0" => dunk rating <= 40.
+
+Use a combined model involving:
+- Standing reach.
+- Wingspan.
+- Vertical.
+- Strength.
+- Body mass.
+- Acceleration.
+- Coordination.
+- Athletic profile.
+- Position.
+- Development potential.
+Rare anomalies must be possible.
+12.3 Athletic anomaly profiles
+Allow a limited set of exceptional athletic profiles that can explain unusual combinations.
+
+Examples:
+- Explosive undersized leaper.
+- Unusually strong small guard.
+- Long-limbed perimeter defender.
+- Exceptional coordination for size.
+- Rare mobility for a very tall player.
+- Unusual hand-eye coordination and touch.
+An anomaly is not a free pass to be elite in everything. It should offer a specific physical advantage while preserving trade-offs elsewhere.
+
+An anomaly may be selected or generated during creation only if the selected career-origin/potential context supports it. Do not make every user build a rare exception.
+12.4 Attribute ceiling matrix
+Create a centralized, explainable system that calculates the maximum ceiling for each attribute.
+
+The calculation should output:
+- Attribute name.
+- Current rating.
+- Potential rating.
+- Build ceiling.
+- Limiting factors.
+- Development opportunities.
+- Whether cheat mode overrides the cap.
+Avoid scattering hard-coded caps across individual UI components.
+12.5 Potential is not the same as a ceiling
+A build may physically support a rating of 90 in an attribute, but the player may not have the skill potential, work ethic, or development path to reach it.
+
+Likewise, a player may have high potential but need years of training to approach it.
+
+Keep physical plausibility and skill potential as separate concepts.
+13. COMPLETE PERSONALITY CREATION — TRAITS THAT CHANGE THE CAREER
+The user must be able to customize their MyPLAYER's personality during character creation.
+
+Personality cannot be a decorative badge or a single label such as "leader" or "quiet".
+
+Build a multi-dimensional personality profile with visible traits and clear gameplay/career consequences.
+13.1 Personality dimensions
+Use a thoughtful set of dimensions. Possible traits include:
+Competitive drive
+How strongly the player wants to compete, improve, and win.
+Work ethic
+How consistently the player follows training plans, prepares, and pursues development.
+Coachability
+How willing the player is to accept feedback, learn new roles, and follow coaching instructions.
+Confidence
+How the player responds to pressure, mistakes, praise, and difficult stretches.
+Emotional control
+How consistently the player maintains composure during conflict, bad calls, losing streaks, and high-pressure situations.
+Leadership
+How naturally the player communicates, organizes teammates, and influences locker-room culture.
+Sociability
+How easily the player builds relationships with teammates, coaches, staff, and media.
+Loyalty
+How strongly the player values continuity and long-term relationships with a school, club, or team.
+Ambition
+How strongly the player pursues a larger role, higher competition, recognition, and career advancement.
+Role acceptance
+How willing the player is to contribute outside the spotlight, accept a bench role, or adjust usage for the team.
+Adaptability
+How quickly the player adjusts to new coaching systems, teammates, competition levels, and role changes.
+Discipline / professionalism
+How consistently the player meets responsibilities, follows schedules, and maintains preparation habits.
+Risk tolerance
+How willing the player is to attempt difficult passes, shots, and high-variance plays.
+Media comfort
+How comfortable the player is with interviews, public appearances, press conferences, and attention.
+Resilience
+How well the player rebounds from setbacks, being undrafted, reduced minutes, poor performances, or injuries.
+Patience
+How willing the player is to develop over time rather than demand immediate role changes.
+
+Use a coherent scale and descriptions. Avoid adding so many dimensions that they become meaningless or redundant.
+13.2 Personality must have consequences
+Personality should influence:
+- Training attendance and adherence.
+- Response to coach feedback.
+- Skill development consistency.
+- Teammate chemistry.
+- Leadership growth.
+- Role acceptance.
+- Practice behavior.
+- Media interview choices.
+- Reaction to being benched.
+- Reaction to being traded.
+- Transfer decisions.
+- Free-agency preferences.
+- Team loyalty.
+- Response to losing streaks.
+- Response to bad performances.
+- Comfort with a new system.
+- Handling of pressure.
+- Long-term career goals.
+Personality should also have appropriate on-court consequences without replacing basketball attributes.
+
+For example:
+- Confidence may affect willingness to take an open shot after a cold stretch.
+- Risk tolerance may affect the frequency of difficult passes or aggressive attempts when the player has the appropriate tendency and skill.
+- Emotional control may influence composure under pressure and foul/frustration reactions.
+- Coachability may help a player learn a new tactical role faster.
+- Role acceptance may improve chemistry when the player is asked to sacrifice touches.
+Do not let personality override actual skill ratings. A confident player with poor shooting ability should not magically become a great shooter.
+13.3 Personality is contextual, not a morality score
+Do not treat high ego, confidence, ambition, or risk tolerance as inherently bad.
+
+A confident player may thrive under pressure. A reserved player may be a strong leader through preparation. An ambitious player may push a team forward. A highly loyal player may remain in a difficult situation too long.
+
+Personality traits should create strengths, trade-offs, and situations—not a simple good/bad ranking.
+13.4 Personality development
+Personality can evolve gradually through:
+- Career experiences.
+- Coaching relationships.
+- Leadership responsibilities.
+- Success and failure.
+- Team changes.
+- Media exposure.
+- Maturity and age.
+- Major career events.
+Do not randomly rewrite personality every season. Changes should be explainable and relatively gradual.
+13.5 Personality preview in character creation
+Before confirming the player, show a preview:
+- Likely locker-room style.
+- Preferred coaching environment.
+- Training strengths.
+- Potential challenges.
+- Media comfort.
+- Role expectations.
+- Leadership style.
+Use non-deterministic wording such as "may respond well to" rather than guaranteeing specific outcomes.
+14. TENDENCIES 2.0 — HOW THE PLAYER ACTUALLY CHOOSES TO PLAY
+Add a comprehensive, functional tendencies system.
+
+This is one of the most important additions because attributes describe what a player can do, while tendencies describe what a player is likely to attempt.
+
+A 95 three-point rating does not mean the player should take 12 threes every game. A player with a 90 pass rating should not automatically become a pass-first point guard. Their tendencies, role, coach's system, and possession context should determine what they choose.
+14.1 Core distinction
+Keep these concepts separate:
+- Attributes: how well a player can execute an action.
+- Tendencies: how often the player prefers or chooses that action.
+- Role: what the coach/team expects the player to do.
+- Personality: how the player responds to situations and relationships.
+- Physical build: what movements and physical actions are plausible.
+The simulation should combine these systems without double-counting the same effect.
+14.2 Offensive tendencies
+Create separate values for relevant actions, including:
+Shot frequency and selection
+- Overall shot tendency.
+- Three-point attempt tendency.
+- Mid-range attempt tendency.
+- Rim attempt tendency.
+- Close-shot tendency.
+- Pull-up shooting tendency.
+- Catch-and-shoot tendency.
+- Off-screen shooting tendency.
+- Transition shooting tendency.
+- Late-clock shot tendency.
+- Contested-shot willingness.
+- Open-shot preference.
+- Early offense shot tendency.
+Three-point shot profile
+- Corner three preference.
+- Above-the-break three preference.
+- Deep three willingness.
+- Catch-and-shoot three preference.
+- Pull-up three preference.
+- Step-back three frequency.
+- Relocation after passing.
+Mid-range and shot creation
+- Elbow jumper frequency.
+- Baseline jumper frequency.
+- Fadeaway frequency.
+- Spin jumper frequency.
+- Side-step/step-back jumper frequency.
+- Off-dribble mid-range frequency.
+- Isolation jumper frequency.
+Finishing
+- Driving layup frequency.
+- Driving dunk frequency.
+- Standing dunk frequency.
+- Contact finish willingness.
+- Floater frequency.
+- Euro-step frequency.
+- Reverse finish frequency.
+- Putback frequency.
+- Lob-finishing tendency.
+- Two-foot versus one-foot finishing preference where modeled.
+Ball handling and drives
+- Drive frequency.
+- Left-hand drive preference.
+- Right-hand drive preference.
+- Straight-line drive frequency.
+- Change-of-direction frequency.
+- Spin move frequency.
+- Crossover frequency.
+- Hesitation frequency.
+- Retreat dribble frequency.
+- Drive into traffic willingness.
+- Attack closeout tendency.
+Post play
+- Post-up frequency.
+- Face-up tendency.
+- Backdown frequency.
+- Drop-step frequency.
+- Hook-shot frequency.
+- Fadeaway frequency.
+- Pass-out frequency from post.
+- Post mismatch attack tendency.
+Playmaking
+- Pass-first tendency.
+- Score-first tendency.
+- Drive-and-kick frequency.
+- Pick-and-roll ball-handler frequency.
+- Pick-and-roll roll-man frequency.
+- Pick-and-pop frequency.
+- Handoff frequency.
+- Lob-pass frequency.
+- Skip-pass frequency.
+- Entry-pass frequency.
+- Transition-pass frequency.
+- Risky-pass frequency.
+- Extra-pass tendency.
+- Potential-assist creation tendency.
+Off-ball offense
+- Cutting frequency.
+- Backdoor cut frequency.
+- Screen usage.
+- Screen setting.
+- Relocation after a pass.
+- Offensive rebounding crash frequency.
+- Floor-spacing preference.
+- Transition lane running.
+- Weak-side movement.
+14.3 Defensive tendencies
+Include:
+- On-ball pressure.
+- Off-ball denial.
+- Passing-lane pressure.
+- Steal attempt frequency.
+- Reach-in willingness.
+- Contest shot frequency.
+- Contest without fouling.
+- Block attempt frequency.
+- Chase-down block willingness.
+- Help-defense frequency.
+- Help-and-recover tendency.
+- Switch tendency.
+- Drop coverage preference.
+- Hedge preference.
+- Trap frequency.
+- Zone positioning tendency.
+- Closeout aggression.
+- Defensive rebounding commitment.
+- Boxout commitment.
+- Transition defense urgency.
+- Defensive gamble tendency.
+Do not equate a high steal tendency with a high steal rating. A player can gamble frequently and still be poor at creating steals, leading to fouls or defensive breakdowns.
+14.4 Situational tendencies
+Support context-sensitive behavior:
+- Clutch shot willingness.
+- Clutch pass preference.
+- Late-game isolation preference.
+- End-of-quarter shot behavior.
+- Fast-break decision-making.
+- Foul-drawing tendency.
+- Take-charge willingness.
+- Early foul-trouble caution.
+- Aggressive response after a miss.
+- Response after consecutive turnovers.
+- Response when leading.
+- Response when trailing.
+14.5 Tendencies must influence the possession engine
+Do not build tendencies as profile-only sliders.
+
+Integrate them into the relevant decision points in matchEngine.ts or the current equivalent.
+
+Examples:
+- When selecting a shot, combine shot tendency, role, skill, shot quality, defensive pressure, time, and teammate availability.
+- When deciding whether to pass or drive, combine passing tendency, driving tendency, ball-handling, passing ability, court vision, and defensive context.
+- When assigning help defense, combine defensive tendencies, role, defensive IQ, scheme, and matchup.
+- When deciding whether to crash the offensive glass, combine rebounding tendencies, role, physical profile, and transition-defense assignment.
+A player with a high three-point rating but low three-point tendency should not take the same volume as a player with identical ratings and a very high three-point tendency.
+
+A player with high passing ability and low pass-first tendency may still create assists, but should initiate less often.
+14.6 Avoid tendency chaos
+Tendencies should change probabilities, not dictate every action.
+
+They must not cause impossible behavior, such as:
+- A player repeatedly taking contested 35-foot shots with no relevant skill or role.
+- A center attempting constant perimeter isolations because of one high slider.
+- A poor passer throwing high-risk passes every possession.
+- A low-rated defender gambling for steals without any defensive consequence.
+Use sensible context, role limits, and diminishing effects.
+14.7 Tendencies should be editable and learnable
+In Standard Mode, tendencies should evolve gradually through:
+- Training.
+- Coach instruction.
+- Tactical role changes.
+- Repeated game behavior.
+- New skills.
+- Player maturation.
+The user should be able to choose development goals such as:
+- Become more willing to shoot open threes.
+- Reduce unnecessary contested attempts.
+- Become a more patient pick-and-roll creator.
+- Cut more frequently off the ball.
+- Improve weak-side defensive commitment.
+- Crash the offensive boards more often.
+In Cheat Mode, allow unrestricted direct tendency editing.
+15. UNIQUE MYPLAYER DEVELOPMENT SYSTEM — A CAREER-LONG TRAINING PROGRAM
+Create a much deeper development system than simply spending points on ratings.
+
+It should feel like a basketball player's actual development journey: individual workouts, team practice, film, conditioning, strength, skill refinement, recovery, coaching, and gradual changes in role.
+15.1 Development profile
+Each player should have:
+- Current attributes.
+- Potential ranges.
+- Build ceilings.
+- Current development stage.
+- Skill strengths.
+- Skill weaknesses.
+- Training history.
+- Training response.
+- Workload tolerance.
+- Fatigue.
+- Recovery quality.
+- Coach feedback.
+- Role mastery.
+- Development priorities.
+- Age and career stage.
+Do not reveal every hidden potential value in Standard Mode. Use reasonable scouting bands or development estimates when appropriate. Cheat Mode may reveal exact values.
+15.2 Individual training categories
+Create a broad training library.
+Shooting development
+- Form shooting.
+- Free throws.
+- Spot-up threes.
+- Movement shooting.
+- Corner shooting.
+- Above-the-break shooting.
+- Pull-up shooting.
+- Mid-range footwork.
+- Off-screen shooting.
+- Contested-shot preparation.
+- Deep-range development.
+- Shot preparation and release consistency.
+Finishing development
+- Layup footwork.
+- Contact finishing.
+- Two-foot finishing.
+- One-foot finishing.
+- Reverse finishes.
+- Floaters.
+- Euro steps.
+- Finishing with weak hand.
+- Rim timing.
+- Vertical finishing.
+- Post footwork.
+Ball-handling and playmaking
+- Ball control.
+- Change of direction.
+- Pressure handling.
+- Weak-hand development.
+- Pick-and-roll reads.
+- Passing windows.
+- Skip passes.
+- Drive-and-kick decisions.
+- Transition decisions.
+- Turnover reduction.
+- Pace control.
+Defense
+- Lateral movement.
+- Closeouts.
+- Screen navigation.
+- On-ball containment.
+- Help rotations.
+- Defensive positioning.
+- Rim protection technique.
+- Verticality.
+- Passing-lane anticipation.
+- Defensive communication.
+- Switching assignments.
+Rebounding and physical play
+- Boxout technique.
+- Rebound timing.
+- Positioning.
+- Strength training.
+- Lower-body strength.
+- Core stability.
+- Balance.
+- Contact preparation.
+Athletic development
+- Acceleration.
+- Top speed.
+- Agility.
+- Vertical power.
+- Strength.
+- Conditioning.
+- Mobility.
+- Coordination.
+- Deceleration and balance.
+Physical improvement should respect age, body build, training response, and realistic limits.
+Mental and tactical development
+- Film study.
+- Opponent scouting.
+- Playbook learning.
+- Decision-making.
+- Defensive reads.
+- Shot selection.
+- Leadership.
+- Communication.
+- Situational awareness.
+- Clock management.
+15.3 Weekly development calendar
+Integrate training into the existing Career Life weekly schedule.
+
+A weekly plan should have a finite workload budget.
+
+Possible weekly activities:
+- Team practice.
+- Individual skill workout.
+- Strength session.
+- Conditioning.
+- Film session.
+- Recovery.
+- Scrimmage.
+- Coach meeting.
+- Teammate development session.
+- Rest day.
+- Optional community/brand activity if already supported.
+The player should not be able to maximize every training category in the same week without consequences.
+
+Show the user:
+- Training time.
+- Workload.
+- Expected benefit.
+- Fatigue cost.
+- Recovery requirement.
+- Injury-risk effect where modeled.
+- Which attributes, tendencies, badges, or role skills may improve.
+15.4 Training intensity and frequency
+Allow different plans:
+- Light maintenance.
+- Balanced development.
+- Skill-focused.
+- Athletic development.
+- Strength-focused.
+- Recovery-focused.
+- High-intensity camp.
+- Custom weekly plan.
+Higher intensity may create quicker short-term progress but increases fatigue and may reduce recovery. It must not create a free permanent upgrade.
+15.5 Training outcomes
+Training outcomes should be simulated, not guaranteed.
+
+Consider:
+- Work ethic.
+- Coachability.
+- Training consistency.
+- Current skill level.
+- Potential.
+- Age.
+- Training quality.
+- Coach specialization.
+- Facilities.
+- Fatigue.
+- Recovery.
+- Injury status.
+- Player confidence.
+- Training intensity.
+The result should produce:
+- Session grade.
+- Drill results.
+- Skill feedback.
+- Progress toward development goals.
+- Fatigue change.
+- Coach comments.
+- Recommended next session.
+15.6 Drills should have meaningful results
+Examples:
+
+Spot-up shooting workout
+- Attempts by zone.
+- Makes by zone.
+- Release consistency.
+- Fatigue effect.
+- Shooting confidence.
+Pick-and-roll reads
+- Correct reads.
+- Missed opportunities.
+- Turnovers.
+- Pass selection.
+- Shot selection.
+Defensive footwork
+- Containment success.
+- Closeout quality.
+- Recovery steps.
+- Defensive discipline.
+Rebounding workout
+- Boxout success.
+- Positioning.
+- Rebound timing.
+- Opponent contact.
+The drills can be resolved through simulation and UI choices; no real-time arcade controls are required.
+15.7 Development plateaus
+Players should not improve every skill endlessly at the same rate.
+
+Include:
+- Fast early development for trainable skills.
+- Diminishing returns near high ratings.
+- Skill plateaus.
+- Breakthroughs after focused work.
+- Skills that require more time than others.
+- Physical development windows.
+- Age-related decline later in a career.
+- Skill maintenance for veterans.
+Never make a player reach 99 in every attribute simply by advancing enough weeks in Standard Mode.
+15.8 Offseason training
+The offseason should be one of the most meaningful development periods.
+
+Include:
+- Personal development plan.
+- Coaching staff recommendations.
+- Summer skill camps.
+- Strength and conditioning blocks.
+- Recovery period.
+- Team-organized workouts.
+- Individual skill coach.
+- Optional specialized trainer.
+- Role development goals.
+- Training progress report.
+The user should choose priorities and trade-offs.
+15.9 Player development report
+Create a visually polished yearly report containing:
+- Starting overall and ending overall.
+- Attribute changes.
+- Potential estimates.
+- Build ceilings.
+- Tendencies changed.
+- Badges gained or improved.
+- Role mastery progress.
+- Training attendance.
+- Fatigue and availability summary.
+- Biggest improvements.
+- Biggest weaknesses.
+- Coach evaluation.
+- Next-season development plan.
+16. DEVELOPMENT COACHES, TRAINERS, AND FACILITIES
+Training quality should depend partly on the environment.
+
+Add or extend:
+- Shooting coach.
+- Skill-development coach.
+- Strength and conditioning coach.
+- Defensive specialist.
+- Big-man coach.
+- Guard-development coach.
+- Player-development director.
+- Recovery staff where modeled.
+Each staff member should have meaningful strengths, coaching style, and development specialties.
+
+Do not make every coach equally good at everything.
+
+Facilities may affect:
+- Training quality.
+- Recovery.
+- Available equipment.
+- Practice capacity.
+- Player development efficiency.
+These features should integrate into existing Franchise/Manager Mode facilities where appropriate. MyPLAYER should see the quality of the environment they are actually in, rather than receiving a separate fictional facility rating that ignores their team.
+
+A player at a smaller school should still be able to develop. Better facilities may provide advantages, but player work, coaching fit, and opportunity remain important.
+17. AI PLAYER DEVELOPMENT — THE USER CANNOT BE THE ONLY PLAYER WHO IMPROVES
+All other simulated players must use the same development principles.
+
+This is necessary for a living basketball world.
+
+AI players should:
+- Improve skills through training.
+- Develop tendencies.
+- Change roles.
+- Gain or lose minutes.
+- Improve or decline physically.
+- Develop late.
+- Plateau.
+- Change playstyle.
+- Receive coaching feedback.
+- Adapt to new teams.
+- Respond to role changes.
+- Decline with age.
+- Retire at plausible times.
+Do not run a heavy detailed training simulation for every player every day if that harms browser performance.
+
+Use efficient batch development updates while keeping the same conceptual model. The user's player can receive more detailed session-by-session presentation, while the rest of the world uses summarized training cycles.
+
+AI development must be deterministic when seeded and reproducible in the Simulation Lab.
+18. POTENTIAL, AGING, AND CAREER TRAJECTORIES
+The game already has a role-aware aging/career arc system. Extend it carefully.
+18.1 Separate current skill, potential, and development likelihood
+A player's current ability must not equal their potential.
+
+Track:
+- Current attribute.
+- Potential ceiling.
+- Build ceiling.
+- Estimated development probability.
+- Development speed.
+- Skill acquisition difficulty.
+- Current role.
+- Development context.
+Some potential values may be uncertain or hidden in Standard Mode.
+18.2 Different career arcs
+Support distinct but non-deterministic development archetypes:
+- Early star / early peak.
+- High-school phenom.
+- One-and-done prospect.
+- Late-blooming guard.
+- Developmental big.
+- Defensive specialist.
+- Elite shooter who develops slowly.
+- International prospect who arrives later.
+- Undrafted grinder.
+- JUCO-to-professional success story.
+- G League development success.
+- Overseas star who earns an NBA opportunity.
+- Veteran role player who reinvents their game.
+These should be possible trajectories, not guaranteed story scripts.
+18.3 Aging should be attribute-specific
+Different attributes should age differently.
+
+For example:
+- Top speed and acceleration may decline earlier for some players.
+- Shooting and decision-making may remain strong into later career years.
+- Strength may be maintained longer with appropriate training.
+- Defensive lateral movement may decline.
+- Basketball IQ and positional anticipation may improve with experience.
+- Durability and recovery may become more important with age.
+Use existing career arc code and avoid duplicate aging calculations.
+18.4 Career stages
+Support:
+- Youth prospect.
+- High-school player.
+- Prep/postgraduate player.
+- College freshman.
+- College upperclassman.
+- Draft prospect.
+- Rookie.
+- Developing professional.
+- Rotation player.
+- Prime player.
+- Veteran.
+- Declining veteran.
+- Retired player.
+- Coach/mentor transition if relevant to existing systems.
+Career stage should affect training, opportunity, media expectations, and role projection.
+19. ROLE MASTERY AND PLAYER IDENTITY DNA — CONNECT THE SYSTEMS
+The existing audit describes a 14-role mastery and Player Identity DNA system. Extend it rather than creating a parallel archetype engine.
+
+Each player should develop familiarity with basketball roles such as:
+- Primary ball handler.
+- Secondary creator.
+- Spot-up shooter.
+- Movement shooter.
+- Slasher.
+- Pick-and-roll handler.
+- Pick-and-roll roll man.
+- Pop big.
+- Post scorer.
+- Rim runner.
+- Defensive stopper.
+- Help defender.
+- Rim protector.
+- Rebounder.
+- Connector.
+- Transition finisher.
+Use the actual existing role list and avoid duplicating roles.
+
+Role mastery should improve through:
+- Training.
+- Repeated possessions.
+- Coach instruction.
+- Tactical assignments.
+- Game experience.
+- Film study.
+A player may be talented but unfamiliar with a new role. This should influence early performance after a team or scheme change.
+
+Player Identity DNA should summarize tendencies, role mastery, strengths, and habits in a readable scouting-style profile.
+20. SIGNATURE PLAYSTYLE AND ON-COURT CONSEQUENCES
+Make the created player's build recognizable in the box score and play-by-play.
+
+The same overall rating should not produce identical players.
+
+A 6'3 pass-first guard, a 6'3 score-first guard, and a 6'3 defensive point guard should produce different possession choices.
+
+A 6'8 point forward should have different passing, rebounding, and defensive responsibilities than a 6'8 scoring wing.
+
+A 7'0 stretch center should behave differently from a 7'0 rim-running center.
+
+Use the combined inputs:
+
+Physical Build + Attributes + Tendencies + Personality + Role + Coaching Scheme + Matchup + Fatigue + Game Context
+
+The possession engine should use these inputs to make actual basketball decisions.
+20.1 Player signature profile
+Generate a player profile such as:
+- Primary scoring zones.
+- Preferred finishing methods.
+- Preferred shot types.
+- Passing style.
+- Ball-handling profile.
+- Defensive role.
+- Rebounding behavior.
+- Pace preference.
+- Clutch tendencies.
+- Preferred matchups.
+- Weak-side habits.
+- Role flexibility.
+This profile should update gradually through training and game experience.
+20.2 Player comparisons
+Comparisons should be based on actual attributes, tendencies, and role—not just overall.
+
+Display similarities such as:
+- Statistical similarity.
+- Playstyle similarity.
+- Physical profile similarity.
+- Role similarity.
+- Development trajectory similarity.
+Do not claim that a user player is literally equivalent to a real athlete. Use language such as "playstyle resemblance" or "statistical profile similarity."
+21. COACHING AND ROLE CONFLICTS
+Personality, tendencies, and role expectations should sometimes create meaningful conflicts.
+
+Examples:
+- A score-first guard joins a team with an established primary creator.
+- A player wants more shots but the coach values their defense and secondary playmaking.
+- A high-confidence shooter is asked to reduce difficult attempts.
+- A talented young player is behind a veteran on the depth chart.
+- A center wants more post touches in a perimeter-oriented system.
+- A player with high coachability accepts a new role faster.
+- A player with low role acceptance may become dissatisfied if their minutes remain limited.
+Do not make every disagreement create a negative storyline.
+
+Provide ways to resolve conflicts:
+- Coach meeting.
+- Training focus.
+- Role discussion.
+- Film session.
+- Performance improvement.
+- Team-first commitment.
+- Transfer or trade request where appropriate.
+- Accepting a different role.
+Consequences should be based on the player's profile and events, not arbitrary scripted punishment.
+22. CAREER ORIGIN, RECRUITING, AND OPPORTUNITY MUST CONNECT TO THE NEW SYSTEMS
+The user's starting point should matter.
+
+A player starting at a nationally ranked high school should have different recruiting exposure from a player at an obscure small school, but the system must allow the latter to earn recognition.
+
+Use the existing high-school database, geographic schedule engine, recruiting engine, and global pathway system.
+22.1 Recruiting context
+Recruiting interest should consider:
+- Player ability.
+- Physical projection.
+- Potential.
+- Position scarcity.
+- School need.
+- Competition quality.
+- Verified performance.
+- AAU/showcase exposure where modeled.
+- Scouting coverage.
+- Academic/eligibility requirements where modeled.
+- Personality and fit.
+- Training and development profile.
+Do not make every created player a five-star prospect.
+22.2 Starting pathway presets
+Support realistic origins such as:
+- Nationally ranked high-school prospect.
+- Strong state-level player.
+- Local role player.
+- Unknown small-school player.
+- Late-developing high-school athlete.
+- Prep-school prospect.
+- Postgraduate player.
+- JUCO recruit.
+- NCAA D2/D3/NAIA recruit.
+- International academy prospect.
+- Overseas club youth player.
+- International professional prospect.
+- G League development path.
+The origin preset should influence initial recruiting exposure, not permanently define the player's ceiling.
+22.3 The small-school scenario must be genuinely viable
+A player at a low-profile school with poor production should be able to:
+- Receive no major-conference offers.
+- Get limited interest from lower-level programs.
+- Continue developing.
+- Transfer if eligible.
+- Enter another competition.
+- Remain undrafted.
+- Find a professional role outside the NBA.
+A player from a small program who performs exceptionally well against strong opponents may attract scouts and move up the draft board.
+23. UI / UX — MAKE THESE SYSTEMS EASY TO UNDERSTAND
+The application already has a career shell with multiple tabs and a character creation flow. Extend those components instead of adding a disconnected sub-application.
+23.1 Character Creator redesign
+Create a polished multi-step experience with:
+- Step navigation.
+- Live player preview.
+- Physical build summary.
+- Attribute cap preview.
+- Position-aware overall preview.
+- Potential range.
+- Personality sliders and descriptions.
+- Tendencies editor.
+- Archetype/playstyle summary.
+- Training preference selection.
+- Standard vs Cheat Mode selector.
+- Clear final confirmation.
+Show when a combination creates trade-offs.
+
+For example:
+
+"Your selected build has elite speed and ball handling, but its standard-mode driving-dunk ceiling is limited by your current physical profile. An exceptional athletic profile could change that ceiling."
+
+Do not shame or block unusual builds. Explain how the game will model them.
+23.2 Player Development Center
+Create a dedicated MyPLAYER development page containing:
+- Current training plan.
+- Weekly schedule.
+- Skill categories.
+- Attribute progression.
+- Tendencies progression.
+- Badge progression.
+- Role mastery.
+- Fatigue and recovery.
+- Coach/trainer feedback.
+- Development timeline.
+- Offseason program.
+- Historical progress charts.
+23.3 Personality and relationships page
+Display:
+- Personality profile.
+- Locker-room fit.
+- Coach relationship.
+- Teammate chemistry.
+- Leadership profile.
+- Media comfort.
+- Current conflicts, if any.
+- How traits influence current career decisions.
+23.4 Tendencies editor
+Provide categorized sliders and explanations.
+
+Use:
+- Offense.
+- Shooting.
+- Finishing.
+- Playmaking.
+- Defense.
+- Rebounding.
+- Transition.
+- Clutch.
+In Standard Mode, allow users to set development preferences and training goals, not unrestricted direct rating/tendency editing. Direct unrestricted editing belongs to Cheat Mode.
+23.5 Draft Hub
+Create a contextual Draft Hub with:
+- Eligibility status.
+- Decision deadline.
+- Declaration controls.
+- Draft class year.
+- Scouting report.
+- Mock draft range.
+- Combine invitation.
+- Measurements.
+- Workouts.
+- Team interest.
+- Draft board.
+- Historical draft comparison.
+- Undrafted outcome pathway.
+Never show a draft event from a different class year.
+23.6 Post-draft outcome screen
+If undrafted, make the screen feel meaningful but not like a game-over screen.
+
+Display the player's next options and any actual offers. Show the player's current professional outlook, areas to improve, and available pathways.
+24. DATA MODELS, PROVENANCE, AND RULESETS
+Create or extend typed schemas for:
+- Draft class.
+- Draft prospect.
+- Draft eligibility.
+- Declaration event.
+- Withdrawal event.
+- Combine invitation.
+- Combine result.
+- Team workout.
+- Scouting report.
+- Draft board.
+- Draft result.
+- Undrafted opportunity.
+- Personality profile.
+- Tendency profile.
+- Training plan.
+- Training session.
+- Development report.
+- Attribute ceiling.
+- Potential range.
+- Development trajectory.
+- Career origin.
+- Player identity DNA extension.
+Use the codebase's existing naming patterns and avoid duplicate sources of truth.
+24.1 Provenance labels
+Every draft-related and player-related data item should be identifiable as one of:
+- REAL_VERIFIED.
+- HISTORICAL_VERIFIED.
+- REAL_ESTIMATED.
+- FUTURE_PROJECTION.
+- GENERATED_SIMULATION.
+- USER_CREATED.
+- ALTERNATE_UNIVERSE_RESULT.
+Do not collapse these into one generic "real" label.
+24.2 Ruleset versioning
+Draft eligibility, Combine rules, professional contract rules, and age rules may change.
+
+Store season-specific rule configuration and source metadata. Research the rules applicable to each season being simulated.
+
+Do not implement legal or league rules based on memory alone when the exact rule matters.
+24.3 No runtime dependence on fragile data scraping
+The game currently uses prepared datasets and no required runtime API.
+
+Continue preparing and validating data during development or through explicit import tools. Do not make a live website scrape necessary every time the user opens the game.
+25. SAVE SYSTEM, MIGRATIONS, AND BACKWARD COMPATIBILITY
+This expansion touches core career state, so save safety is mandatory.
+25.1 Preserve existing saves
+Before changing types or data structures:
+- Back up current IndexedDB records.
+- Preserve JSON import/export compatibility.
+- Record current save version.
+- Record current player IDs and career progress.
+- Preserve existing cheat/sandbox status where detectable.
+- Preserve training or development history already stored.
+- Preserve draft events already completed.
+25.2 Migrate safely
+Use non-destructive migrations.
+
+For existing players:
+- Assign a stable draft eligibility state only when enough information exists.
+- If draft-year data is missing, mark it unknown/unverified and resolve it through a safe fallback or user-visible correction flow.
+- Do not randomly assign an old player to the current draft class.
+- Do not erase career statistics.
+- Do not rewrite historical draft outcomes.
+- Do not silently impose new physical ceilings that lower a legacy player's existing attributes.
+For legacy builds with attributes above new standard-mode ceilings, preserve their existing values and classify them as legacy/sandbox-compatible where justified.
+25.3 Save metadata
+Persist:
+- Career mode: Standard or Cheat/Sandbox.
+- Creation ruleset version.
+- Attribute cap model version.
+- Personality model version.
+- Tendencies version.
+- Training system version.
+- Draft class registry version.
+- Simulation engine version where affected.
+26. BROWSER PERFORMANCE AND SIMULATION EFFICIENCY
+The project is a substantial client-side application. Do not make development features too expensive for normal browser use.
+
+Requirements:
+- Lazy-load Draft Hub and Draft Class Studio where appropriate.
+- Avoid eager-loading every historical draft class at startup.
+- Load one class year and nearby comparison years when needed.
+- Use indexed lookup by playerId, draftYear, and eligibility status.
+- Cache calculated attribute ceilings.
+- Recalculate build ceilings only when relevant physical inputs change.
+- Use batch updates for AI-player development.
+- Avoid simulating every AI training session at the same detail as the user's session.
+- Keep IndexedDB save operations asynchronous and resilient.
+- Avoid large UI rerenders when a single tendency slider changes.
+- Use deterministic random seeds in tests and Simulation Lab.
+The game must remain usable on an ordinary Windows laptop in Chrome or Edge.
+27. AUTOMATED TESTS — REQUIRED REGRESSION COVERAGE
+The current audit reported 60 passing tests across eight suites. Re-run the actual current suite and preserve all existing passing behavior.
+
+Add a dedicated Part 10 test group.
+27.1 Draft-year correctness tests
+Test at minimum:
+1. A player assigned to the 2026 class cannot appear in the 2028 Combine in the same timeline after being drafted or otherwise exiting the class.
+2. AJ Dybantsa, when mapped to the 2026 class in the historical reference timeline, does not appear in the 2028 Combine.
+3. Every Combine candidate belongs to the selected draft class.
+4. A player drafted in 2026 cannot be drafted again in 2028 in the same timeline.
+5. A player who withdraws may move to a later class only when the ruleset allows it and the event is recorded.
+6. No duplicated player ID exists within a draft pool.
+7. No player ID is assigned to two active draft classes in one timeline.
+8. Historical class results remain unchanged after future class generation.
+9. Future generated prospects are labeled GENERATED_SIMULATION.
+10. Unconfirmed real prospects are not presented as confirmed Combine participants.
+27.2 Eligibility tests
+- Ineligible players cannot declare.
+- Eligible players are not forced to declare.
+- The player can return to school when allowed.
+- Withdrawal rules are season-specific.
+- International prospects use the correct eligibility path.
+- Previous professional status is considered.
+- Draft eligibility is not calculated from age alone.
+27.3 Undrafted tests
+- A low-rated player with poor production can go undrafted.
+- A small-school player is not automatically drafted.
+- A strong small-school player can still attract teams.
+- A prospect outside the draft board is not forced into the second round.
+- An undrafted player receives only opportunities supported by the simulation's offer logic.
+- Undrafted players can enter the G League or an international league.
+- Undrafted players can develop and later earn a legitimate NBA opportunity.
+- An undrafted player does not receive a fake draft pick number.
+27.4 Build-cap tests
+- Standard Mode applies physical build ceilings.
+- A 5'11 guard with ordinary athletic metrics cannot freely assign elite driving dunk ratings.
+- A valid rare athletic profile can produce a higher ceiling when justified.
+- Wingspan and standing reach influence relevant physical calculations.
+- Height does not automatically determine all defensive attributes.
+- Cheat Mode can override ceilings.
+- Position changes recalculate position-weighted overall without corrupting the build.
+- Existing legacy saves retain their original valid ratings.
+27.5 Personality tests
+- Personality fields persist after save/load.
+- Work ethic influences training adherence.
+- Coachability influences skill/role learning.
+- Role acceptance influences role conflict and chemistry.
+- Media comfort influences interview behavior.
+- Personality does not directly grant impossible skill ratings.
+- Personality changes gradually and does not randomly reset.
+27.6 Tendency tests
+- Identical attributes with different tendencies produce measurably different shot profiles.
+- High three-point tendency increases three-point frequency only when context permits.
+- Passing tendency influences decisions without guaranteeing assists.
+- Defensive gamble tendency can increase steal attempts and defensive risk.
+- Tendency values remain within valid bounds.
+- Tendencies persist after save/load.
+- AI-controlled players use their tendencies.
+27.7 Training tests
+- Training consumes a workload budget.
+- Training creates plausible attribute/tendency progress.
+- Training does not guarantee a rating increase every session.
+- High intensity can create fatigue.
+- Recovery reduces fatigue.
+- Training cannot exceed build ceilings in Standard Mode.
+- AI players develop over multiple seasons.
+- Training does not create impossible 99-rated all-around players.
+27.8 Full career simulation tests
+Simulate multiple complete career journeys:
+- A five-star high-school prospect who becomes a lottery pick.
+- A strong but non-elite college player who becomes a second-round pick.
+- A small-school player with poor statistics who goes undrafted.
+- An undrafted player who joins the G League and later earns an NBA opportunity.
+- An undrafted player who becomes a successful overseas professional.
+- A late-blooming player who develops after college.
+- An international academy player who enters the correct draft class.
+- A high-school player who does not receive major college offers.
+- A cheat-enabled player who can freely edit ratings.
+- A Standard Mode player who cannot access the free rating changer.
+Check career continuity, save/load, statistics, eligibility, and timeline consistency.
+28. DEVELOPMENT PLAN — IMPLEMENT IN ORDER, DO NOT SKIP THE FOUNDATION
+This is a substantial project-wide feature. Work in phases and keep a visible progress ledger.
+Phase 1 — Baseline and dependency audit
+- Inspect live repository.
+- Run tests, typecheck, and build.
+- Map current draft generation.
+- Map current eligibility logic.
+- Map current character creation.
+- Map training and development systems.
+- Map personality, tendencies, and cheat flags.
+- Create baseline audit.
+Phase 2 — Canonical draft class registry
+- Create or extend annual class data structures.
+- Create stable class IDs.
+- Add explicit eligibility metadata.
+- Separate historical, current, future projected, and generated classes.
+- Add source metadata.
+- Add duplicate and cross-year validation.
+Phase 3 — Repair the 2028 Combine bug
+- Trace all Combine candidate sources.
+- Remove generic global prospect fallbacks.
+- Filter by selected draft year and timeline.
+- Exclude previous draft selections and ineligible players.
+- Add regression test for AJ Dybantsa and earlier-class peers.
+- Validate the actual candidate IDs.
+Phase 4 — Historical and future draft class data
+- Inventory all supported draft years.
+- Complete verified historical selection lists within the supported scope.
+- Mark incomplete years honestly.
+- Add current/future projection rules.
+- Generate fictional future prospects where needed for simulated worlds.
+- Keep real and generated data separate.
+Phase 5 — Draft eligibility engine
+- Version season rules.
+- Add eligibility states.
+- Integrate high-school, college, international, and professional histories.
+- Add declaration and withdrawal events.
+- Add user decision points.
+Phase 6 — Realistic draft evaluation
+- Implement player evaluation profiles.
+- Add strength-of-competition context.
+- Add team-specific draft boards.
+- Add draft uncertainty and projections.
+- Prevent guaranteed user selections.
+Phase 7 — Combine and team workouts
+- Add selective invitations.
+- Add measurements.
+- Add skill stations.
+- Add scrimmage and interview results.
+- Add private team workouts.
+- Feed results into scouting and team boards.
+Phase 8 — Undrafted pathways
+- Add undrafted status.
+- Add Summer League, G League, training camp, and international opportunities.
+- Connect the existing Pathways and Professional Bridge systems to MyPLAYER Career.
+- Add contract/offer decisions.
+- Add late-bloomer progression.
+Phase 9 — Standard/Cheat creation modes
+- Add creation-time mode selection.
+- Lock the mode in save metadata.
+- Restrict rating changer to Cheat Mode.
+- Preserve legacy sandbox saves.
+- Add UI labels and migration tests.
+Phase 10 — Build-based attribute ceilings
+- Build centralized ceiling calculator.
+- Connect physical profile and attribute potential.
+- Add anomaly profiles.
+- Add cap preview in character creator.
+- Add normal-mode enforcement.
+- Add cheat override.
+Phase 11 — Personality system
+- Add personality model.
+- Add creation UI.
+- Connect to training, chemistry, coach feedback, media, role acceptance, and career decisions.
+- Add tests for real consequences.
+Phase 12 — Tendencies system
+- Define categories and values.
+- Add creation presets and editor.
+- Extend Identity DNA.
+- Integrate tendencies into possession-level decisions.
+- Validate different behavior for same-rated players.
+Phase 13 — MyPLAYER training system
+- Create development profile.
+- Add training library.
+- Add weekly workload schedule.
+- Add drill simulation.
+- Add recovery and fatigue effects.
+- Add coach/trainer specialties.
+- Add development reports.
+Phase 14 — AI development
+- Extend player development to AI rosters.
+- Add batch training cycles.
+- Add role changes and aging.
+- Test multi-season player evolution.
+Phase 15 — UI integration and career storytelling
+- Integrate Draft Hub.
+- Integrate Development Center.
+- Integrate Personality page.
+- Integrate Tendencies editor.
+- Integrate post-draft outcome screen.
+- Generate contextual news and documentary events from actual milestones.
+Phase 16 — Data migration and compatibility
+- Add migrations.
+- Preserve old saves.
+- Preserve historical player data.
+- Preserve old draft results.
+- Preserve sandbox behavior.
+- Test JSON imports and IndexedDB hydration.
+Phase 17 — Full regression and career simulations
+- Run all existing tests.
+- Run all Part 10 tests.
+- Run full-season simulations.
+- Run full-career scenarios.
+- Fix all introduced failures.
+Phase 18 — Final documentation and handoff
+- Update coverage manifest where relevant.
+- Update data model documentation.
+- Document rulesets.
+- Document Standard/Cheat Mode.
+- Document draft registry coverage.
+- Document training and tendency formulas.
+- Produce implementation report.
+Maintain a persistent PART_10_IMPLEMENTATION_PROGRESS.md so the work can resume after interruptions without repeating completed phases.
+29. ACCEPTANCE CRITERIA — WHAT MUST BE TRUE WHEN FINISHED
+The task is not complete until all of the following are demonstrated.
+Draft class integrity
+- Every supported draft year has its own class record.
+- The 2028 Combine only includes 2028-eligible prospects in the selected timeline.
+- AJ Dybantsa and other players assigned to the 2026 class do not leak into 2028 after exiting the earlier class.
+- Historical classes remain historically correct.
+- Future real prospects are not fabricated or falsely confirmed.
+- Generated prospects are clearly labeled.
+- Duplicate player IDs are prevented.
+Draft outcomes
+- The user can go undrafted.
+- Poor college performance does not automatically produce a draft selection.
+- Small-school prospects are evaluated with competition context.
+- NBA teams use their own draft boards and needs.
+- The draft can produce unexpected but reasoned selections.
+- Undrafted players can continue through other professional pathways.
+- No fake draft pick is assigned to undrafted players.
+Character creation
+- Personality can be customized.
+- Tendencies can be configured.
+- Physical builds influence relevant attributes and play behavior.
+- Standard Mode has build-specific ceilings.
+- Cheat Mode must be enabled during career creation to access the free rating changer.
+- Standard Mode cannot access the free editor through ordinary UI navigation.
+- Legacy saves remain intact.
+Development
+- Training is a meaningful weekly system.
+- Training results depend on the player's profile and environment.
+- Fatigue and recovery matter.
+- Potential and build ceilings are distinct.
+- AI players also develop.
+- Development creates distinct career trajectories.
+Simulation integration
+- Tendencies change possession-level decisions.
+- Personality has actual career and training consequences.
+- Player builds influence physical outcomes.
+- Same-rated players can behave differently.
+- The existing simulation calibration remains stable.
+- The application remains responsive in the browser.
+Project health
+- Typecheck passes.
+- Production build passes.
+- All existing tests pass.
+- All new Part 10 tests pass.
+- Existing saves load.
+- JSON export/import work.
+- No duplicate or corrupted career histories are introduced.
+30. REQUIRED FINAL DELIVERABLES
+At completion, provide a factual implementation report containing:
+1. Codebase audit summary — what existed before changes.
+2. Draft class coverage report — supported years, verified historical classes, current class, future projections, and incomplete years.
+3. Cross-year validation report — duplicate IDs, wrong-year candidates, and class leakage checks.
+4. 2028 Combine regression result — specifically show that earlier-class players do not appear in the 2028 pool.
+5. Eligibility rules report — rulesets and source metadata by season.
+6. Draft outcome report — demonstrate drafted and undrafted scenarios.
+7. Undrafted pathway report — G League, Summer League, training-camp, and international opportunities.
+8. Character Creator report — physical build, personality, tendencies, and mode selection.
+9. Attribute cap report — how build-based ceilings are calculated.
+10. Cheat Mode report — prove free rating changer is locked in Standard Mode and enabled in Cheat Mode.
+11. Personality consequence report — examples of measurable outcomes.
+12. Tendencies integration report — which possession decisions use which tendencies.
+13. Training system report — available drills, workload, recovery, development calculations, and coach integration.
+14. AI development report — multi-season player progression.
+15. Save migration report — compatibility with earlier saves.
+16. Test report — exact commands and passing counts.
+17. Build report — typecheck and production build status.
+18. Known limitations — be honest about unavailable real-world data or incomplete historical coverage.
+19. Files changed — list important files and why they changed.
+20. Version report — any schema, save, ruleset, or simulation version changes.
+Do not claim a historical draft class is complete if it is only partially verified. Do not claim the 2028 bug is fixed if only the visible list changed while the underlying Combine candidate pool still contains wrong-year player IDs.
+31. FINAL CREATIVE DIRECTION — MAKE EVERY PLAYER'S STORY DIFFERENT
+This system should make every MyPLAYER save feel different for reasons beyond random events.
+
+Consider these examples when designing and testing the experience.
+Career A: The generational prospect
+A highly recruited high-school player with elite physical tools, strong skill ratings, high confidence, excellent coachability, and strong training habits. They receive national attention, dominate against quality competition, earn Combine invitations, and are projected as a lottery pick. They still need to perform and can still fall on draft night.
+Career B: The unknown small-school guard
+A 5'11 guard from an obscure program. They have average physical tools, excellent ball control, high basketball IQ, strong passing tendencies, and a pass-first personality. They receive limited recruiting exposure. They struggle early, develop through training and role mastery, become a better shooter, and eventually earn a professional opportunity. They may go undrafted and still build a respected career overseas or in the G League.
+Career C: The athletic anomaly
+A short guard with an exceptional vertical and rare explosiveness. Their build ceiling allows unusual dunk ability because their physical profile justifies it. Their other attributes remain normal. Their high-risk finishing tendency gives them spectacular moments but also creates occasional mistakes against elite rim protection.
+Career D: The gifted but difficult fit
+A highly talented score-first player with low role acceptance and low coachability. They can still become a great player, but changing teams and systems is difficult. A coach who gives them freedom may unlock their scoring, while a structured team may create tension. Their personality creates trade-offs rather than simply making them bad.
+Career E: The undrafted late bloomer
+A low-rated college player with modest statistics and no Combine invitation. They go undrafted. They accept a G League opportunity, focus on defense and corner shooting, become a reliable rotation player, and eventually receive an NBA call-up. They may never become a star, but their career is meaningful and earned.
+Career F: The international route
+A player develops in an overseas academy, joins a professional club, learns a different tactical system, and becomes an international star. They enter a draft class only if and when they are actually eligible. They may be drafted, sign directly through another valid pathway, or build an entire career outside the NBA.
+Career G: The talented player who never reaches their ceiling
+A highly rated prospect has weak work ethic, inconsistent training, poor recovery habits, and difficulty adapting to a new role. They still show flashes of talent but fail to develop consistently. They may become a role player rather than a superstar. This must be possible without making the game cruel or arbitrary.
+Career H: The veteran reinvention
+A player who loses some athleticism with age but improves shooting, decision-making, and role awareness. They transition from a primary scorer to a secondary creator, then become a valuable veteran. Their attributes, tendencies, and role evolve together.
+
+These are examples of possible outcomes, not fixed scripted stories.
+
+The user's career must be shaped by who the player is, what they can do, what they choose to do, how they train, how they respond to people, and which opportunities they earn.
+32. FINAL NON-NEGOTIABLE PRINCIPLES
+1. A draft year is a real cohort, not a reusable list of famous prospects.
+2. A player cannot appear in a later Combine after already leaving an earlier draft class in the same timeline.
+3. The MyPLAYER is not guaranteed an NBA draft pick.
+4. Going undrafted must lead to meaningful alternative career opportunities.
+5. A player's physical build must influence what is plausible in Standard Mode.
+6. Rare physical anomalies must be possible but uncommon and justified.
+7. The free rating changer is available only when Cheat Mode was enabled during career creation.
+8. Personality must affect real decisions and development, not just profile text.
+9. Tendencies must affect possession-level behavior, not just display sliders.
+10. Training must be a long-term system with workload, fatigue, recovery, coaching, plateaus, and real progression.
+11. AI players must develop too.
+12. The same overall rating must not make players behave identically.
+13. Historical real-world data, future projections, generated prospects, and alternate-universe outcomes must remain clearly separated.
+14. Existing saves and all previous parts must remain functional.
+15. Do not claim completion without code-level integration and tests.
+The final result should make the user feel that they created an actual basketball player with a body, a skill set, a personality, habits, strengths, weaknesses, ambitions, and a development path—not merely a number called OVR.
+
+A player should be able to become a superstar, a role player, an undrafted professional, an overseas legend, a G League success story, a late bloomer, or someone who never reaches the NBA.
+
+The NBA Draft should feel earned. The Combine should contain the correct class. Training should matter. Personality should matter. Tendencies should matter. Physical build should matter. Development should matter.
+
+Do not simply make the player better. Make the player make sense.
+END OF PART 10 — THE PLAYER IS NOT THE OVERALL

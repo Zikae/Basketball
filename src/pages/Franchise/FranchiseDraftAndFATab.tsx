@@ -15,6 +15,7 @@ import {
   submitFreeAgentOfferAction,
   toggleProspectWatchlistAction,
 } from '../../engine/franchise/franchiseTransactionsEngine';
+import { FreeAgencyMarketView } from '../../components/leagueOps/FreeAgencyMarketView';
 
 interface FranchiseDraftAndFATabProps {
   state: FranchiseState;
@@ -293,8 +294,11 @@ export const FranchiseDraftAndFATab: React.FC<FranchiseDraftAndFATabProps> = ({ 
       )}
 
       {/* 3. FREE AGENCY */}
-      {subTab === 'fa' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      {subTab === 'fa' &&
+        (state.activeLeague === 'NBA' ? (
+          <FreeAgencyMarketView state={state} onUpdateState={onUpdateState} />
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div className="lg:col-span-7 bg-[#11151E] border border-slate-800/90 rounded-xl p-5">
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-sm font-bold uppercase tracking-wider text-slate-200">Unrestricted Free Agents ({freeAgents.length})</h2>
@@ -394,7 +398,7 @@ export const FranchiseDraftAndFATab: React.FC<FranchiseDraftAndFATabProps> = ({ 
             )}
           </div>
         </div>
-      )}
+        ))}
     </div>
   );
 };

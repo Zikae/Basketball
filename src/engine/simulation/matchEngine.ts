@@ -1459,6 +1459,15 @@ export function simulateBasketballGame(options: SimGameOptions): GameBoxScore {
       }
       if (isClutch) {
         w *= 0.82 + (slot.player.attributes.clutch / 100) * 0.48;
+        if (slot.player.tendencyProfile) {
+          const clutchPref = (slot.player.tendencyProfile.clutchShotWillingness - slot.player.tendencyProfile.clutchPassPreference) / 100;
+          const lateIso = (slot.player.tendencyProfile.lateClockShotTendency - 50) / 100;
+          w *= clamp(1 + clutchPref * 0.35 + lateIso * 0.18, 0.72, 1.38);
+        }
+        if (slot.player.personalityProfile) {
+          const poise = ((slot.player.personalityProfile.confidence + slot.player.personalityProfile.emotionalControl) / 2 - 65) / 100;
+          w *= clamp(1 + poise * 0.25, 0.85, 1.2);
+        }
       }
       if (isSecondChance && (slot.player.position === 'C' || slot.player.position === 'PF')) {
         w *= 1.35;
@@ -1473,7 +1482,19 @@ export function simulateBasketballGame(options: SimGameOptions): GameBoxScore {
     );
 
     // Occasional non-shooting defensive foul (reach-in / off-ball / loose ball) for realistic team PF (~18-20/g)
-    if (!isLegacy && !isSecondChance && rng() < 0.042 * profile.foulRateMultiplier) {
+    const defFoulTendencyMod = primaryDef.player.tendencyProfile
+      ? clamp(
+          1 +
+            (((100 - primaryDef.player.tendencyProfile.foulTroubleCaution) - 50) / 100) * 0.35 +
+            ((primaryDef.player.tendencyProfile.defensiveGambleTendency - 50) / 100) * 0.2 -
+            (primaryDef.player.personalityProfile
+              ? ((primaryDef.player.personalityProfile.discipline - 65) / 100) * 0.25
+              : 0),
+          0.7,
+          1.45,
+        )
+      : 1;
+    if (!isLegacy && !isSecondChance && rng() < 0.042 * profile.foulRateMultiplier * defFoulTendencyMod) {
       const fouler = rng() < 0.65 ? primaryDef : defLineup[Math.floor(rng() * defLineup.length)];
       fouler.stats.fouls++;
       defTotals.fouls++;

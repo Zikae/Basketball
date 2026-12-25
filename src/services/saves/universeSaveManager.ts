@@ -5,18 +5,13 @@ import {
   UniverseSlotMeta,
 } from '../../types/universe';
 
-const DB_NAME = 'CourtLegacyBasketballDB';
-const DB_VERSION = 5;
-const STORE_CAREER_SAVES = 'career_saves';
-const STORE_CAREER_BACKUPS = 'career_backups';
-const STORE_FRANCHISE_SAVES = 'franchise_saves';
-const STORE_FRANCHISE_BACKUPS = 'franchise_backups';
-const STORE_UNIVERSE_SAVES = 'universe_saves';
-const STORE_UNIVERSE_BACKUPS = 'universe_backups';
-const STORE_STUDIO_ASSETS = 'custom_studio_assets';
-const STORE_INSTALLED_MODS = 'installed_mods';
-const STORE_PATHWAY_SAVES = 'pathway_saves';
-const STORE_PATHWAY_BACKUPS = 'pathway_backups';
+import {
+  openCourtLegacyDB,
+  STORE_INSTALLED_MODS,
+  STORE_STUDIO_ASSETS,
+  STORE_UNIVERSE_BACKUPS,
+  STORE_UNIVERSE_SAVES,
+} from './dbSchema';
 
 const LS_UNIVERSE_PREFIX = 'court_legacy_universe_slot_';
 const LS_UNIVERSE_LIST = 'court_legacy_universe_index';
@@ -24,48 +19,7 @@ const LS_STUDIO_KEY = 'court_legacy_studio_assets_v1';
 const LS_MODS_KEY = 'court_legacy_installed_mods_v1';
 
 function openUniverseDB(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    if (typeof indexedDB === 'undefined') {
-      reject(new Error('IndexedDB unavailable'));
-      return;
-    }
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
-    req.onupgradeneeded = () => {
-      const db = req.result;
-      if (!db.objectStoreNames.contains(STORE_CAREER_SAVES)) {
-        db.createObjectStore(STORE_CAREER_SAVES, { keyPath: 'slotId' });
-      }
-      if (!db.objectStoreNames.contains(STORE_CAREER_BACKUPS)) {
-        db.createObjectStore(STORE_CAREER_BACKUPS, { keyPath: 'slotId' });
-      }
-      if (!db.objectStoreNames.contains(STORE_FRANCHISE_SAVES)) {
-        db.createObjectStore(STORE_FRANCHISE_SAVES, { keyPath: 'slotId' });
-      }
-      if (!db.objectStoreNames.contains(STORE_FRANCHISE_BACKUPS)) {
-        db.createObjectStore(STORE_FRANCHISE_BACKUPS, { keyPath: 'slotId' });
-      }
-      if (!db.objectStoreNames.contains(STORE_UNIVERSE_SAVES)) {
-        db.createObjectStore(STORE_UNIVERSE_SAVES, { keyPath: 'slotId' });
-      }
-      if (!db.objectStoreNames.contains(STORE_UNIVERSE_BACKUPS)) {
-        db.createObjectStore(STORE_UNIVERSE_BACKUPS, { keyPath: 'slotId' });
-      }
-      if (!db.objectStoreNames.contains(STORE_STUDIO_ASSETS)) {
-        db.createObjectStore(STORE_STUDIO_ASSETS, { keyPath: 'key' });
-      }
-      if (!db.objectStoreNames.contains(STORE_INSTALLED_MODS)) {
-        db.createObjectStore(STORE_INSTALLED_MODS, { keyPath: 'key' });
-      }
-      if (!db.objectStoreNames.contains(STORE_PATHWAY_SAVES)) {
-        db.createObjectStore(STORE_PATHWAY_SAVES, { keyPath: 'slotId' });
-      }
-      if (!db.objectStoreNames.contains(STORE_PATHWAY_BACKUPS)) {
-        db.createObjectStore(STORE_PATHWAY_BACKUPS, { keyPath: 'slotId' });
-      }
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error ?? new Error('Failed to open Universe IndexedDB'));
-  });
+  return openCourtLegacyDB();
 }
 
 export function cloneUniverseSlot(source: UniverseSaveSlot, newSlotId: string, newName: string): UniverseSaveSlot {

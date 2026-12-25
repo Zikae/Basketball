@@ -112,6 +112,7 @@ export type CareerStage =
   | 'INTL_OFFSEASON'
   | 'NBA_DRAFT_PREP'
   | 'NBA_DRAFT'
+  | 'UNDRAFTED_OUTCOME'
   | 'NBA_SEASON'
   | 'NBA_PLAY_IN'
   | 'NBA_PLAYOFFS'
@@ -220,12 +221,39 @@ export interface NBA2KRatingMeta {
 
 export interface PlayerContract {
   teamId: string;
-  annualSalaryM: number; // in millions USD
+  annualSalaryM: number; // in millions USD (current season salary)
   yearsRemaining: number;
   totalYears: number;
   type: 'Rookie Scale' | 'Standard' | 'Max' | 'Minimum' | 'Two-Way';
   option: 'None' | 'Team Option' | 'Player Option';
   isEstimated: boolean;
+  // Part 12 structured contract metadata (all optional for full backwards compatibility)
+  id?: string;
+  startSeasonYear?: number;
+  expirationSeasonYear?: number;
+  structure?: 'Flat' | 'Ascending' | 'Descending' | 'Frontloaded' | 'Custom';
+  annualSalariesM?: {
+    seasonYear: number;
+    salaryM: number;
+    guaranteedM: number;
+    nonGuaranteedM: number;
+    option: 'None' | 'Player Option' | 'Team Option' | 'Early Termination';
+    incentivesM?: number;
+  }[];
+  guaranteedM?: number;
+  nonGuaranteedM?: number;
+  signingBonusM?: number;
+  incentivesM?: number;
+  hasEarlyTerminationOption?: boolean;
+  tradeKickerPct?: number; // 0..15
+  noTradeClause?: boolean;
+  birdRights?: 'Full Bird' | 'Early Bird' | 'Non-Bird' | 'None';
+  status?: 'Active' | 'Expiring' | 'Option Pending' | 'RFA Qualifying' | 'Waived' | 'Bought Out' | 'Expired';
+  contractSource?: string;
+  originalSigningTeamId?: string;
+  extensionEligible?: boolean;
+  signedOnDay?: number;
+  twoWayGamesRemaining?: number;
 }
 
 export interface PlayerInjury {
@@ -560,6 +588,27 @@ export interface Player {
   historicalAvailability?: HistoricalAvailabilityRecord;
   roleMastery?: Partial<Record<RoleMasteryKey, number>>;
   tendencyProvenance?: 'verified_real_world' | 'estimated_baseline' | 'generated_fictional' | 'evolved_simulated';
+  // Part 10: Canonical identity, draft eligibility & cohort lifecycle
+  legalName?: string;
+  birthDate?: string;
+  birthDateConfidence?: 'VERIFIED' | 'ESTIMATED' | 'SIMULATED';
+  graduationYear?: number;
+  firstEligibleDraftYear?: number;
+  draftEligibilityStatus?: DraftEligibilityStatus;
+  declaredDraftYear?: number | null;
+  withdrawnDraftYears?: number[];
+  draftedYear?: number | null;
+  draftedTeamId?: string | null;
+  draftPickNumber?: number | null;
+  professionalContractStatus?: 'AMATEUR' | 'TWO_WAY' | 'G_LEAGUE' | 'INTERNATIONAL_PRO' | 'NBA_STANDARD' | 'UNDRAFTED_FA' | 'RETIRED';
+  schoolHistory?: { schoolId: string; schoolName: string; level: 'HS' | 'PREP' | 'JUCO' | 'NCAA'; startYear: number; endYear?: number }[];
+  clubHistory?: { clubId: string; clubName: string; league: string; startYear: number; endYear?: number }[];
+  // Part 10: Build anomalies, 16-trait personality, tendencies 2.0 & development
+  athleticAnomaly?: AthleticAnomalyId | null;
+  personalityProfile?: PlayerPersonalityProfile;
+  tendencyProfile?: PlayerTendencyProfile;
+  developmentProfile?: PlayerDevelopmentProfile;
+  careerOriginPreset?: CareerOriginPresetId;
 }
 
 export interface RecruitingOffer {
@@ -660,6 +709,15 @@ export interface MyPlayerCareerMeta {
   hsYearsCompleted?: number;
   intlYearsCompleted?: number;
   memberships?: PlayerTeamMembership[];
+  // Part 10: Creation-time Standard vs Cheat/Sandbox Mode lock & origin
+  careerMode?: CareerCreationMode;
+  careerOriginPreset?: CareerOriginPresetId;
+  athleticAnomaly?: AthleticAnomalyId | null;
+  undraftedHistory?: { year: number; chosenPath?: string; signedClubName?: string }[];
+  gLeagueAffiliateId?: string | null;
+  gLeagueAffiliateName?: string | null;
+  gLeagueSeasonsCompleted?: number;
+  activeRoleConflicts?: RoleConflictEvent[];
 }
 
 export interface TeamRecord {
@@ -1143,6 +1201,17 @@ export interface TeamLineupOverride {
 
 export type FrontOfficeStrategy = 'Contending' | 'Win-Now' | 'Retooling' | 'Rebuilding';
 
+export type HighSchoolScheduleReason =
+  | 'DISTRICT_LEAGUE'
+  | 'SAME_CLASSIFICATION'
+  | 'IN_STATE_LOCAL'
+  | 'BORDER_STATE_REGIONAL'
+  | 'NATIONAL_PREP_CIRCUIT'
+  | 'HOLIDAY_TOURNAMENT'
+  | 'NATIONAL_SHOWCASE'
+  | 'VERIFIED_RIVALRY'
+  | 'STATE_PLAYOFF';
+
 export interface ScheduledGame {
   id: string;
   day: number; // season day index
@@ -1160,6 +1229,13 @@ export interface ScheduledGame {
   homeScore?: number;
   awayScore?: number;
   boxScoreId?: string;
+  // Part 9 High School geographic & schedule provenance metadata
+  travelDistanceMiles?: number;
+  scheduleReason?: HighSchoolScheduleReason;
+  eventName?: string;
+  scheduleSource?: 'verified_official' | 'generated_geo_validated';
+  neutralSiteLocation?: string;
+  isCrossState?: boolean;
 }
 
 export interface GameLogEntry {
@@ -1296,15 +1372,24 @@ export interface DraftProspect {
   position: Position;
   age: number;
   collegeName: string;
+  originLeague?: 'NCAA' | 'INTL' | 'G_LEAGUE' | 'HS_PREP' | 'OTHER';
+  draftYear?: number;
+  provenance?: DraftProspectProvenance;
+  eligibilityStatus?: DraftEligibilityStatus;
+  combineInviteStatus?: CombineInvitationState;
   overall: number;
   potential: number;
   archetype: string;
   projectedRange: string;
+  evaluationTier?: DraftEvaluationTier;
+  evaluationScore?: number;
+  competitionStrengthFactor?: number;
   tier: 'Lottery' | 'First Round' | 'Second Round' | 'Undrafted';
   collegePpg: number;
   collegeRpg: number;
   collegeApg: number;
   scoutingReport: string;
+  multiScoutReports?: MultiScoutReport[];
   isUser?: boolean;
 }
 
@@ -1315,12 +1400,29 @@ export interface DraftPickResult {
   teamAbbr: string;
   prospect: DraftProspect;
   grade: string;
+  fitSummary?: string;
+  rookieRoleProjection?: string;
 }
 
 export interface NBADraftState {
   year: number;
+  classId?: string;
+  worldTimelineId?: string;
+  classStatus?: DraftClassStatus;
   lotteryOrder: string[]; // 30 team IDs in draft order
   prospects: DraftProspect[];
+  combineParticipantIds?: string[];
+  combineInviteStatus?: CombineInvitationState;
+  combineMeasurements?: CombineMeasurementReport | null;
+  combineSkillStations?: CombineSkillStationResult[];
+  combineScrimmageSummary?: { points: number; rebounds: number; assists: number; steals: number; blocks: number; fgPct: number; note: string } | null;
+  privateWorkouts?: PrivateWorkoutLog[];
+  teamBoardRanks?: Record<string, number>; // teamId -> user's rank on that team's board
+  userEvaluation?: DraftProspectEvaluation | null;
+  undraftedOffers?: UndraftedOpportunityOffer[];
+  userWentUndrafted?: boolean;
+  userCanWithdraw?: boolean;
+  userWithdrew?: boolean;
   picks: DraftPickResult[];
   currentPickIndex: number;
   userDeclared: boolean;
@@ -1351,6 +1453,16 @@ export interface FreeAgentOffer {
   option: 'None' | 'Team Option' | 'Player Option';
   projectedRole: NBARole;
   pitch: string;
+  // Part 12 enriched MyPLAYER offer metadata
+  structure?: 'Flat' | 'Ascending' | 'Descending' | 'Frontloaded';
+  guaranteedPct?: number;
+  totalValueM?: number;
+  teamStrategy?: string;
+  capMechanism?: string;
+  teamRecordLabel?: string;
+  contenderScore?: number;
+  roleFitScore?: number;
+  offerTag?: 'Max / Franchise' | 'Contender Discount' | 'Big Role / Rebuild' | 'Mid-Level Contender' | 'Prove-It Deal' | 'Retention Offer';
 }
 
 export interface NewsItem {
@@ -1538,20 +1650,63 @@ export interface StateAssociation {
   region: 'Northeast' | 'Midwest' | 'South' | 'West';
 }
 
+export type HighSchoolProgramType =
+  | 'Traditional State-Association'
+  | 'Regional Private League'
+  | 'National Prep Academy'
+  | 'Independent Circuit'
+  | 'User Custom';
+
+export type HighSchoolRosterAuditStatus =
+  | 'verified_complete'
+  | 'verified_partial'
+  | 'roster_unavailable'
+  | 'stale_roster'
+  | 'conflicting_sources'
+  | 'in_review';
+
+export type HighSchoolScheduleCoverageTier =
+  | 'official_schedule_complete'
+  | 'official_schedule_partial'
+  | 'generated_schedule_geo_validated'
+  | 'schedule_incomplete'
+  | 'schedule_unavailable';
+
+export interface ExternalRankingEntry {
+  provider: string;
+  rankingType: 'National' | 'National Prep' | 'State' | 'Regional';
+  season: string;
+  rank: number;
+  asOfDate: string;
+  sourceUrl: string;
+  methodologyNote?: string;
+}
+
+export interface SchoolCoordinates {
+  lat: number;
+  lng: number;
+  precision: 'campus' | 'city_centroid' | 'estimated';
+}
+
 export interface HighSchoolTeam {
   id: string;
   officialName: string;
   commonName: string;
   mascot: string;
   abbr: string;
+  aliases?: string[];
   city: string;
+  metroArea?: string;
   stateCode: string;
   stateName: string;
+  coordinates?: SchoolCoordinates;
   schoolType: 'Public' | 'Private' | 'Catholic' | 'Independent' | 'Prep' | 'Academy';
+  programType?: HighSchoolProgramType;
   entityType: 'HIGH_SCHOOL' | 'PREP_SCHOOL' | 'ACADEMY';
   associationAbbr: string;
   classification: string;
   conferenceOrCircuit: string;
+  districtOrLeague?: string;
   primaryColor: string;
   secondaryColor: string;
   logoMeta: LogoAssetMeta;
@@ -1563,12 +1718,26 @@ export interface HighSchoolTeam {
   pace: number; // 58..74
   stateTitles: number;
   nationalRankSeed?: number;
+  stateRankSeed?: number;
+  priorityTier?: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  externalRankings?: ExternalRankingEntry[];
+  verifiedSeasonRecord?: {
+    wins: number;
+    losses: number;
+    season: string;
+    sourceName: string;
+    sourceUrl: string;
+    retrievedAt: string;
+  };
+  rivals?: string[];
   notableAlumni: string[];
-  teamOverall: number;
+  teamOverall: number; // Estimated HS Sim OVR
   offStrength: number;
   defStrength: number;
   dataStatus: DataStatus;
   rosterCompleteness: RosterCompleteness;
+  rosterAuditStatus?: HighSchoolRosterAuditStatus;
+  scheduleCoverageTier?: HighSchoolScheduleCoverageTier;
   verifiedRosterCount: number;
   sourceName: string;
   sourceUrl: string;
@@ -1758,6 +1927,18 @@ export interface CareerState {
   favoriteTeamIds?: string[];
   signatureMoments?: SignatureMomentRecord[];
   playerRivalries?: PlayerRivalryMemory[];
+  // Part 10: Canonical world timeline, career mode lock & draft class registry
+  worldTimelineId?: string;
+  careerMode?: CareerCreationMode;
+  draftClassHistory?: Record<number, DraftClassRecord>;
+  part10Versions?: {
+    creationRulesetVersion: string;
+    attributeCapModelVersion: string;
+    personalityModelVersion: string;
+    tendenciesVersion: string;
+    trainingSystemVersion: string;
+    draftClassRegistryVersion: string;
+  };
 }
 
 export interface SaveSlotMeta {
@@ -1770,5 +1951,468 @@ export interface SaveSlotMeta {
   teamName?: string;
   seasonLabel?: string;
   stage?: CareerStage;
+  careerMode?: CareerCreationMode;
   lastSavedAt?: string;
+}
+
+// ============================================================================
+// PART 10 TYPES — DRAFT CLASSES, BUILD CAPS, PERSONALITY, TENDENCIES & TRAINING
+// ============================================================================
+
+export type CareerCreationMode = 'STANDARD' | 'CHEAT_SANDBOX';
+
+export type AthleticAnomalyId =
+  | 'explosive_undersized_leaper'
+  | 'power_small_guard'
+  | 'long_limbed_wing_stopper'
+  | 'giant_coordination'
+  | 'mobile_seven_footer'
+  | 'elite_touch_craft';
+
+export type CareerOriginPresetId =
+  | 'nationally_ranked_hs'
+  | 'strong_state_hs'
+  | 'local_role_hs'
+  | 'unknown_small_school'
+  | 'late_developing_hs'
+  | 'prep_school'
+  | 'postgraduate'
+  | 'juco_recruit'
+  | 'd2_d3_naia_recruit'
+  | 'intl_academy'
+  | 'intl_pro'
+  | 'g_league_dev';
+
+export type DraftClassStatus =
+  | 'HISTORICAL_FINAL'
+  | 'CURRENT_ACTIVE'
+  | 'FUTURE_PROJECTED'
+  | 'SIMULATED_ALTERNATE';
+
+export type DraftProspectProvenance =
+  | 'REAL_VERIFIED'
+  | 'HISTORICAL_VERIFIED'
+  | 'REAL_ESTIMATED'
+  | 'FUTURE_PROJECTION'
+  | 'GENERATED_SIMULATION'
+  | 'USER_CREATED'
+  | 'ALTERNATE_UNIVERSE_RESULT';
+
+export type DraftEligibilityStatus =
+  | 'NOT_ELIGIBLE'
+  | 'ELIGIBLE_NOT_DECLARED'
+  | 'DECLARED'
+  | 'WITHDRAWN'
+  | 'DRAFTED'
+  | 'UNDRAFTED'
+  | 'SIGNED_PROFESSIONAL_CONTRACT'
+  | 'RETAINED_COLLEGE_ELIGIBILITY'
+  | 'ELIGIBILITY_UNVERIFIED';
+
+export type DraftEvaluationTier =
+  | 'Generational Prospect'
+  | 'Franchise-Level Prospect'
+  | 'Lottery Prospect'
+  | 'First-Round Prospect'
+  | 'Second-Round Prospect'
+  | 'Two-Way Candidate'
+  | 'Training-Camp Candidate'
+  | 'Undrafted Free-Agent Prospect'
+  | 'International-Development Prospect'
+  | 'Not Currently Viewed as an NBA Prospect';
+
+export type CombineInvitationState =
+  | 'NOT_INVITED'
+  | 'INVITED'
+  | 'ACCEPTED'
+  | 'DECLINED'
+  | 'WITHDREW'
+  | 'PARTICIPATED'
+  | 'UNAVAILABLE';
+
+export interface DraftEligibilityEvaluation {
+  eligible: boolean;
+  status: DraftEligibilityStatus;
+  draftYear: number;
+  rulesetVersion: string;
+  reasons: string[];
+  canDeclare: boolean;
+  canWithdraw: boolean;
+  canReturnToSchool: boolean;
+  canTransfer: boolean;
+  canPursueInternational: boolean;
+  canPursueGLeague: boolean;
+}
+
+export interface MultiScoutReport {
+  scoutType:
+    | 'National Scout'
+    | 'Regional Scout'
+    | 'International Scout'
+    | 'Analytics Scout'
+    | 'Player-Development Scout'
+    | 'Coaching Staff';
+  projectedTier: DraftEvaluationTier;
+  projectedPickRange: string;
+  floorRole: string;
+  ceilingRole: string;
+  confidence: 'Low' | 'Medium' | 'High';
+  strengths: string[];
+  weaknesses: string[];
+  riskFactors: string[];
+  developmentPriorities: string[];
+  summary: string;
+}
+
+export interface DraftProspectEvaluation {
+  playerId: string;
+  compositeScore: number;
+  abilityScore: number;
+  productionScore: number;
+  physicalScore: number;
+  scoutingContextScore: number;
+  competitionStrengthFactor: number;
+  tier: DraftEvaluationTier;
+  projectedPickLow: number | null;
+  projectedPickHigh: number | null;
+  projectedRangeLabel: string;
+  draftProbabilityPct: number;
+  firstRoundProbabilityPct: number;
+  combineInviteLikelihoodPct: number;
+  scoutReports: MultiScoutReport[];
+}
+
+export interface CombineMeasurementReport {
+  heightNoShoesInches: number;
+  heightWithShoesInches: number;
+  weightLbs: number;
+  wingspanInches: number;
+  standingReachInches: number;
+  standingVerticalInches: number;
+  maxVerticalInches: number;
+  threeQuarterSprintSec: number;
+  laneAgilitySec: number;
+  shuttleRunSec: number;
+  provenance: 'VERIFIED_OFFICIAL' | 'SIMULATED_COMBINE';
+}
+
+export interface CombineSkillStationResult {
+  station: string;
+  score: number; // 0..100
+  makes?: number;
+  attempts?: number;
+  note: string;
+}
+
+export interface PrivateWorkoutLog {
+  teamId: string;
+  teamName: string;
+  date: string;
+  emphasis: 'Shooting & Spacing' | 'Pick-and-Roll Reads' | 'Defensive Versatility' | 'Physicality & Finishing';
+  overallGrade: 'A+' | 'A' | 'B+' | 'B' | 'C+' | 'C' | 'D';
+  workoutScore: number; // 0..100
+  interviewScore: number; // 0..100
+  boardDelta: number; // positive = rose on that team's board
+  notes: string;
+}
+
+export type UndraftedOpportunityType =
+  | 'SUMMER_LEAGUE'
+  | 'TRAINING_CAMP'
+  | 'EXHIBIT_10'
+  | 'TWO_WAY'
+  | 'G_LEAGUE'
+  | 'INTERNATIONAL_PRO'
+  | 'DOMESTIC_PRO'
+  | 'RETURN_TO_SCHOOL';
+
+export interface UndraftedOpportunityOffer {
+  id: string;
+  type: UndraftedOpportunityType;
+  teamId: string;
+  teamName: string;
+  teamAbbr: string;
+  leagueName: string;
+  contractLabel: string;
+  annualSalaryUsd: number;
+  years: number;
+  expectedRole: string;
+  developmentRating: number; // 1..100
+  competitionLevel: number; // 1..100
+  location: string;
+  rosterMakeChancePct: number;
+  hasNbaPathway: boolean;
+  pitch: string;
+}
+
+export interface HistoricalDraftPickEntry {
+  round: 1 | 2;
+  pick: number;
+  playerId: string;
+  playerName: string;
+  position: Position;
+  teamAbbr: string;
+  originSchoolOrClub: string;
+  provenance: DraftProspectProvenance;
+}
+
+export interface DraftClassSourceRecord {
+  sourceName: string;
+  sourceUrl: string;
+  retrievedAt: string;
+  note: string;
+}
+
+export interface DraftClassRecord {
+  draftYear: number;
+  classId: string;
+  worldTimelineId: string;
+  classStatus: DraftClassStatus;
+  competitionSnapshot: string;
+  completenessPct: number;
+  prospects: DraftProspect[];
+  actualDraftResults?: HistoricalDraftPickEntry[];
+  undraftedPlayerIds?: string[];
+  combineEventId?: string;
+  combineParticipantIds?: string[];
+  sourceMetadata: DraftClassSourceRecord[];
+  lastValidatedAt: string;
+  validationStatus: 'VALID' | 'WARNINGS' | 'ERRORS';
+  validationWarnings: string[];
+}
+
+export interface AttributeCeilingEntry {
+  key: AttributeKey;
+  current: number;
+  potential: number;
+  buildCeiling: number;
+  limitingFactors: string[];
+  developmentOpportunities: string[];
+  overriddenByCheat: boolean;
+}
+
+export interface PlayerPersonalityProfile {
+  competitiveDrive: number; // 0..100
+  workEthic: number; // 0..100
+  coachability: number; // 0..100
+  confidence: number; // 0..100
+  emotionalControl: number; // 0..100
+  leadership: number; // 0..100
+  sociability: number; // 0..100
+  loyalty: number; // 0..100
+  ambition: number; // 0..100
+  roleAcceptance: number; // 0..100
+  adaptability: number; // 0..100
+  discipline: number; // 0..100
+  riskTolerance: number; // 0..100
+  mediaComfort: number; // 0..100
+  resilience: number; // 0..100
+  patience: number; // 0..100
+}
+
+export interface RoleConflictEvent {
+  id: string;
+  seasonLabel: string;
+  title: string;
+  description: string;
+  cause: 'Usage' | 'Minutes' | 'ShotSelection' | 'SchemeFit' | 'DepthChart';
+  severity: 'Low' | 'Medium' | 'High';
+  resolved: boolean;
+  resolutionNote?: string;
+}
+
+export interface PlayerTendencyProfile {
+  // Shot Frequency & Selection (0..100)
+  overallShotTendency: number;
+  threePointTendency: number;
+  midRangeTendency: number;
+  rimAttemptTendency: number;
+  closeShotTendency: number;
+  pullUpTendency: number;
+  catchAndShootTendency: number;
+  offScreenTendency: number;
+  transitionShotTendency: number;
+  lateClockShotTendency: number;
+  contestedShotWillingness: number;
+  openShotPreference: number;
+  earlyOffenseTendency: number;
+  // 3PT Profile
+  cornerThreePreference: number;
+  aboveBreakThreePreference: number;
+  deepThreeWillingness: number;
+  stepBackThreeTendency: number;
+  relocationAfterPass: number;
+  // Mid-Range & Shot Creation
+  elbowJumperTendency: number;
+  baselineJumperTendency: number;
+  fadeawayTendency: number;
+  isolationJumperTendency: number;
+  // Finishing
+  drivingLayupTendency: number;
+  drivingDunkTendency: number;
+  standingDunkTendency: number;
+  contactFinishWillingness: number;
+  floaterTendency: number;
+  euroStepTendency: number;
+  putbackTendency: number;
+  lobFinishTendency: number;
+  // Ball Handling & Drives
+  driveFrequency: number;
+  attackCloseoutTendency: number;
+  driveIntoTrafficWillingness: number;
+  crossoverMoveTendency: number;
+  // Post Play
+  postUpTendency: number;
+  faceUpTendency: number;
+  backdownTendency: number;
+  hookShotTendency: number;
+  postPassOutTendency: number;
+  // Playmaking
+  passFirstTendency: number;
+  scoreFirstTendency: number;
+  driveAndKickTendency: number;
+  pnrBallHandlerTendency: number;
+  pnrRollManTendency: number;
+  pnrPopTendency: number;
+  lobPassTendency: number;
+  skipPassTendency: number;
+  riskyPassTendency: number;
+  extraPassTendency: number;
+  // Off-Ball Offense
+  cuttingTendency: number;
+  backdoorCutTendency: number;
+  screenSettingTendency: number;
+  offRebCrashTendency: number;
+  floorSpacingTendency: number;
+  transitionLaneRunTendency: number;
+  // Defensive Tendencies
+  onBallPressure: number;
+  offBallDenial: number;
+  passingLanePressure: number;
+  stealAttemptTendency: number;
+  reachInWillingness: number;
+  contestShotTendency: number;
+  contestWithoutFouling: number;
+  blockAttemptTendency: number;
+  chaseDownBlockWillingness: number;
+  helpDefenseTendency: number;
+  switchTendency: number;
+  closeoutAggression: number;
+  defRebCommitment: number;
+  boxoutCommitment: number;
+  transitionDefUrgency: number;
+  defensiveGambleTendency: number;
+  // Situational Tendencies
+  clutchShotWillingness: number;
+  clutchPassPreference: number;
+  lateGameIsoPreference: number;
+  foulDrawingTendency: number;
+  takeChargeWillingness: number;
+  foulTroubleCaution: number;
+  aggressionAfterMiss: number;
+}
+
+export type TrainingIntensityPlan =
+  | 'Light Maintenance'
+  | 'Balanced Development'
+  | 'Skill-Focused'
+  | 'Athletic Development'
+  | 'Strength-Focused'
+  | 'Recovery-Focused'
+  | 'High-Intensity Camp'
+  | 'Custom';
+
+export type TrainingCategory =
+  | 'Shooting'
+  | 'Finishing'
+  | 'Ball-Handling & Playmaking'
+  | 'Defense'
+  | 'Rebounding & Physical'
+  | 'Athletic'
+  | 'Mental & Tactical'
+  | 'Recovery';
+
+export interface DevelopmentStaffMember {
+  role:
+    | 'Shooting Coach'
+    | 'Skill-Development Coach'
+    | 'Strength & Conditioning Coach'
+    | 'Defensive Specialist'
+    | 'Big-Man Coach'
+    | 'Guard-Development Coach'
+    | 'Player-Development Director'
+    | 'Recovery Specialist';
+  name: string;
+  rating: number; // 50..99
+  specialty: TrainingCategory;
+  coachingStyle: string;
+}
+
+export interface TrainingSessionLog {
+  id: string;
+  date: string;
+  seasonLabel: string;
+  drillId: string;
+  drillName: string;
+  category: TrainingCategory;
+  intensity: TrainingIntensityPlan;
+  workloadCost: number;
+  fatigueDelta: number;
+  grade: 'A+' | 'A' | 'B+' | 'B' | 'C+' | 'C' | 'D';
+  attributeGains: Partial<Record<AttributeKey, number>>;
+  tendencyShifts: Partial<Record<keyof PlayerTendencyProfile, number>>;
+  roleMasteryGains: Partial<Record<RoleMasteryKey, number>>;
+  telemetrySummary: string;
+  coachComment: string;
+  recommendedNextDrillId: string;
+}
+
+export interface YearlyDevelopmentReport {
+  seasonLabel: string;
+  startingOverall: number;
+  endingOverall: number;
+  biggestImprovements: { key: AttributeKey; delta: number }[];
+  biggestDeclines: { key: AttributeKey; delta: number }[];
+  tendenciesChanged: { key: string; delta: number }[];
+  badgesGained: string[];
+  sessionsCompleted: number;
+  avgFatigue: number;
+  coachEvaluation: string;
+  nextSeasonPlan: string;
+}
+
+export interface PlayerDevelopmentProfile {
+  intensityPlan: TrainingIntensityPlan;
+  weeklyWorkloadBudget: number; // e.g. 100
+  weeklyWorkloadUsed: number;
+  lastWorkloadResetDay?: number;
+  recoveryQuality: number; // 0..100
+  trainingResponse: number; // 0.7..1.35
+  facilityQuality: number; // 45..99 (derived from team prestige/tier)
+  developmentArchetype:
+    | 'Early Peak Phenom'
+    | 'One-and-Done Upside'
+    | 'Steady Climber'
+    | 'Late-Blooming Grinder'
+    | 'Developmental Big'
+    | 'Defensive Specialist'
+    | 'Craft Shooter'
+    | 'International Technician'
+    | 'Veteran Reinventor';
+  attributeProgressXp: Partial<Record<AttributeKey, number>>; // 0..100 fractional progress toward +1
+  attributePotentials: Partial<Record<AttributeKey, number>>; // per-attribute skill potential
+  tendencyGoals: {
+    id: string;
+    label: string;
+    targetKey: keyof PlayerTendencyProfile;
+    direction: 1 | -1;
+    progressPct: number;
+  }[];
+  sessionHistory: TrainingSessionLog[];
+  offseasonBlockCompletedSeason?: string;
+  offseasonFocus?: TrainingCategory;
+  yearlyReports: YearlyDevelopmentReport[];
+  seasonStartOverall?: number;
+  seasonStartAttributes?: Partial<Record<AttributeKey, number>>;
+  staff?: DevelopmentStaffMember[];
 }
